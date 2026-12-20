@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.0
+# NeigeEngine 1.0.1
 
 **免费开源的 Minecraft 双端引擎，支持 26.3 和 1.20.1。** 在服务端用 YAML、NeigeItems 动作与条件定义玩法，在客户端显示界面、模型、粒子与导航，并响应玩家操作。
 

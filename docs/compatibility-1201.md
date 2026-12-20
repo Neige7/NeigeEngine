@@ -4,10 +4,10 @@
 
 | 游戏与运行环境 | 服务端 `plugins/` | 客户端 `mods/` |
 | --- | --- | --- |
-| 26.3，Java 25 | Paper 或 Folia 的 `server-plugin-1.0.0.jar` | NeoForge 26.3.0.117 的 `neigeengine-1.0.0.jar` |
-| 1.20.1，Java 17 | Paper build 117 的 `NeigeEngine-paper-1.20.1-1.0.0.jar` | Forge 47.4.1 的 `neigeengine-forge-1.20.1-1.0.0.jar` |
+| 26.3，Java 25 | Paper 或 Folia 的 `server-plugin-1.0.1.jar` | NeoForge 26.3.0.117 的 `neigeengine-1.0.1.jar` |
+| 1.20.1，Java 17 | Paper build 117 的 `NeigeEngine-paper-1.20.1-1.0.1.jar` | Forge 47.4.1 的 `neigeengine-forge-1.20.1-1.0.1.jar` |
 
-直连不需要代理插件。使用 Velocity 时，两种环境都在代理上安装 `proxy-plugin-1.0.0.jar`，代理运行 Java 25。两端共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
+直连不需要代理插件。使用 Velocity 时，两种环境都在代理上安装 `proxy-plugin-1.0.1.jar`，代理运行 Java 25。两端共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
 
 ## 1.20.1 的支持范围
 

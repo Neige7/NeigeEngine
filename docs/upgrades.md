@@ -1,6 +1,8 @@
 # 版本升级与迁移指导
 
-**1.0.0 是首个开源版本。** 新安装按[快速开始](getting-started.md)部署，无需执行迁移。[随包说明](../server-plugin/src/main/resources/migrations/1.0.0.md)与后端 JAR 中的内容一致。
+**[1.0.1](../server-plugin/src/main/resources/migrations/1.0.1.md)** 更新了文档站图标。从 1.0.0 升级无需手动迁移。
+
+**[1.0.0](../server-plugin/src/main/resources/migrations/1.0.0.md)** 是首个开源版本。新安装按[快速开始](getting-started.md)部署，无需执行迁移。
 
 ## 更新前
 

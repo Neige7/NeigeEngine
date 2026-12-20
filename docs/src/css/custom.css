@@ -25,6 +25,8 @@
   --ifm-background-color: #0e1922;
   --ifm-navbar-background-color: #132430;
 }
+.navbar__logo { width: 2.5rem; height: 2.5rem; overflow: hidden; border-radius: .45rem; }
+.navbar__logo img { transform: scale(1.32); }
 .markdown h1:first-child { font-size: clamp(1.8rem, 3.5vw, 2.35rem); }
 .markdown h2 { font-size: 1.52rem; padding-top: .4rem; }
 .markdown h3 { font-size: 1.22rem; }

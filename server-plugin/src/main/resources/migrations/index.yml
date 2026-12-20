@@ -6,3 +6,12 @@ initial-release:
   summary: "首次公开发行。请选择同一游戏版本的插件和客户端 Mod，原有配置无需转换。"
   # 仅作提示，无需生成迁移目录。
   critical: false
+
+# 文档站导航栏和标签页图标更新。
+docs-icon:
+  # 本条提示对应的发布版本。
+  version: "1.0.1"
+  # 升级时向管理员显示的摘要。
+  summary: "文档站图标已更新，无需手动迁移。"
+  # 仅作提示，无需生成迁移目录。
+  critical: false

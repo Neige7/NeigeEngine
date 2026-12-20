@@ -7,6 +7,7 @@
 - 对照[配置实例](../../../../docs/recipes.md)和实际源资源，确认完整文件与局部片段的插入位置，检查被引用 ID、同名条目和禁用开关。保留原配置，故意构造无效输入只在隔离环境做。验证重载能保留旧的有效定义。
 - 用本仓库 Wrapper。按[平台库准备说明](../../../../docs/getting-started.md#5-从源码构建)核对 `platform_root`。可用 JDK 25 跑 `./gradlew :common:test :server-plugin:test :client-mod:test :server-1201:test`，再按影响执行 `./gradlew buildBoth`。只有旧版直连时用 `./gradlew build1201`，旧版代理另加 `:proxy-plugin:build`。核对两个发行包的元数据、字节码、脚本和资源，与实机正在加载的 JAR 对照。
 - 文档在 `docs/`。读 `docs/README.md`、`docs/sidebars.js`、`docs/scripts/catalog.js` 与 `docs/scripts/samples.js`。配置和迁移原文取打包源文件。新增页面入侧栏。用 Node.js 22 或以上执行 `npm ci`、`npm run build`，再从本机静态服务检查中文搜索、锚点、手机布局和子路径。
+- 文档导航栏和浏览器标签页共用 `docs/docusaurus.config.js` 的 `siteIcon`。替换 `docs/static/img/neige-engine.jpg` 后，检查子路径下两处图标都能加载，导航栏的缩放没有裁掉标志。
 - 技能有新引用时运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py`。脚本只校验引用能定位、目录和手册覆盖，不能判断用法、重载签名和业务语义。
 
 ## 实机验证

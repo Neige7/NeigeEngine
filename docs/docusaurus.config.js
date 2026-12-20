@@ -5,12 +5,13 @@ const {version} = require('./scripts/version');
 
 generate();
 const include = manual.flatMap(group => group.items.map(item => (item.id || item) + '.md'));
+const siteIcon = 'img/neige-engine.jpg';
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
   title: 'NeigeEngine',
   tagline: 'Minecraft 双端引擎使用手册',
-  favicon: 'img/snow.svg',
+  favicon: siteIcon,
   url: process.env.DOCS_URL || 'http://localhost:3000',
   baseUrl: process.env.DOCS_BASE_URL || '/',
   trailingSlash: true,
@@ -40,7 +41,7 @@ module.exports = {
     docs: {sidebar: {autoCollapseCategories: true, hideable: true}},
     navbar: {
       title: 'NeigeEngine',
-      logo: {alt: '', src: 'img/snow.svg'},
+      logo: {alt: '', src: siteIcon},
       items: [
         {type: 'doc', docId: 'getting-started', label: '使用手册'},
         {type: 'doc', docId: 'recipes', label: '配置实例'},
