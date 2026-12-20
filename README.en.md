@@ -1,0 +1,54 @@
+# NeigeEngine 1.0.4
+
+[简体中文](README.md) · **English**
+
+**NeigeEngine is a free, open source Minecraft engine for 26.3 and 1.20.1.** Define gameplay on the server with YAML, NeigeItems actions and conditions. A matching client mod renders menus, models, particles and routes, and handles player input.
+
+[English manual](https://neige7.github.io/NeigeEngine/en/) · [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [First menu](docs/i18n/en/docusaurus-plugin-content-docs/current/first-menu.md) · [Gallery](docs/i18n/en/docusaurus-plugin-content-docs/current/gallery.md) · [Codex skill](.agents/skills/neige-engine/SKILL.md#english) · [GPLv3](LICENSE)
+
+![A navigation arrow and ground route on Forge 1.20.1](docs/images/forge-navigation.png)
+
+## Installation
+
+Download a matching `ServerPlugin` and `ClientMod` from [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases). If you use Velocity, also download `Velocity-ProxyPlugin`. Both game versions use the same proxy plugin. Move older JARs out of the loader directories before upgrading.
+
+| Minecraft | Backend | Client | Java for game and backend |
+| --- | --- | --- | --- |
+| 26.3 | Paper or Folia | NeoForge 26.3.0.117 | 25 |
+| 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 |
+
+Install NeigeItems, [MySQLSaferModified 1.2.7](libs/MySQLSaferModified-1.2.7.jar) and the NeigeEngine plugin on each backend. Configure the database and install the matching mod in each player's game instance. Install the optional proxy plugin on Velocity running Java 25. See the [version guide](docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md).
+
+Backends report [basic usage statistics](docs/i18n/en/docusaurus-plugin-content-docs/current/server-configuration.md#bstats) via the bStats library in NeigeItems (project `36170`). To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the backend. Other plugins share this setting.
+
+## Ask your own agent
+
+**Neige (QQ 2468629609) developed this project entirely with AI.** Join QQ group **1136761585** for community discussion. The author does not provide private support for usage or configuration questions.
+
+1. Clone the full repository. Open its root in Codex or another agent that supports skills.
+2. Ask the agent to load the bundled [neige-engine skill](.agents/skills/neige-engine/SKILL.md#english). Codex can discover project skills directly. If needed, ask it to read that file and the relevant references.
+3. Specify your game version, use case and expected behavior. Ask the agent to check its answer against the current source and manual. Try this prompt.
+
+> $neige-engine I use Paper 1.20.1 and Forge. Create a custom tooltip for one specific item. Give me the full configuration, file paths, reload command and a way to verify it.
+
+The author recommends frontier models from OpenAI, Anthropic or Google for reading source and editing configuration, and advises against using DeepSeek (DS), Doubao or GLM for this project.
+
+If the engine cannot support your use case, [open an issue](https://github.com/Neige7/NeigeEngine/issues) with the scenario, expected behavior and what you tried. For bugs, include versions, minimal reproduction steps and redacted errors.
+
+## Development
+
+- Use JDK 25 and the repository's Gradle Wrapper. [Prepare the game libraries](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md#5-build-from-source) and run `bash gradlew buildBoth` or `gradlew.bat buildBoth` on Windows. Each module writes JARs to `build/libs/`.
+- Gradle resolves NeigeItems from Maven. This repository includes the full MySQLSaferModified plugin. Both dependencies are compile-only and must be installed separately at runtime.
+- In `docs/`, run `npm ci`. Preview English with `npm start -- --locale en` or Chinese with `npm start`. Run `npm run build` for both. See [source navigation](docs/i18n/en/docusaurus-plugin-content-docs/current/source-guide.md) and the [server API](docs/i18n/en/docusaurus-plugin-content-docs/current/server-api.md).
+
+## GitHub Actions
+
+Pushing to `main` runs the [release workflow](.github/workflows/release.yml). It prepares game libraries and runs `buildBoth` with the Wrapper. After tests pass, GitHub Releases publishes both plugin and mod pairs and the common Velocity plugin.
+
+Update `version` in `gradle.properties` before a release. The first build of a version uses the version as its tag, for example `1.0.0`. Later commits for that version get prerelease tags like `1.0.0-build.<commit>`. Rerunning an already published commit skips publication.
+
+The [documentation workflow](.github/workflows/pages.yml) updates `gh-pages` separately. For initial setup, select the root of that branch in [Pages settings](docs/README.en.md#github-pages). Both workflows also support manual runs on `main` from Actions.
+
+## License
+
+NeigeEngine uses the [GNU General Public License version 3](LICENSE) (`GPL-3.0-only`). Third-party components retain their respective licenses and copyright notices.

@@ -1,0 +1,14 @@
+{
+  "item.label.使用手册": {
+    "message": "Manual"
+  },
+  "item.label.配置实例": {
+    "message": "Recipes"
+  },
+  "item.label.实机图鉴": {
+    "message": "Gallery"
+  },
+  "item.label.开发接口": {
+    "message": "API"
+  }
+}

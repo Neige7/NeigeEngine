@@ -1,0 +1,152 @@
+{
+  "sidebar.manual.category.开始使用": {
+    "message": "Start here"
+  },
+  "sidebar.manual.category.安装与配置": {
+    "message": "Installation and setup"
+  },
+  "sidebar.manual.category.界面与交互": {
+    "message": "Interfaces and input"
+  },
+  "sidebar.manual.category.动作、变量与输入": {
+    "message": "Actions, variables and controls"
+  },
+  "sidebar.manual.category.物品、实体与战斗": {
+    "message": "Items, entities and combat"
+  },
+  "sidebar.manual.category.镜头与场景": {
+    "message": "Cameras and effects"
+  },
+  "sidebar.manual.category.地图与多人玩法": {
+    "message": "Maps and multiplayer"
+  },
+  "sidebar.manual.category.开发与扩展": {
+    "message": "Development and extensions"
+  },
+  "sidebar.manual.category.内置示例原文": {
+    "message": "Bundled examples"
+  },
+  "sidebar.manual.doc.双版本与 Forge 支持范围": {
+    "message": "Version and loader support"
+  },
+  "sidebar.manual.doc.目录、命令和权限": {
+    "message": "Directories, commands and permissions"
+  },
+  "sidebar.manual.doc.物品与组件匹配": {
+    "message": "Item and component matching"
+  },
+  "sidebar.manual.doc.预设与播放": {
+    "message": "Presets and playback"
+  },
+  "sidebar.manual.doc.区域与定时器": {
+    "message": "Regions and timers"
+  },
+  "sidebar.manual.doc.全局设置": {
+    "message": "Global settings"
+  },
+  "sidebar.manual.doc.基础界面与表单": {
+    "message": "Menus and forms"
+  },
+  "sidebar.manual.doc.原版界面": {
+    "message": "Vanilla screens"
+  },
+  "sidebar.manual.doc.组件模板": {
+    "message": "Component templates"
+  },
+  "sidebar.manual.doc.物品条件": {
+    "message": "Item conditions"
+  },
+  "sidebar.manual.doc.实体条件": {
+    "message": "Entity conditions"
+  },
+  "sidebar.manual.doc.物品提示框": {
+    "message": "Tooltips"
+  },
+  "sidebar.manual.doc.小怪与首领血条": {
+    "message": "Mob and boss health bars"
+  },
+  "sidebar.manual.doc.物品模型": {
+    "message": "Item models"
+  },
+  "sidebar.manual.doc.实体模型": {
+    "message": "Entity models"
+  },
+  "sidebar.manual.doc.自定义方块": {
+    "message": "Custom blocks"
+  },
+  "sidebar.manual.doc.键位": {
+    "message": "Key bindings"
+  },
+  "sidebar.manual.doc.武器连招": {
+    "message": "Weapon combos"
+  },
+  "sidebar.manual.doc.武器动作": {
+    "message": "Weapon animations"
+  },
+  "sidebar.manual.doc.客户端事件": {
+    "message": "Client events"
+  },
+  "sidebar.manual.doc.PAPI 变量": {
+    "message": "PlaceholderAPI variables"
+  },
+  "sidebar.manual.doc.服务端节点": {
+    "message": "Server nodes"
+  },
+  "sidebar.manual.doc.客户端节点": {
+    "message": "Client nodes"
+  },
+  "sidebar.manual.doc.全局时钟": {
+    "message": "Global timers"
+  },
+  "sidebar.manual.doc.区域": {
+    "message": "Regions"
+  },
+  "sidebar.manual.doc.语音频道": {
+    "message": "Voice channels"
+  },
+  "sidebar.manual.doc.地图": {
+    "message": "Maps"
+  },
+  "sidebar.manual.doc.导航样式": {
+    "message": "Navigation styles"
+  },
+  "sidebar.manual.doc.镜头": {
+    "message": "Cameras"
+  },
+  "sidebar.manual.doc.骨骼与定位器": {
+    "message": "Bones and locators"
+  },
+  "sidebar.manual.doc.粒子": {
+    "message": "Particles"
+  },
+  "sidebar.manual.doc.声音": {
+    "message": "Sounds"
+  },
+  "sidebar.manual.doc.世界贴图": {
+    "message": "World sprites"
+  },
+  "sidebar.manual.doc.轨迹": {
+    "message": "Trails"
+  },
+  "sidebar.manual.doc.震波": {
+    "message": "Shockwaves"
+  },
+  "sidebar.manual.doc.序列帧": {
+    "message": "Frame sequences"
+  },
+  "sidebar.manual.doc.环境": {
+    "message": "Environment"
+  },
+  "sidebar.manual.doc.屏幕特效": {
+    "message": "Screen effects"
+  },
+  "sidebar.manual.doc.几何体和动画 JSON": {
+    "message": "Geometry and animation JSON"
+  },
+  "sidebar.manual.doc.粒子 JSON": {
+    "message": "Particle JSON"
+  },
+  "sidebar.manual.doc.各版本迁移指导": {
+    "message": "Migration guides"
+  }
+}

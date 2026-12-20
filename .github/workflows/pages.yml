@@ -29,7 +29,9 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: docs/package-lock.json
-      - name: 构建 Docusaurus 文档和随包示例
+      - name: 检查 Skill 引用与英文手册覆盖
+        run: python3 -B .agents/skills/neige-engine/scripts/check_sources.py
+      - name: 构建中英文 Docusaurus 文档和随包示例
         working-directory: docs
         run: |
           npm ci
@@ -39,6 +41,8 @@ jobs:
           touch build/.nojekyll
           test -s build/index.html
           test -s build/search-index.json
+          test -s build/en/index.html
+          test -s build/en/search-index.json
       - name: 更新独立的 gh-pages 分支
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4
         with:

@@ -1,0 +1,33 @@
+# Upgrades and migration
+
+**[1.0.4](../../../../../server-plugin/src/main/resources/migrations/1.0.4.md)** adds an English manual and README. Simplified Chinese remains the default. Publish the root and `en/` together. No game configuration or data migration is required.
+
+**[1.0.3](../../../../../server-plugin/src/main/resources/migrations/1.0.3.md)** adds [bStats](server-configuration.md#bstats) using the shared backend setting. No migration is required.
+
+**[1.0.2](../../../../../server-plugin/src/main/resources/migrations/1.0.2.md)** renames GitHub Release files. Use the comparison table to replace JARs without duplicates. Adjust download scripts if needed. Configuration and data remain compatible.
+
+**[1.0.1](../../../../../server-plugin/src/main/resources/migrations/1.0.1.md)** updates the site icon. No migration from 1.0.0 is required.
+
+**[1.0.0](../../../../../server-plugin/src/main/resources/migrations/1.0.0.md)** is the first open source release. Follow [Getting started](getting-started.md) for a fresh installation.
+
+## Before updating
+
+1. Record game, engine and loader versions. Back up plugins, proxy, client mod, configuration, database and worlds.
+2. Choose matching [artifacts](compatibility-1201.md). Stop the server, replace the complete set and retain data directories.
+3. Check resources, keys, screens, item conditions, slot storage and backend switching in isolation. Use a world copy for persistent blocks.
+
+## Startup messages
+
+The plugin reads `plugins/NeigeEngine/version.txt` at startup and updates it once the server finishes starting. Restarting the same version suppresses duplicate notices. Existing files without a marker count as an unversioned installation. Downgrades and unparseable versions preserve the existing state.
+
+| Severity | Meaning | Response |
+| --- | --- | --- |
+| Info | No migration, release notes only, or affected settings absent | Read the summary and check relevant features |
+| Warning | Matching configuration or unreadable file | Check the paths and fields reported |
+| Severe | Breaking change or failed version check | Address high-risk changes or file access, then verify before reopening |
+
+## Ask an agent to migrate
+
+When action is needed, the data folder gains `迁移指导YYYYMMDD_1/`. Existing files or directories increment the suffix. The console prints the full path of the new `README.md`, which lists summaries, findings and guides by version.
+
+Give your agent that README. Have it identify and back up affected files, apply guides in order, then test reload, reconnect and in-game behavior. The marker records notification only. Never advance it by hand. Roll back binaries, settings and data from the same backup.

@@ -1,4 +1,4 @@
 interface:
   display_name: "NeigeEngine"
-  short_description: "从源码定位 NeigeEngine 双端配置、扩展接口和验证入口"
+  short_description: "NeigeEngine 双端配置、扩展与测试 · Setup, APIs and testing"
   default_prompt: "用 $neige-engine 核对当前源码，配置一个物品提示框并说明如何在两个游戏版本上验证。"

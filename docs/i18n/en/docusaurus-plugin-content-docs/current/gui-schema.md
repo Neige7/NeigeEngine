@@ -1,0 +1,585 @@
+# GUI configuration reference
+
+The server defines screens in YAML and sends descriptions and state. The client handles rendering. Keep gameplay decisions on the server. Try [your first menu](first-menu.md) for a walkthrough with screenshots.
+
+## 1. Minimal GUI
+
+```yaml
+# Unique GUI ID.
+id: welcome
+# Title.
+title: "欢迎"
+# Width in GUI pixels.
+width: 320
+# Height in GUI pixels.
+height: 180
+# ARGB background.
+background-color: -1440534528
+# Initial variables.
+variables:
+  # Use <status> in the label.
+  status: "ready"
+# Lifecycle actions in NeigeItems order.
+actions:
+  # After opening.
+  open:
+    - "tell: &a界面已打开"
+  # On close.
+  close:
+    - "tell: &7界面已关闭"
+# Optional vanilla override sent at join and reload.
+# target:
+#   # Choose tab, esc, inventory, chest or screen.
+#   type: inventory
+#   # Match title, simple class or menu class for chest and screen.
+#   match: ""
+#   # Use contains, exact or regex.
+#   match-mode: contains
+#   # Higher priority wins.
+#   priority: 0
+# Optional evaluator invalidation policy. Drawing still runs every frame.
+# refresh:
+#   # never waits for updates or invalidation. tick and frame refresh each tick or frame.
+#   # Use tick-cooldown or frame-cooldown for periodic evaluation.
+#   mode: frame
+#   # Ticks between evaluations.
+#   tick-cooldown: 1
+#   # Frames between evaluations.
+#   frame-cooldown: 1
+# Component map keyed by ID.
+components:
+  background:
+    # Solid rectangle.
+    type: texture
+    # X from top left.
+    x: 0
+    # Y from top left.
+    y: 0
+    # Width.
+    width: 320
+    # Height.
+    height: 180
+    # ARGB color.
+    color: -1440534528
+  message:
+    # Text label.
+    type: label
+    # X position.
+    x: 16
+    # Y position.
+    y: 18
+    # Lookup in context or global.
+    text: "状态：<status>"
+    # Text color with opaque alpha added.
+    color: 16777215
+```
+
+Save it here. The filename provides a default if `id` is missing.
+
+```text
+plugins/NeigeEngine/gui/welcome.yml
+```
+
+## 2. Item tooltips
+
+Define [item rules](item-matching-audit.md#configuration) in `tooltips/`. Top-level keys identify entries. Hovering selects the first match by file path and entry order.
+
+```yaml
+# Shared gem tooltip.
+gems:
+  # Use gui/item-tooltip.yml.
+  gui: item-tooltip
+  # Named condition accepts diamonds and emeralds.
+  rule: diamond
+```
+
+Tooltips reuse the component tree and fields relative to their top left. The client starts at the vanilla anchor, flips left or up near edges and fits oversized panels inside four-pixel margins. Tooltips create no Screen session and accept no server clicks.
+
+Hover supplies `tooltip-item`, `tooltip-count`, `tooltip-name`, `tooltip-x`, `tooltip-y`, `tooltip-width`, `tooltip-height`, `screen-width`, `screen-height` and aliases `tipX`, `tipY`, `tipW`, `tipH`. Client nodes, evaluators and media work here. Keep permissions, currency, inventory and persistence on the server.
+
+## 3. Top-level fields
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | String | Filename | Screen ID. Prefer an explicit value |
+| `title` | String Evaluator | `id` | Title bar text |
+| `title-font` | String Evaluator | `minecraft:default` | Title font only |
+| `width` | Integer Evaluator | `320` | Panel width |
+| `height` | Integer Evaluator | `180` | Panel height |
+| `background-color` | Integer Evaluator | `0xCC202020` | Background ARGB integer |
+| `variables` | String Map | Empty Map | Initial session values |
+| `actions.open` | Action or list | None | Run after opening |
+| `actions.close` | Action or list | None | Run on close. Alias `close-actions` |
+| `components` | Map | Empty Map | Component definitions keyed by ID |
+| `target` | Map/String | None | Replace tab, esc, inventory, chest or screen. Chat, furnace, death, loading and hotbar default to decoration |
+| `target.replace` | Boolean | `false` | Enable [custom drawing and interaction](native-gui.md) for the five decorations with required components |
+| `refresh` | Map/String | `frame` | Evaluation policy. Use `never`, `tick`, `frame`, `tick-cooldown` or `frame-cooldown` |
+
+`actions.open` and `actions.close` accept a string or a list in NeigeItems order. Flat aliases are `open-actions` and `close-actions`.
+
+## 4. Components
+
+### Local templates
+
+Put shared template IDs in `component-templates/`. Local entries take precedence. See [shared button](../../../../../server-plugin/src/main/resources/component-templates/example.yml) and [full screen](../../../../../server-plugin/src/main/resources/gui/layout-test.yml).
+
+Define `root` and optional `props` under each local ID in top-level `component-templates`. Reference with `template` under `components` or a child. Expansion precedes action compilation and packet preparation. Instances have separate IDs, children, bindings and actions.
+
+```yaml
+# Local template library.
+component-templates:
+  # Reusable heading.
+  heading:
+    # Default properties.
+    props:
+      # Default caption.
+      title: "任务"
+    # Root after expansion.
+    root:
+      # Text component.
+      type: label
+      # Bind caption to property.
+      text: "<prop::title>"
+      # White text.
+      color: 16777215
+# Instances.
+components:
+  # Left uses defaults.
+  left-title:
+    # Reference template.
+    template: heading
+    # Left X.
+    x: 12
+  # Custom right heading.
+  right-title:
+    # Same template.
+    template: heading
+    # Right X.
+    x: 164
+    # Instance properties.
+    props:
+      # Override caption.
+      title: "奖励"
+```
+
+`<prop::name>` must occupy an entire value. Numbers, booleans and lists retain their types. Instance fields replace corresponding root fields, including the entire `actions` section. Use a concrete root component. Children may reference other templates. Missing parameters, unknown templates and cycles reject loading. Limit each GUI to 4,096 expansions and depth 64. Supply props from configuration. Use variables and nodes for player input.
+
+### Field lookup
+
+The component key becomes `component` in client callbacks.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | String | `label` | Component kind |
+| `x` | Integer Evaluator | `0` | X from panel left |
+| `y` | Integer Evaluator | `0` | Y from panel top |
+| `width` | Integer Evaluator | `0` | Width |
+| `height` | Integer Evaluator | `0` | Height |
+| `text` | String Evaluator | `""` | Label, button or input content |
+| `font` | String Evaluator | `minecraft:default` | [Resource font](resource-fonts.md) for labels, buttons, checkboxes and inputs with per-glyph fallback |
+| `align` | String | Center for buttons, left otherwise | Horizontal alignment. Choose left, center or right |
+| `wrap` | Boolean | `false` | Wrap by glyph width |
+| `clip` | Boolean | `false` | Clip text to bounds |
+| `color` | Integer Evaluator | `16777215` | Color value |
+| `end-color` | Integer Evaluator | Same as `color` | Gradient endpoint for `color` |
+| `path` | String Evaluator | Empty | Resource for `texture`, `frame`, `gif` or `video`. Supports `local<->` |
+| `frames` | String Evaluator list | Empty | Frame assets and fallback for undecodable GIFs |
+| `item` | String Evaluator | `minecraft:air` | Slot item ID |
+| `count` | Integer Evaluator | `1` | Slot or item quantity |
+| `identifier` | String Evaluator | Empty | Server slot. Empty shows a static item |
+| `interact` | Boolean Evaluator | `true` | Allow clicks, transfers and Shift-click |
+| `checked` | Boolean Evaluator | `false` | Initial checkbox state |
+| `group` | String Evaluator | Empty | Exclusive checkbox group |
+| `group-uncheckable` | Boolean Evaluator | `true` | Allow clearing the last selection |
+| `scroll-step` | Integer Evaluator | `10` | Pixels per wheel or test scroll step |
+| `hz` | Integer Evaluator | `50` | Frame interval in milliseconds |
+| `loop` | Boolean Evaluator | `true` | Repeat GIF or video |
+| `autoplay` | Boolean Evaluator | `true` | Start media on open |
+| `image-replacements` | Map | Empty Map | Label strings mapped to paths or `{path,width,height}` |
+| `entity` | String Evaluator | `self` | `self`, player name or UUID, or entity type |
+| `entity-type` | String Evaluator | `minecraft:pig` | Client entity fallback for unresolved players |
+| `entity-player` | String Evaluator | Empty | Visible player name overriding `entity` |
+| `display-name` | String Evaluator | Empty | Caption above preview |
+| `entity-scale` | Integer Evaluator | `30` | Preview scale |
+| `entity-yaw` / `entity-pitch` | Integer Evaluator | `0` | Initial orientation |
+| `follow-mouse` | Boolean Evaluator | `true` | Turn toward pointer |
+| `hide-name` | Boolean Evaluator | `false` | Hide `display-name` |
+| `actions` | Map | Empty Map | Server shorthand or separate `server` and `client` actions |
+
+Unused fields are ignored. Use kebab-case keys and hyphenated component IDs.
+
+## 5. Component types
+
+| Type | Display | Input |
+| --- | --- | --- |
+| `texture` | Texture or color fallback without `path` | None |
+| `color` | Solid or horizontal gradient | None |
+| `label` | Text after substitution | `click`, `right`, `hover`, `leave` |
+| `button` | Button and hover style | Left sends `click`, other buttons send `right` |
+| `slot` | Background, icon and count. Mapped items use server snapshots | Mapped slots allow left, right and Shift-click. Static slots are display-only |
+| `item` | Independent icon and count | Optional clicks |
+| `checkbox` | Checkbox or exclusive group | Left toggles and sends `checked` or `cancelled` |
+| `frame` | Loop over `frames` at interval `hz` | None |
+| `gif` / `animated-gif` | Asynchronously decode frames, delays and basic disposal into dynamic textures. Fall back to `frames` | None |
+| `video` / `mp4` | Asynchronously decode local H.264 MP4 frames into dynamic textures | None |
+| `canvas` | Relative container | Children in `relative-parts` |
+| `scroll` | Clipped scrolling container | Wheel and test inputs send `scroll` |
+| `textbox` / `input` / `textarea` | Independent single or multiline editors | `change`, read, write and submit by ID |
+| `entity` | Client player or entity preview | None. No entity upload |
+
+Coordinates start at the top left of the centered panel. Nested IDs use `$`, as in `list$entry-1`. Positions are relative to parents and clipped by scroll viewports.
+
+### Slot mapping and interaction
+
+Set a nonempty `identifier` on a `slot` to load real items on open and update. The client shows a snapshot and requests clicks. The server decides quantities, permissions and writes.
+
+| Identifier | Target |
+| --- | --- |
+| `player_0`–`player_35` | Player inventory index |
+| `player_main_hand`, `player_off_hand`, `player_current` | Main hand, off hand or selected hotbar slot |
+| `player_head`, `player_chest`, `player_legs`, `player_feet` | Armor |
+| `container_0`, `container_1,1` | Raw vanilla container index or one-based column and row |
+| `germmod_backpack_0` | Inventory alias |
+| `storage:warehouse:0` | Slot 0 of persistent NeigeEngine/MySQLSaferModified container `warehouse` |
+
+Left-click transfers a stack. Right-click takes half or places one. Shift-click moves items between inventory and current or persistent container. `interact: false` makes the slot read-only. Dragging and number-key swaps are separate from ordinary clicks.
+
+### Evaluators and nodes
+
+See [expressions](expressions.md) and the [action reference](action-reference.md) for transformations, branches, handlers and callbacks. The client compiles dimensions, background and dynamic fields to typed evaluators on load. Use static values, `<key>` (local then `context.global`) or `<var::key>`.
+
+```yaml
+sections:
+  # Safe client configuration for a private node.
+  greeting:
+    # Node type.
+    type: default
+    # Global key.
+    key: missing
+    # Fallback text.
+    default: "客户端回退"
+
+components:
+  message:
+    # Label.
+    type: label
+    # Position via JS.
+    x: "js: 10 + 20"
+    # Text via node template.
+    text: "<greeting> / <calculation::2+3_0> / <status> / <var::status>"
+    # Conditional evaluator.
+    color:
+      # Type.
+      type: condition
+      # Client Nashorn condition.
+      condition: "variables.status == 'ready'"
+      # True color.
+      then: "raw: 65280"
+      # False color.
+      else: "raw: 16711680"
+```
+
+Types include `condition`, `key`, `contains`, `weight`, `condition-weight`, `int-tree`, `double-tree` and `list`. Use `raw: value`, `js: expression` or `<...>` templates. `${...}` stays literal.
+
+Built-ins include `number`, `strings`, `weight`, `chance`, `gaussian`, `calculation`/`fastcalc`, `format`, `gradient`, `join`, `repeat`, `default`, `when` and `inherit`. Define private nodes under `sections`. Scripts receive `variables`/`vars`, `global`/`glo`, `player`, `gui`, `component`, `action` and `value`. Resolve Bukkit, PAPI, server NBT, permissions and database queries on the server and send the results as variables.
+
+- `player` or `player-info` supplies `name`, `uuid`, position, orientation, health, hunger, XP, mode, dimension, abilities and status. Try `<player::health>` and `<player::game-mode>`.
+- `gui` or `screen` reads ID, title, size, variables, counts, hover, input and scrolling. Try `<gui::variable_status>` and `<screen::has-component_scroll-list.entry-three>`.
+- `component` reads type, parent, local and screen positions, size, text, color, item, selection, visibility, children and scroll state. Try `<component::canvas$canvas-label_text>`.
+- `original-screen` (aliases `original`, `vanilla-screen`) reads a vanilla snapshot. Try `<original-screen::type>`, `<original-screen::title>`, `<original-screen::slot-count>`, `<original-screen::slot-item_0>` or `<original-screen::player-count>`. Without snapshots ordinary GUIs and HUDs return empty.
+
+Use `<component::key_property>`. The server flattens `relative-parts` and `scrollable-parts` to `parent$child`, for example `canvas$child`. The client also accepts `canvas/child` and `canvas.child`. Map form uses `type: component`, `component: ...` and `property: ...`. Unknown or unavailable properties return empty.
+
+`refresh` governs evaluation while rendering continues every frame. Server `update` invalidates the screen cache even under `never`.
+
+### Text variables
+
+Resolve local or global values with `<key>`.
+
+```yaml
+text: "玩家：<player-name>"
+```
+
+Use `<var::player-name>` for explicit variable lookup. Unmatched nodes remain visible for diagnosis.
+
+### Replace strings with images
+
+A `label` matches the longest nonoverlapping strings first, following NeigeItems.
+
+```yaml
+icon-text:
+  # Label.
+  type: label
+  # X.
+  x: 20
+  # Y.
+  y: 20
+  # Source text.
+  text: "生命: :heart:"
+  # Replacement map.
+  image-replacements:
+    # Longest match wins.
+    ":heart:":
+      # Local asset only.
+      path: "minecraft:textures/item/diamond.png"
+      # Image width.
+      width: 16
+      # Image height.
+      height: 16
+```
+
+This affects rendering only. Server item names, chat and packet data stay intact.
+
+### Vanilla overrides
+
+Read-only chat, furnace, death and loading decorations draw at the top. Hotbar decorations draw above the bar. Copy and rename `gui/interface-<target>-test.yml` from the JAR. Increase `priority` over a generic target. Read `input-focused` in chat, `lit`, `cook-progress`, `fuel-progress` and slots in furnaces, or zero-based `selected-slot`, `selected-item` and `selected-count` in hotbars. Death and loading require definitions received this session. Server decorations are unavailable offline.
+
+Overrides arrive separately on join and reload. Ordinary mappings like `identifier: container_0` are revalidated by the server. A furnace with `target.replace` retains its vanilla container. See the [component table](native-gui.md).
+
+```yaml
+target:
+  # Override the inventory opened with E.
+  type: inventory
+  # Priority among matching targets.
+  priority: 10
+```
+
+```yaml
+target:
+  # Match a chest whose title contains the reward text.
+  type: chest
+  # Title, screen class or menu class.
+  match: "奖励"
+  # Substring by default.
+  match-mode: contains
+```
+
+`tab` replaces a GUI layer. `esc`, `inventory`, `chest` and generic `screen` replace a Screen on open. Read the original type, title, slot count, items and tab player count through `original-screen`.
+
+### Text fields
+
+`text` initializes a separate draft per ID. It supports `<key>` and `<var::key>`. `${...}` stays literal. `textarea` supports newlines, selection and scrolling. Read `<gui::input_ID>`. See [forms](gui-inputs.md).
+
+### Layout, colors, textures and media
+
+Add `layout` to canvas or scroll. Choose `vertical`, `horizontal` or `grid` for `mode`. Set `cell-width`, `cell-height`, `gap-x`, `gap-y` and `padding`. Vertical requires only height and horizontal only width. Grid uses `columns` or wraps by available width. Child `x` and `y` offset within cells. Hidden children keep their positions. Rendering and clicks share clipping.
+
+Color, button and checkbox support `fill`. Buttons and checkboxes also take `hover-fill`. Checkboxes take `checked-fill`. Hover wins over checked, then default. Use quoted hex or a map with `shape`, `color` and `end-color`. Shapes include `rectangle`, `rounded`, `ellipse`, `circle` and `diamond`. Set `radius` for corners and positive `border` for outlines. `colors` and `frame-ticks` cycle gradients at 20 ticks per second. Maximum 256 color keys per style. Heights above 1,024 pixels fall back to rectangles. Omitting styles retains standard drawing.
+
+```yaml
+background:
+  # Color block.
+  type: color
+  # Start color.
+  color: -16711936
+  # End color. Omit for solid.
+  end-color: -65536
+
+logo:
+  # Texture.
+  type: texture
+  # Use namespace:path or default to neigeengine.
+  path: "minecraft:textures/gui/sprites/widget/button.png"
+
+animation:
+  # Frame sequence.
+  type: frame
+  # Frame assets.
+  frames:
+    - "minecraft:textures/block/diamond_block.png"
+    - "minecraft:textures/block/gold_block.png"
+  # Interval in milliseconds.
+  hz: 100
+
+preview:
+  # Standalone item.
+  type: item
+  # Item ID.
+  item: minecraft:diamond
+  # Count.
+  count: 3
+```
+
+GIFs use Java ImageIO. MP4 uses bundled JCodec for supported H.264 video only, without audio. Random access requires a temporary file removed on completion or close. Dimensions, pixels, GIF frames and the video queue are bounded to protect rendering.
+
+Use local mod or pack resources such as `neigeengine:media/demo.gif` under `assets/neigeengine/media/`. Paths reject `url<->`, `base64<->`, network URLs and `..`. GIF metadata and MP4 timestamps control timing. Both `loop` and `autoplay` accept evaluators.
+
+```yaml
+animated-logo:
+  # GIF.
+  type: gif
+  # Local path.
+  path: neigeengine:media/demo.gif
+  # Loop.
+  loop: true
+  # Start on open.
+  autoplay: true
+
+background-video:
+  # MP4.
+  type: video
+  # Local H.264 file.
+  path: neigeengine:media/demo.mp4
+  # Play once.
+  loop: false
+  # Wait for playback request.
+  autoplay: false
+```
+
+### Checkbox, canvas and scroll
+
+```yaml
+choice:
+  # Checkbox.
+  type: checkbox
+  # Initial state.
+  checked: false
+  # Exclusive group.
+  group: choices
+  # Actions on both sides.
+  actions:
+    server:
+      checked:
+        - "gui-record: choice-checked"
+    client:
+      checked:
+        - "client-set-variable: client-status selected"
+
+panel:
+  # Relative canvas.
+  type: canvas
+  # Canvas children.
+  relative-parts:
+    title:
+      type: label
+      x: 4
+      y: 4
+      text: "Canvas child"
+
+list:
+  # Clipped scroll container.
+  type: scroll
+  width: 160
+  height: 40
+  scrollable-parts:
+    row-1:
+      type: label
+      x: 4
+      y: 0
+      text: "First"
+```
+
+Checkboxes update locally before sending `checked` or `cancelled`. Scrolling moves the local viewport. The server runs only configured `scroll` actions.
+
+## 6. Component actions
+
+### Blocking and passing clicks
+
+`texture`, `color`, `label`, `item`, `entity`, `gif`, `frame` and `video` accept a boolean or evaluator for `swallow`. By default decorations pass clicks through and interactive components receive them. True blocks underlying targets even without an action. False passes through and skips the layer's own click.
+
+Later components win. Hidden and clipped regions cannot receive clicks. Rectangles block even over transparent pixels. Native text controls retain priority. Check permissions and item state on the server.
+
+```yaml
+# Place after the covered button.
+dialog-mask:
+  # Translucent lock overlay.
+  type: color
+  # Align left.
+  x: 80
+  # Align top.
+  y: 78
+  # Width.
+  width: 150
+  # Height.
+  height: 22
+  # Translucent black.
+  color: 1073741824
+  # Block clicks underneath.
+  swallow: true
+```
+
+### Server shorthand
+
+```yaml
+actions:
+  click:
+    - "tell: &a按钮被点击"
+```
+
+This expands to the following.
+
+```yaml
+actions:
+  server:
+    click:
+      - "tell: &a按钮被点击"
+```
+
+### Separate client and server actions
+
+```yaml
+actions:
+  server:
+    click:
+      - "gui-record: server-click"
+  client:
+    click:
+      - "client-set-variable: local-status clicked"
+      - "client-hide: local-status"
+      - "js: neigeClientRecord(client, 'client-click'); true"
+```
+
+NeigeItems runs `server`. The mod runs `client` for local variables, visibility and feedback. Permissions, money, items and persistence belong on the server.
+
+Scripts can use the `client` API.
+
+```javascript
+client.setVariable("local-status", "clicked");
+client.setVisible("local-status", false);
+client.setChecked("choice", true);
+client.record("client-click");
+```
+
+Built-ins include `client-set-variable`, `client-set-checked`, `client-show`, `client-hide`, `client-toggle`, `client-record` and `client-close`.
+
+### Button
+
+The client sends this on click.
+
+```json
+{"component":"action-button","action":"click","value":""}
+```
+
+### Text change
+
+```yaml
+actions:
+  change:
+    - "js: guiManager.record(player, 'input-' + value); true"
+```
+
+Each edit runs local `change` before submitting `value`. Validate the session and server data before accepting it.
+
+### Other interactions
+
+- Buttons, labels, items, slots and components with client actions support `click`, `right`, `hover` and `leave`.
+- A checkbox sends `checked` or `cancelled` with `true` or `false`.
+- A scroll container sends `scroll` with the pixel delta.
+
+### Close
+
+The special `close` action closes the session and runs top-level `actions.close` or `close-actions` directly. Component ID `close-button` also closes the local Screen immediately after sending its button action. The server still receives that action.
+
+## 7. Server variable updates
+
+Call from Java or Nashorn.
+
+```javascript
+guiManager.setVariable(player, "status", "clicked");
+```
+
+For an active `GuiSession`, update the server map, send `update`, replace client variables, reevaluate labels and fields and record `gui-variable:<player>:<key>=<value>`. Without a session the update is ignored.
+
+## 8. Common mistakes
+
+Check top-level indentation, components nested under `components`, valid NeigeItems action structures and item IDs present on the client. Unknown items appear empty. Close and reopen existing screens after reload.

@@ -33,3 +33,12 @@ bstats:
   summary: "后端新增 bStats 基础统计（36170），无需手动迁移。如需关闭，在 plugins/bStats/config.yml 中设置 enabled: false 并重启后端。"
   # 使用已有开关，无需生成迁移目录。
   critical: false
+
+# 文档与仓库的双语入口。
+documentation-languages:
+  # 对应的发布版本。
+  version: "1.0.4"
+  # 仅说明文档变化。
+  summary: "手册和 README 新增英文版，中文仍为默认语言。无需手动迁移。"
+  # 游戏配置和数据不变。
+  critical: false

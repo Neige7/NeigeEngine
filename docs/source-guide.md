@@ -70,4 +70,4 @@ compile/renamer.jar
 
 检查配置、正确输入、拒绝输入和撤销。涉及网络要对照[协议](client-protocol.md)和版本协商。涉及存储或异步回调要测旧会话、重连和重开。涉及渲染要在实际加载器检查可见效果、重载和释放。参照[测试与排障](testing-and-troubleshooting.md)验证实际操作。
 
-改配置时同步更新源资源和关联教程。文档站在 `docs/`，执行 `npm ci` 后用 `npm start` 预览或 `npm run build` 构建。示例原文由源资源生成，修改源文件后重新启动站点。
+改配置时同步更新源资源和关联教程。文档站在 `docs/`，中文为默认语言，英文正文在 `i18n/en/docusaurus-plugin-content-docs/current/`。两种语言使用相同的文档 ID。执行 `npm ci` 后，用 `npm start` 预览中文，或用 `npm start -- --locale en` 预览英文。`npm run build` 同时构建两个站点，英文位于 `/en/` 子路径。示例原文由源资源生成，修改源文件后重新启动站点。

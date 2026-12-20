@@ -1,5 +1,7 @@
 # NeigeEngine 中文手册
 
+**简体中文** · [English](README.en.md) · [在线阅读](https://neige7.github.io/NeigeEngine/)
+
 免费开源，支持 Minecraft 26.3 和 1.20.1。**交流 QQ 群 1136761585**。使用问题请让自己的 Agent 加载[项目 Skill](../.agents/skills/neige-engine/SKILL.md) 并结合源码回答。缺少需要的功能时，请在仓库 Issues 描述需求。
 
 [安装与启动](getting-started.md) · [双版本对照](compatibility-1201.md) · [入门实例](first-menu.md) · [实机图鉴](gallery.md) · [升级](upgrades.md) · [开发与 Codex](source-guide.md)
@@ -13,7 +15,7 @@ npm ci
 npm start
 ```
 
-构建发布文件请用 `npm run build`，在本机执行 `npm run serve` 核对 `build/`。中文与英文搜索在生产构建后生成，通过网页服务访问。不要双击静态 HTML 测试路由与搜索。
+开发服务器默认预览中文。预览英文时改用 `npm start -- --locale en`。生产构建使用 `npm run build`，一次生成默认的简体中文站和 `en/` 下的英文站。执行 `npm run serve` 后，在浏览器里用导航栏语言菜单切换当前页面。两种语言各有独立的本地搜索索引，仅在生产构建后生成。请通过网页服务验证路由与搜索。
 
 部署到子路径时，把 `DOCS_URL` 设置为站点来源，`DOCS_BASE_URL` 设置为以斜杠开头、结尾的路径，例如在 Git Bash 中执行下列命令。发布的是生成的 `build/` 内容。将搜索索引和 HTML 设为可重新验证缓存，更新时一起替换。
 
@@ -31,10 +33,10 @@ MSYS2_ENV_CONV_EXCL=DOCS_BASE_URL DOCS_URL=https://neige7.github.io DOCS_BASE_UR
 
 ## 目录与更新
 
-- 正文是本目录的 Markdown。按 [sidebars.js](sidebars.js) 显式收录，新增文章请同时接入对应栏目。站内引用用相对 `.md` 文件名。截图在 [images](images/)，用 Markdown 插图，注明版本、现象和复现入口。
-- [示例目录](scripts/catalog.js) 描述随包配置、模型与粒子 JSON、迁移指导的来源与阅读入口。[生成脚本](scripts/samples.js) 在启动和构建时重新生成 `samples/`，站内把指向源码资源的链接转成示例页。编辑源资源，不手改生成目录。内置示例改变后重启开发服务器。
-- 首页在 [src/pages/index.js](src/pages/index.js)，样式在 [首页样式](src/pages/index.module.css)和[全站样式](src/css/custom.css)。默认只生成中文站，使用本地搜索索引。
-- 提交前运行 `npm run build`，处理失效链接、锚点和图片。修改接口或配置时对照[仓库 Skill](../.agents/skills/neige-engine/SKILL.md) 的源码索引。不要提交 `node_modules/`、`.docusaurus/`、`samples/` 或 `build/`。
+- 简体中文正文放在本目录，英文同名文件放在 [英文手册目录](i18n/en/docusaurus-plugin-content-docs/current/)。新增文章在 [sidebars.js](sidebars.js) 登记一次，两种语言共用文档 ID 和路由。正文互链使用相对 `.md` 文件名，锚点对应当前语言的标题。截图共用 [images](images/)，分别写明版本、现象和复现入口。
+- [首页](src/pages/index.js) 使用 Docusaurus 的 `translate`。英文文案在 [code.json](i18n/en/code.json)，导航与页脚在 [docusaurus-theme-classic](i18n/en/docusaurus-theme-classic/)，侧栏和示例标题在 [current.json](i18n/en/docusaurus-plugin-content-docs/current.json)。修改首页、栏目或导航后，可执行 `npx docusaurus write-translations --locale en` 提取新增词条，再补齐译文。[首页样式](src/pages/index.module.css)和[全站样式](src/css/custom.css)由两种语言共用。
+- [示例目录](scripts/catalog.js) 记录源文件与用法页。[生成脚本](scripts/samples.js) 启动和构建时生成两套 `samples/`，把源码链接改写成当前语言的示例页。YAML 与 JSON 保留随包原文。新增迁移指导时在 [英文迁移目录](i18n/en/migrations/) 添加同名译稿。修改源文件后重启开发服务器。
+- 提交前在仓库根目录运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py` 检查手册缺译和 [Skill](../.agents/skills/neige-engine/SKILL.md) 引用，再在本目录运行 `npm run build`，处理失效链接、锚点和图片。不要提交 `node_modules/`、`.docusaurus/`、两处 `samples/` 或 `build/`。
 
 ## 按功能阅读
 

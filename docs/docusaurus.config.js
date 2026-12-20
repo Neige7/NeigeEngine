@@ -18,7 +18,14 @@ module.exports = {
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   markdown: {format: 'detect', hooks: {onBrokenMarkdownLinks: 'throw'}},
-  i18n: {defaultLocale: 'zh-Hans', locales: ['zh-Hans']},
+  i18n: {
+    defaultLocale: 'zh-Hans',
+    locales: ['zh-Hans', 'en'],
+    localeConfigs: {
+      'zh-Hans': {label: '简体中文'},
+      en: {label: 'English'},
+    },
+  },
   customFields: {version},
   presets: [['classic', {
     blog: false,
@@ -48,6 +55,7 @@ module.exports = {
         {type: 'doc', docId: 'gallery', label: '实机图鉴'},
         {type: 'doc', docId: 'server-api', label: '开发接口'},
         {type: 'doc', docId: 'upgrades', label: 'v' + version, position: 'right'},
+        {type: 'localeDropdown', position: 'right'},
         {type: 'search', position: 'right'},
       ],
     },

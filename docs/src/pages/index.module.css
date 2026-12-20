@@ -26,9 +26,9 @@
 .versions { color: #c1d6df; font-size: .9rem; }
 .versions:hover { color: #7aeacc; }
 .preview { border: 1px solid #445968; border-radius: 13px; overflow: hidden; background: #102636; box-shadow: 0 1.4rem 3rem #0004; }
-.choices { display: flex; }
+.choices { display: flex; flex-wrap: wrap; }
 .choices button {
-  flex: 1; padding: .9rem 0; cursor: pointer;
+  flex: 1 0 7em; padding: .9rem .25rem; cursor: pointer;
   background: none; color: #d3dfe7; font: inherit; font-size: .92rem;
   border: 0; border-bottom: 3px solid transparent;
 }
@@ -37,7 +37,7 @@
 .preview img { display: block; width: 100%; height: auto; }
 .preview a:focus-visible { display: block; outline-offset: -4px; }
 .caption { color: #d3dfe7; font-size: .86rem; display: flex; gap: 1rem; padding: .8rem 1rem; }
-.caption span { color: #7aeacc; white-space: nowrap; }
+.caption span { color: #7aeacc; flex-shrink: 0; }
 .community { margin-top: 1rem; color: #d3dfe7; font-size: .9rem; }
 .community strong { color: #fff; user-select: all; }
 .community a { color: #7aeacc; }
@@ -54,6 +54,8 @@
 }
 @media (max-width: 640px) {
   .sections { grid-template-columns: 1fr; }
+  .choices button { flex-basis: 50%; }
+  .caption { flex-wrap: wrap; }
   .choices button, .caption, .versions { font-size: .8rem; }
   .actions a { font-size: .89rem; padding: .6rem .8rem; }
   .caption { gap: .64rem; padding-inline: .7rem; }

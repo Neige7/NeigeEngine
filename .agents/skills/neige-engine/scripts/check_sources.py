@@ -58,9 +58,15 @@ def main() -> int:
              if (DOCS / (slug + ".md")).exists()}
     for page in sorted(pages - links):
         errors.append(f"Missing manual page: {page.name}")
+    english = DOCS / "i18n/en/docusaurus-plugin-content-docs/current"
+    for page in sorted(pages):
+        translation = english / page.name
+        body = read(translation).strip() if translation.is_file() else ""
+        if not body or body == read(page).strip():
+            errors.append(f"Missing English translation: {page.name}")
     if not pages or not symbols:
         errors.append("No manual pages or symbols were found")
-    print(f"{len(symbols)} symbols, {len(folders)} directories, {len(pages)} manual pages, {len(errors)} errors")
+    print(f"{len(symbols)} symbols, {len(folders)} directories, {len(pages)} manual page pairs, {len(errors)} errors")
     for error in errors:
         print(error)
     return int(bool(errors))

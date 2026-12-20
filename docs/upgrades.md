@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.0.4](../server-plugin/src/main/resources/migrations/1.0.4.md)** 新增英文手册和 README，中文仍是默认语言。自建文档站请一起发布根目录和 `en/`，游戏配置与数据无需迁移。
+
 **[1.0.3](../server-plugin/src/main/resources/migrations/1.0.3.md)** 后端新增 [bStats 基础统计](server-configuration.md#bstats)，沿用后端已有的统计开关。无需手动迁移。
 
 **[1.0.2](../server-plugin/src/main/resources/migrations/1.0.2.md)** 调整了 GitHub Release 文件名。按新旧文件名对照表替换 JAR，避免同时加载两份。自动下载脚本请核对匹配规则。配置和数据无需迁移。

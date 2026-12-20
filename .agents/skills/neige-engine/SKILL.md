@@ -1,9 +1,29 @@
 ---
 name: neige-engine
-description: 在有 NeigeEngine 源码的仓库中配置、排查、开发和验证 Minecraft 双端引擎。涉及 NeigeEngine 的 YAML、多文件规则、GUI 与槽位、NeigeItems 动作和条件、Nashorn、模型动画、视听特效、按键、地图、导航、语音、区域、方块、附属 API、迁移、协议或 Paper/Folia 26.3 + NeoForge 与 Paper 1.20.1 + Forge 兼容时使用。也适用于同步 Docusaurus 手册与实机样例。
+description: 在 NeigeEngine 源码仓库中配置、排查、开发和验证 Minecraft 双端引擎。涉及 YAML、多文件规则、GUI 与槽位、NeigeItems 动作和条件、Nashorn、模型动画、视听特效、按键、地图、导航、语音、区域、方块、附属 API、迁移、协议或双版本兼容时使用。 Use for NeigeEngine setup, troubleshooting, YAML, menus, actions, models, multiplayer, add-ons, bilingual Docusaurus docs and testing on Paper/Folia 26.3 with NeoForge or Paper 1.20.1 with Forge.
 ---
 
 # NeigeEngine
+
+## English
+
+Answer in the user's language. For English requests, start with the [English manual](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/source-guide.md) and the matching source in this checkout. Load only the relevant shared symbol maps below. Their notes are in Chinese. Keep identifiers, configuration keys, command names and paths unchanged.
+
+| Task | Source map | English manual |
+| --- | --- | --- |
+| Installation, releases, resources, protocol, API | [Runtime](references/runtime.md) | [Setup](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [Server API](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/server-api.md) |
+| Menus, forms, slots, HUDs, tooltips, health bars | [GUI](references/gui.md) | [Components](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/gui-schema.md) |
+| Actions, scripts, conditions, variables, keys, events | [Actions](references/actions.md) | [Actions](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/action-reference.md) |
+| Item and entity rules, models, weapons, blocks | [Items](references/items.md) | [Items](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/item-matching-audit.md) · [Entities](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/entity-rules.md) |
+| Animation, cameras, particle systems, sound, rendering | [Effects](references/scenes.md) | [Presets](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md) |
+| Maps, navigation, regions, timers, voice, integrations | [World](references/world.md) | [Maps](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/map.md) · [Regions](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/regions.md) |
+| Builds, testing and both documentation locales | [Verification](references/verify.md) | [Tests](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/testing-and-troubleshooting.md) |
+
+Source references such as `server-plugin:manager.GuiManager#open` identify a module and a class or member relative to `pers.neige.engine`. Check `gradle.properties`, module builds, bundled examples, loaders and tests. Trace parsing, permission checks, transport, rendering and cleanup on each relevant version. Preserve local changes and IDs. Prefer configuration or public APIs when sufficient. Give paths, reload steps, positive and negative checks, rollback and any untested limits. Use isolated test instances. Without source, answer from the matching manual and flag unverified implementation details.
+
+When updating the manual, keep Chinese and English pages under the same document ID. Follow the [bilingual site guide](../../../docs/README.en.md) and run `python -B .agents/skills/neige-engine/scripts/check_sources.py` from the repository root.
+
+## 中文
 
 从当前检出的仓库回答。先识别用户要的是配置、附属、引擎改动、故障复现还是文档。只加载命中的参考页。检查已有差异，保留用户改动。如有 `AGENTS.md`，遵循其适用范围内的指引。引擎根目录有 `settings.gradle`、`common/`、`server-plugin/` 和 `client-mod/`。若仅有运行包，按相同版本的手册回答，说明哪些实现细节尚未核实。
 

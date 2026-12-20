@@ -1,0 +1,14 @@
+{
+  "link.item.label.版本选择": {
+    "message": "Version guide"
+  },
+  "link.item.label.配置索引": {
+    "message": "Configuration"
+  },
+  "link.item.label.测试与排障": {
+    "message": "Troubleshooting"
+  },
+  "link.item.label.源码与 Codex": {
+    "message": "Source and Codex"
+  }
+}

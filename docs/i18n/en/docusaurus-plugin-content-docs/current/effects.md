@@ -1,0 +1,235 @@
+---
+pagination_label: "Scene presets and playback"
+---
+
+# Scene presets and playback
+
+Start with [your first key](#three-step-preview). Both game versions use the same presets and calls. See the [version comparison](compatibility-1201.md) before installing and [spatial audio and world sprites](world-media.md) for sounds, textures and locators.
+
+See also [focus, recording and playback](camera.md), [trails, shockwaves and GIFs](trails.md) and [navigation](navigation.md). Built-ins live in [separate directories by type](#presets-and-playback).
+
+## Three-step preview
+
+1. After first startup set `crystal-preview.enabled` to `true` in `plugins/NeigeEngine/keys/example.yml`. Check that K is free.
+2. Run `neigeengine reload` from the console. Close menus and leave about three blocks of space ahead.
+3. Hold K. Server actions control the spinning crystal while client actions narrow the FOV, roll slightly and spawn particles. Release to restore. Holding runs the example for up to 120 ticks. The mod includes the assets.
+
+The default [bindings](../../../../../server-plugin/src/main/resources/keys/example.yml), [models](../../../../../server-plugin/src/main/resources/models/example.yml) and [cameras](../../../../../server-plugin/src/main/resources/cameras/example.yml) are complete examples. Existing files are preserved. Actual bindings depend on `keys/` and player remaps.
+
+## Player remapping
+
+1. Run `/neigeengine keys` for IDs, categories, keys and remap availability. The server must set `remappable: true` on a binding in `keys/` for players to change the main key. `display-name` and `category` control presentation.
+2. Run `/neigeengine keys bind crystal-preview v` or use `key.keyboard.v` for V. Modifiers stay intact. Release held keys before editing. Other bindings in the group reserve their current and default combinations. Avoid vanilla and mod shortcuts.
+3. Run `/neigeengine keys reset crystal-preview` to restore the server's main key.
+
+Preferences live in `neige-engine/keybindings` under the game directory, separated by address and `client.key-profile`. If a reload introduces a conflict, affected preferences use defaults this time. Clients report only binding IDs and key states. Remapping leaves actions, cooldowns and server conditions intact.
+
+## Activation
+
+Joining, reloading or changing the resource manifest triggers negotiation. Automatic synchronization registers keys after missing files download and the pack loads successfully. Refreshing the same resources preserves scene progress. Manual mode reads the active local pack version. Override the built-in `assets/neigeengine/resource-version.txt` value of 1 with a plain integer at the same path. Keep the three-part mod version out of this file.
+
+For outdated-version warnings, check both mod and resource pack. After rate limiting, wait for the window to end before `/neigeengine resources refresh`. Older clients without a ready report get a notice after 400 ticks and can recover with a later successful report. GUI and item tooltips work independently.
+
+## Keys and scripts
+
+Use Minecraft key names such as `key.keyboard.k`. Plain and modified bindings can share a main key, but each combination must be unique. Listening leaves vanilla controls active. Chat, inventory and other screens block new presses. Losing focus or opening a screen releases held keys.
+
+Optional `modifiers` accept `shift`, `control`, `alt` and `super` in any order. Exact modifier matches win, followed by the plain binding. With K and Shift+K configured, Ctrl+Shift+K invokes K. Release uses the original binding even if Shift was released first.
+
+```yaml
+# Save in keys/camera.yml and adjust any conflicting shortcut.
+preview-orbit:
+  # Use K.
+  key: key.keyboard.k
+  # Hold Shift as well.
+  modifiers: [shift]
+  # Link model and camera.
+  actions:
+    # Control the model and marker on the server.
+    server:
+      # The model has locator particles and sound.
+      press: ["play-effect: orbit", "play-effect: marker"]
+      # Remove attachments on release.
+      release: ["stop-effect: orbit", "stop-effect: marker"]
+    # Run the local camera without waiting.
+    client:
+      # Move above the player's eyes.
+      press: "play-effect: flyby"
+      # Allow early cancellation.
+      release: "stop-effect: flyby"
+```
+
+The bundled presets work directly. For custom setups define `orbit`, `tip-trail`, `chime`, `marker` and `flyby`.
+
+```yaml
+# Save separately in keys/scene.yml.
+inspect:
+  # Disabled by default. Check conflicts before enabling.
+  enabled: false
+  # Use G.
+  key: key.keyboard.g
+  # Server press interval in units of 50 ms.
+  cooldown-ticks: 10
+  # Require permission for server actions.
+  condition: "player.hasPermission('example.inspect')"
+  # Separate actions by side.
+  actions:
+    # Keep game decisions on the server.
+    server:
+      # Combine native actions and Nashorn in one list.
+      press:
+        - "play-effect: crystal"
+        - "js: guiManager.record(player, 'opened-' + keyId); true"
+      # Remove on release.
+      release: "stop-effect: crystal"
+    # Local feedback can run independently.
+    client:
+      # Start the local camera immediately.
+      press:
+        - "play-effect: focus"
+        - "js: client.record('focused'); true"
+      # Restore the original view.
+      release: "stop-effect: focus"
+```
+
+The server executes as the player with `keyId`, `keyAction`, `effects` and `guiManager`. It validates binding version, ID, press/release order, cooldown and Condition. Conditions are checked before each applicable action phase. Repeated presses generate no new sends. Server conditions and actions stay private. Key packets cannot supply scripts, players or preset contents.
+
+The client uses ActionManager, variables, Nashorn and asynchronous chains. Key scope has no GUI components. Use `client.record(...)` or local variables. Local feedback can play even when the server denies an action. Put permission-dependent effects under `actions.server`. Keep gameplay scripts on the server and private data out of public presets and client actions.
+
+### Short and long presses
+
+Each key supports all four phases. `threshold-ticks` defaults to 10 and accepts 1–72000. The server counts player region ticks while the client counts local ticks. Lag can change the result near the threshold. Use server playback when feedback must agree.
+
+| Field under `actions.server` or `actions.client` | Trigger |
+| --- | --- |
+| `press` | Immediately on the first press. Held repeats are ignored |
+| `short` | Release before the threshold runs this before release actions |
+| `long` | Once at the threshold while held. No repeats or short press on release |
+| `release` | Every valid release, including after a short or long press |
+
+```yaml
+# Bind another key to change the active crystal clip.
+change-animation:
+  # Press L in game.
+  key: key.keyboard.l
+  # Switch back to spin after 14 ticks.
+  threshold-ticks: 14
+  # Select where to run actions.
+  actions:
+    # Measure hold time on the server.
+    server:
+      # Pulse after a short press.
+      short: "animate-model: crystal pulse"
+      # Spin on a long press.
+      long: "animate-model: crystal spin"
+```
+
+## Presets and playback
+
+Define public presets by top-level ID in the following directories. The server infers `type` from the directory. Examples omit it. An explicit matching value works, while a null or conflicting value rejects the whole reload and preserves previous presets. Nested fields are unaffected. All presets share an ID space. Omit spaces and reserve `*` for stopping everything. Presets are sent to players.
+
+Dots belong to IDs. Define `preview` under `cameras/` and `preview.snow` under `environments/`, then run `play-effect: preview.snow`. Environment and screen `condition` and `permission` checks run on the server. Players who fail them do not receive those presets. Nested content still uses normal field paths.
+
+| Directory and example | Type | Contents |
+| --- | --- | --- |
+| [cameras](../../../../../server-plugin/src/main/resources/cameras/example.yml) | camera | Camera, zoom and paths |
+| [models](../../../../../server-plugin/src/main/resources/models/example.yml) | model | Model geometry, locators and animation |
+| [particles](../../../../../server-plugin/src/main/resources/particles/example.yml) | particle | Bedrock particles |
+| [sounds](../../../../../server-plugin/src/main/resources/sounds/example.yml) | sound | Spatial audio |
+| [sprites](../../../../../server-plugin/src/main/resources/sprites/example.yml) | sprite | World textures and frame sequences |
+| [trails](../../../../../server-plugin/src/main/resources/trails/example.yml) | trail | Entity trails |
+| [shockwaves](../../../../../server-plugin/src/main/resources/shockwaves/example.yml) | shockwave | Block shockwaves |
+| [gifs](../../../../../server-plugin/src/main/resources/gifs/example.yml) | gif | Animated world images |
+| [environments](../../../../../server-plugin/src/main/resources/environments/example.yml) | environment | Weather, time, fog and six-sided skies |
+| [screen-effects](../../../../../server-plugin/src/main/resources/screen-effects/example.yml) | screen | Transitions, tint, blur and post-processing |
+
+Each directory loads YAML recursively. First installation supplies examples. Duplicate IDs across directories reject the batch and log both sources while preserving active settings. For [third-party client factories](extension-guide.md#custom-client-world-effects) create `effect-extensions/` and specify a custom `type`. Built-in types are rejected there.
+
+These actions also work in GUI action lists on either side.
+
+| Action | Behavior |
+| --- | --- |
+| `play-effect: focus` | Play by ID. Replaying resets time. Only one camera is active |
+| `play-effect: crystal` | Place a world model at a fixed position in front of the player's view at startup |
+| `animate-model: crystal pulse` | Keep anchor and expiry and start the new clip at frame zero |
+| `animate-model: orbit` | Omit the name to resume entity state selection or the static pose without mappings |
+| `play-effect: sparks` | Create an emitter. Existing particles continue after emission stops until their lifetime or instance expires |
+| `stop-effect: crystal` | Remove this instance. `stop-effect: *` clears all instances and the camera |
+
+All types use `duration-ticks` from 1 to 72000, default 60. World effects use `distance` for initial forward distance, default 3, with world offsets `offset-x`, `offset-y` and `offset-z`.
+
+- **camera** accepts `fov-scale`, `yaw`, `pitch`, `roll`, `shake`, `fade-ticks` and third-person `distance`. Angles are relative to the camera. Fades interpolate smoothly. Stopping restores immediately without changing player direction or options.
+- **model** uses `geometry`, `texture`, optional `animations`, `clip` and `scale`. One block equals 16 model pixels. Additional models preserve hitboxes and original entities.
+- **particle** references particle JSON in `particle`. The emitter uses its own texture. Quads face the camera.
+- **sprite** uses one `texture` or 1–256 ordered `frames`. `frame-ticks` defaults to 2. `loop` defaults to true. Disabling it holds the last frame. Camera-facing quads use `width` and `height` in blocks and `roll` in degrees.
+- **sound** takes an event such as `minecraft:block.amethyst_block.chime` in `sound`. It uses the player audio category with `volume` 0–4 and `pitch` 0.5–2. It plays once by default or repeats with `loop: true` until stopped. Its position follows the entity or bone locator.
+
+### Camera paths
+
+A `path` under `cameras/` controls position, yaw, pitch, roll and FOV. Supply 2–512 nodes with strictly increasing integer `tick` values from 0 to `duration-ticks`. `x`, `y`, `z`, `yaw`, `pitch` and `roll` default to zero and `fov-scale` to 1. Outside the timeline, hold the nearest endpoint. Nodes ease in and out by default. `smooth: false` selects linear interpolation. Yaw and roll take the shorter arc. `fade-ticks` defaults to 0 and sets transition time back to the game camera.
+
+- `space: relative` starts at the viewing entity's eyes, with world-axis offsets and relative yaw and pitch. Enable `collision` to check blocks from the eyes toward the target and stop before walls. Maximum offset length per node is 128 blocks.
+- `space: world` uses absolute coordinates and angles within the loaded client world. It moves no player and requests no chunks. Replace `survey` coordinates with your own location.
+
+### State clips and animation events
+
+After `effects.attach(viewer, 'orbit', targetUuid)`, `state-clips` checks `death` for dead targets with idle fallback. Live priority is `hurt`, `attack`, `use`, `ride`, `swim`, `sneak`, `heal`, current movement state, `air`, `sprint`, `walk`. Skip missing states, then fall back to `idle` or the preset `clip`. Manual clips pause selection. `blend-ticks` accepts 0–20 with immediate switching by default. Interrupting a transition starts from the current pose. Old particles and sounds release immediately.
+
+Base and bone `state-clips` under `animation-layers` share one sample per instance per game tick but can use different clips. The default [acrobat model](../../../../../server-plugin/src/main/resources/models/example.yml) stretches the crystal with `lift` on jump and opens the ring with `expand`. Layers without jump or fall clips can use `air`.
+
+| State | Trigger and duration |
+| --- | --- |
+| `jump` | Leave the ground moving up. Ends on descent, landing or after 6 ticks |
+| `fall` | Lose height in air. Loop clips for sustained descent |
+| `land` | Touch ground after jumping or falling, for up to 6 ticks |
+| `climb` | Stay on a climbable block such as a ladder |
+| `heal` | Health increases between consecutive ticks on the same live target with unchanged maximum. Lasts 6 ticks. Continuous healing triggers once and damage ends it immediately |
+
+Use short non-looping jump, land and heal clips. First attachment, temporary target loss and entity changes reset the health baseline. Riding, swimming, being in liquid, player flight and elytra gliding suppress those movement states. Client selection uses synchronized position and health and never decides server healing.
+
+Bone `locators` accept three-value offsets or objects with `offset` and `rotation`. Index `particle_effects` and `sound_effects` by seconds in the animation. Each time accepts an object or array. Insert this fragment in a clip.
+
+```json
+{
+  "particle_effects": {"0": {"effect": "tip-trail", "locator": "tip"}},
+  "sound_effects": {"0.15": {"effect": "chime", "locator": "tip"}}
+}
+```
+
+`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle position and orientation use the same bone transform per frame. Event clips last 0.05–3600 seconds and support up to 128 events. Damage and item decisions stay on the server.
+
+## Asset formats and limits
+
+Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and reference `neigeengine:subdirectory/filename`. Run `neigeengine resources reload` to update the manifest. `neigeengine reload` reloads presets and actions, clears active instances and resends bindings. During development try `/neigeengine resources refresh` on the client.
+
+| Format | Supported features | Example |
+| --- | --- | --- |
+| [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | First geometry, bone hierarchy, pivots, rotations, locators, cube origin, size, inflate, box UV and per-face UV with omitted faces or negative uv_size for flipping | [crystal.geo.json](../../../../../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
+| Skeletal animation | Positive animation_length, boolean loop, linear numeric keyframes in seconds, rotation, position and scale | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| [Bedrock particle](particles.md) | Instant and steady emission, looping, point, sphere, disc, box, local space, motion, collision, size and tint curves and flipbooks | [sparks.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
+
+See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Numeric motion and animation values run no MoLang, JEXL or Aria. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
+
+Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Limits are 256 particles per emitter and 256 bones, 64 levels, 2048 cubes and 512 locators per model. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+
+## World changes
+
+Coordinates and entity IDs may recur across dimensions. World unload clears models, particles, locator sounds, costumes and [world projections](overlays.md). Replay after arrival if needed. HUDs, bindings, ordinary item rules, resource cache and server connection persist. Server changes start a new session.
+
+Travel between the Overworld and Nether on one backend without reloading. First confirm a fixed model, particles, locator sound, attached model, entity appearance and both projections. Check `neige-effects`, `neige-overlays` and server `overlays` for cleanup. Update variables on the retained HUD, trigger the same preset in the new world and check again after returning. Restore position, game mode and configuration.
+
+`neige-effects.scene-sounds` counts started, unreleased scene sounds including locator audio. `items.costumes` counts temporarily dressed targets. These and `particle-textures` and `particle-pixels` reset to zero on world change. A null audio device verifies start, update and stop only.
+
+### Terrain collision
+
+See the [Bedrock particle collision component](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/particlesreference/particlecomponents/minecraftparticle_motion_collision?view=minecraft-bedrock-stable). Add `minecraft:particle_motion_collision` under particle JSON `components`. Try [bounce](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/bounce.particle.json) and [expire on contact](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/expire.particle.json). Omitting it or setting `enabled` to false keeps analytical motion without querying blocks.
+
+The client simulates individual particles at 20 steps per second against loaded block collision shapes and interpolates between steps. `collision_radius` is a box radius of 0–0.5 blocks. `coefficient_of_restitution` sets bounce speed, `collision_drag` slows on contact and `expire_on_contact` removes particles. Use finite nonnegative values. Initial and rebound speeds are capped at 80 blocks per second and acceleration magnitude at 160. At most four unseen ticks are simulated in a catch-up. Stale particles beyond that are dropped. This subset excludes MoLang, collision event scripts and collisions with entities.
+
+## Extension APIs
+
+Get `NeigeEnginePlugin#getEffects()` on the player's thread. For a recipient `viewer`, call `play(viewer, id)`, `playAt(viewer, id, x, y, z)`, `attach(viewer, id, targetUuid)`, `animate(viewer, id, clip)` or `stop(viewer, id)`. The client resolves UUIDs in the current world. Temporarily invisible targets skip drawing while time advances. Results report acceptance. Confirm actual rendering on the client.
+
+Client add-ons register a unique world type at initialization with `NeigeEngineMod.registerEffectType(type, factory)`. The factory reads a public preset and returns an `EffectAsset` with custom textures, render types, clips and drawing. Draw using extracted matrices, time, camera orientation and resources. Avoid world access and file loading during drawing. Duplicates and built-in overrides raise errors.
+
+See [testing and troubleshooting](testing-and-troubleshooting.md).
