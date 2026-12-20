@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.1
+# NeigeEngine 1.0.2
 
 **免费开源的 Minecraft 双端引擎，支持 26.3 和 1.20.1。** 在服务端用 YAML、NeigeItems 动作与条件定义玩法，在客户端显示界面、模型、粒子与导航，并响应玩家操作。
 
@@ -7,6 +7,8 @@
 ![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
 
 ## 安装
+
+从 [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases) 下载同一 MC 版本的 `ServerPlugin` 和 `ClientMod`。通过 Velocity 连接时再下载 `Velocity-ProxyPlugin`，两个游戏版本共用这一份。升级前先把旧 JAR 移出加载目录。
 
 | Minecraft | 后端 | 客户端 | 游戏与后端 Java |
 | --- | --- | --- | --- |

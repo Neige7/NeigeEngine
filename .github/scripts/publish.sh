@@ -16,7 +16,13 @@ if git show-ref --verify --quiet "refs/tags/$tag"; then
   fi
 fi
 
-files=(build/release/*.jar)
+files=(build/release/NeigeEngine-*-v"$VERSION".jar)
 [[ ${#files[@]} == 5 ]] || { echo "Expected five release jars" >&2; exit 1; }
+notes='按文件名中的 MC 版本下载一对安装包。升级时先移出旧 JAR，保留配置。
+
+- `ServerPlugin` 放入对应后端的 `plugins/`。
+- `ClientMod` 放入对应加载器的游戏实例 `mods/`。
+- `Velocity-ProxyPlugin` 放入 Velocity 的 `plugins/`。两个游戏版本共用，直连无需下载。'
+
 gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "NeigeEngine $tag" \
-  --generate-notes "${flags[@]}"
+  --notes "$notes" --generate-notes "${flags[@]}"

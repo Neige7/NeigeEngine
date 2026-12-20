@@ -15,15 +15,13 @@
 
 ## 2. 安装服务端与客户端
 
-1. 停服，备份插件配置、槽位数据和世界。把两个前置与对应的服务端插件放入后端 `plugins/`。有多个后端时，分别安装并核对每服的数据库设置。
-2. 通过 Velocity 连接时，再将 `proxy-plugin-<版本>.jar` 放进代理的 `plugins/`。此代理插件使用 Java 25，在两个版本的代理上都负责注册引擎消息通道。直连跳过此步。
-3. 将同一引擎版本、同一行游戏版本的客户端 JAR 放入启动器**实际使用的游戏实例**的 `mods/`。同一实例中只放一个版本。不要安装开发包、测试桥、测试 Mod 或单独的 `common`。
-4. 启动后端，确认前置已启用，`plugins/NeigeEngine/` 下出现 `config.yml` 和 `version.txt`。使用代理时再启动代理。客户端检查 Mod 列表，进入目标后端。
+打开 [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases)，按文件名中的 `MC26.3` 或 `MC1.20.1` 选一组。末尾的 `v` 加数字表示引擎版本，同一套安装包应保持一致。完整文件名见[安装包对照表](compatibility-1201.md)。
 
-| 放置位置 | 26.3 | 1.20.1 |
-| --- | --- | --- |
-| 后端 | `server-plugin-<版本>.jar` | `NeigeEngine-paper-1.20.1-<版本>.jar` |
-| 游戏实例 | `neigeengine-<版本>.jar` | `neigeengine-forge-1.20.1-<版本>.jar` |
+1. 停服并关闭游戏，备份插件配置、槽位数据和世界。升级时先移出各端的旧 JAR，避免新旧文件名不同导致重复加载。
+2. 把两个前置和 `ServerPlugin` 放入后端 `plugins/`。有多个后端时，分别安装并核对每服的数据库设置。
+3. 将 `ClientMod` 放入启动器**实际使用的游戏实例**的 `mods/`。26.3 选 NeoForge，1.20.1 选 Forge。不要安装开发包、测试桥、测试 Mod 或单独的 `common`。
+4. 通过 Velocity 连接时，将两个版本共用的 `Velocity-ProxyPlugin` 放进代理的 `plugins/`。代理运行 Java 25。直连跳过此步。
+5. 启动后端，确认前置已启用，`plugins/NeigeEngine/` 下出现 `config.yml` 和 `version.txt`。使用代理时再启动代理。客户端检查 Mod 列表，进入目标后端。
 
 ## 3. 第一次运行
 
@@ -67,3 +65,5 @@ Gradle 从 `https://r.irepo.space/maven/` 下载 NeigeItems 1.22.2，使用仓�
 ```
 
 依次构建 26.3、1.20.1 （含共用的代理插件）或两者。只做 1.20.1 直连时可省略 `:proxy-plugin:build`。到 `server-plugin`、`proxy-plugin`、`client-mod` 或 `server-1201`、`client-1201` 各自的 `build/libs/` 取包。版本号见 `gradle.properties` 的 `version`。改源码时继续查[模块与验证入口](source-guide.md)。
+
+本地构建保留模块原有的文件名。GitHub Actions 在发布时复制并重命名这五个 JAR。两种名称对应同一份程序，安装时每端只放一份。

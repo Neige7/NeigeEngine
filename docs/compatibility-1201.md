@@ -1,13 +1,16 @@
 # 双版本安装与功能对照
 
-按游戏版本选择一行。服务端安装 NeigeItems、MySQLSaferModified 及对应的 NeigeEngine 插件，客户端把同一行的 Mod 放在该实例的 `mods/` 下。插件和 Mod 各放一份，替换前备份配置和数据。
+从 [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases) 选择相同 MC 版本的一个后端插件和一个客户端 Mod。直连只需这两个引擎包，使用 Velocity 时再加最后一行。后端还需要 NeigeItems 和 MySQLSaferModified。替换前备份配置和数据，移出各端的旧 JAR。
 
-| 游戏与运行环境 | 服务端 `plugins/` | 客户端 `mods/` |
+| 运行环境 | 发布文件名 | 安装目录 |
 | --- | --- | --- |
-| 26.3，Java 25 | Paper 或 Folia 的 `server-plugin-1.0.1.jar` | NeoForge 26.3.0.117 的 `neigeengine-1.0.1.jar` |
-| 1.20.1，Java 17 | Paper build 117 的 `NeigeEngine-paper-1.20.1-1.0.1.jar` | Forge 47.4.1 的 `neigeengine-forge-1.20.1-1.0.1.jar` |
+| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.2.jar` | 后端 `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.2.jar` | 客户端 `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.2.jar` | 后端 `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.2.jar` | 客户端 `mods/` |
+| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.2.jar` | 代理 `plugins/` |
 
-直连不需要代理插件。使用 Velocity 时，两种环境都在代理上安装 `proxy-plugin-1.0.1.jar`，代理运行 Java 25。两端共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
+26.3 的后端和客户端使用 Java 25，1.20.1 使用 Java 17。Velocity 统一使用 Java 25。两个版本共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
 
 ## 1.20.1 的支持范围
 

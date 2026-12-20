@@ -15,3 +15,12 @@ docs-icon:
   summary: "文档站图标已更新，无需手动迁移。"
   # 仅作提示，无需生成迁移目录。
   critical: false
+
+# GitHub Release 安装包更名。
+release-filenames:
+  # 本条提示对应的发布版本。
+  version: "1.0.2"
+  # 升级时提醒管理员检查同一目录中的旧包。
+  summary: "发布包已按游戏版本、用途和平台更名。请确认旧 JAR 已移出安装目录，配置和数据无需迁移。"
+  # 仅作提示，无需生成迁移目录。
+  critical: false

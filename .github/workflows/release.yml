@@ -45,14 +45,14 @@ jobs:
         run: python3 .github/scripts/prepare-platforms.py
       - name: 编译并测试两个游戏版本
         run: bash gradlew --no-daemon --max-workers=2 --continue buildBoth
-      - name: 核对五个安装包
+      - name: 校验安装包并按游戏版本、用途和平台命名
         id: package
         run: bash .github/scripts/package.sh
       - name: 保存安装包
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NeigeEngine-${{ steps.package.outputs.version }}
-          path: build/release/*.jar
+          path: build/release/NeigeEngine-*-v${{ steps.package.outputs.version }}.jar
           if-no-files-found: error
           compression-level: 0
 
