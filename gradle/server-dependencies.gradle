@@ -1,0 +1,18 @@
+repositories {
+    maven {
+        url = 'https://r.irepo.space/maven/'
+        content { includeGroup 'pers.neige.neigeitems' }
+    }
+    maven {
+        url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/'
+        content { includeGroup 'me.clip' }
+    }
+}
+
+dependencies {
+    compileOnly("pers.neige.neigeitems:NeigeItems:1.22.2")
+    compileOnly files(rootProject.file('libs/MySQLSaferModified-1.2.7.jar'))
+    compileOnly('me.clip:placeholderapi:2.11.6') { transitive = false }
+}
+
+configurations.testImplementation.extendsFrom(configurations.compileOnly)

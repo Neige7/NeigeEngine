@@ -1,0 +1,159 @@
+# 每个顶层键都是区域 ID，可按世界拆分到多个文件。所有示例默认关闭。
+# 启用前请替换世界与坐标。多个区域重叠时，每位玩家仅触发优先级最高的区域。
+
+# 出生点，长方体包含两个对角所在的方块。
+spawn:
+  # 是否参与区域判定。
+  enabled: false
+  # 指定两个对角的长方体。
+  type: aabb
+  # Bukkit 世界名称，区分大小写。
+  world: world
+  # 第一个角，使用整数方块坐标。
+  point-a:
+    # 东西方向的方块坐标。
+    x: -12
+    # 高度。
+    y: 60
+    # 南北方向的方块坐标。
+    z: -12
+  # 另一个角，两个角可交换顺序。
+  point-b:
+    # 东西方向的方块坐标。
+    x: 12
+    # 高度。
+    y: 80
+    # 南北方向的方块坐标。
+    z: 12
+  # 重叠时数值大的区域优先，同级按配置加载顺序。
+  priority: 0
+  # 进入时执行的 NeigeItems 动作。
+  enter-actions: "tell: §a欢迎来到出生点"
+  # 离开时执行的 NeigeItems 动作。
+  leave-actions: "tell: §7已离开出生点"
+
+# 竞技场，矩形范围内从地底到天空都生效。
+arena:
+  # 是否参与区域判定。
+  enabled: false
+  # 全高度矩形，只判断 X 和 Z。
+  type: xz-rect
+  # Bukkit 世界名称。
+  world: world
+  # 第一个角。
+  point-a:
+    # 东西方向的方块坐标。
+    x: 200
+    # 南北方向的方块坐标。
+    z: 200
+  # 另一个角。
+  point-b:
+    # 东西方向的方块坐标。
+    x: 400
+    # 南北方向的方块坐标。
+    z: 400
+  # 进入时提示，不改变世界的战斗规则。
+  enter-actions: "tell: §c进入竞技场"
+  # 离开时提示。
+  leave-actions: "tell: §7已离开竞技场"
+
+# 治疗法球，以玩家脚下的实际位置计算三维距离。
+spring:
+  # 是否参与区域判定。
+  enabled: false
+  # 包含球面的球体。
+  type: sphere
+  # Bukkit 世界名称。
+  world: world
+  # 球心，支持小数坐标。
+  center:
+    # 东西方向。
+    x: -30.5
+    # 球心高度。
+    y: 70.0
+    # 南北方向。
+    z: 0.5
+  # 到球心的最大距离，单位为格。
+  radius: 6.0
+  # 进入时提示。
+  enter-actions: "tell: §a进入治疗法球"
+  # 离开时提示。
+  leave-actions: "tell: §7已离开治疗法球"
+  # 只在本区域生效期间运行。
+  tasks:
+    # 区域内唯一的任务 ID。
+    recovery:
+      # 进入后等待 40 个玩家刻再首次治疗。
+      initial-delay: 40
+      # 随后每 20 个玩家刻治疗一次。
+      period: 20
+      # 每次恢复两点生命。
+      actions: "heal: 2"
+
+# 高塔，只在指定高度之间生效。
+tower:
+  # 是否参与区域判定。
+  enabled: false
+  # 有限高度圆柱。
+  type: cylinder
+  # Bukkit 世界名称。
+  world: world
+  # 圆柱的水平中心。
+  center:
+    # 东西方向。
+    x: 100.0
+    # 南北方向。
+    z: 100.0
+  # 到圆柱轴线的最大水平距离，单位为格。
+  radius: 10.0
+  # 包含的最低方块高度。
+  min-y: 60
+  # 包含的最高方块高度。
+  max-y: 140
+  # 进入时提示。
+  enter-actions: "tell: §e进入高塔"
+  # 离开时提示。
+  leave-actions: "tell: §7已离开高塔"
+
+# 圆形训练场，进入后计时，离开后自动停止。
+training:
+  # 同时开启 schedulers/example.yml 的 pulse 后再启用。
+  enabled: false
+  # Bukkit 世界名称。
+  world: world
+  # 全高度圆柱，按玩家的实际位置判断。
+  type: infinite-cylinder
+  # 圆心，支持小数坐标。
+  center:
+    # 东西方向。
+    x: 20.5
+    # 南北方向。
+    z: 0.5
+  # 半径，单位为格。
+  radius: 6
+  # 仅非旁观玩家收到欢迎提示。
+  enter-condition: "player.getGameMode().name() != 'SPECTATOR'"
+  # 进入动作。
+  enter-actions: "tell: §a进入训练场"
+  # 离开动作。
+  leave-actions: "tell: §7已离开训练场"
+  # 在玩家的实体线程执行以下任务。
+  tasks:
+    # 停留两秒后提醒一次。
+    hint:
+      # 首次等待的玩家刻数。
+      initial-delay: 40
+      # 零表示每次进入只执行一次。
+      period: 0
+      # 提醒到点时单独判断，旁观玩家跳过本次提醒。
+      condition: "player.getGameMode().name() != 'SPECTATOR'"
+      # 仅仍在区域内才会收到提醒。
+      actions: "tell: §e站在训练场内可持续恢复生命"
+    # 跟随全服时钟恢复生命。
+    recovery:
+      # 时钟 ID，与 initial-delay 和 period 互斥。
+      scheduler: pulse
+      # 每次刷新时检查玩家状态，切回非旁观模式后从下次刷新继续。
+      condition: "player.getGameMode().name() != 'SPECTATOR'"
+      # 每次时钟刷新后恢复一点生命。
+      actions: "heal: 1"

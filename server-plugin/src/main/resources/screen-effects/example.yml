@@ -1,0 +1,16 @@
+# 临时灰度画面。
+demo-memory:
+  # 同步和服务端播放时检查玩家条件，可使用 effectId 或 perm('neigeengine.memory')。
+  condition: "player.isOnline()"
+  # 使用内置灰度程序。
+  shader: grayscale
+  # 原色与处理后颜色的混合比例。
+  intensity: 0.85
+  # 平滑淡入淡出。
+  transition: fade
+  # 半秒淡入。
+  fade-in-ticks: 10
+  # 一秒淡出。
+  fade-out-ticks: 20
+  # 总共 5 秒。
+  duration-ticks: 100

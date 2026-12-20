@@ -1,0 +1,26 @@
+# 界面、渲染与槽位
+
+## 一次打开
+
+1. 先读[第一个菜单](../../../../docs/first-menu.md)和[组件参考](../../../../docs/gui-schema.md)，核对 `gui/` 和 `component-templates/`。模板参数的展开看 `server-plugin:data.ComponentTemplates#resolve`。定义读取看 `server-plugin:data.GuiDefinition#loadSection`、`server-plugin:data.GuiDefinition#loadComponents`。检查模板循环、重复 ID、加载顺序与嵌套 ID。
+2. `server-plugin:manager.GuiManager#open` 创建玩家会话，`server-plugin:user.GuiInstance#matchesSession` 判断活动实例。对照 `server-plugin:gui.GuiComponent#toData`、`common:common.gui.GuiData`、`common:common.gui.GuiComponentData` 与 `client-mod:client.resource.GuiTemplateCache`。静态模板可以复用，输入和动作状态不可串到新窗口。
+3. 客户端看 `client-mod:client.gui.GuiScreen#decode`、`client-mod:client.gui.component.GuiComponentFactory#create`，再查具体实现所在的 `client-mod:client.gui.component.impl` 包。布局、裁剪和点击从 `client-mod:client.gui.component.CellLayout`、`client-mod:client.gui.component.GuiBounds`、`client-mod:client.gui.GuiComponentTransform`、`client-mod:client.gui.component.impl.ScrollComponent` 入手。对照滚动前后、穿透与遮挡、缩放后可见区和点击区。
+4. [字体](../../../../docs/resource-fonts.md)看 `client-mod:client.gui.component.ResourceText#draw` 和两个端的 `client-mod:client.gui.component.WidgetFont`、`client-1201:client.gui.component.WidgetFont`。动图与视频查 `client-mod:client.media.MediaManager`、`client-mod:client.media.impl.GifDecoder`、`client-mod:client.media.impl.Mp4Decoder`。检查素材、资源包刷新、下一帧变化和关闭释放。
+
+## 输入、提交与同步
+
+- [表单](../../../../docs/gui-inputs.md)看 `common:common.gui.GuiInputData`、`client-mod:client.gui.component.impl.InputComponent`、`client-mod:client.gui.GuiScreen#setInput`。分清当前焦点、唯一输入框与指定组件。核对多行、长度、中文输入、失焦、更新变量后保留草稿和重开复位。
+- 请求路径为 `client-mod:client.action.impl.PostAction` → `client-mod:client.gui.PendingPosts` → `server-plugin:manager.PostManager#handle` → `server-plugin:data.GuiPostHandler` → `server-plugin:manager.PostManager#reply`。将玩家文本作为数据处理。请求、通道、会话、输入大小和权限都要检查。普通点击另看 `server-plugin:manager.GuiManager#handleClientAction`。
+- [变量更新](../../../../docs/gui-sync.md)看 `server-plugin:manager.GuiManager#setSessionVariable`、`server-plugin:manager.GuiSessionWrites#submit`、`server-plugin:user.GuiVariableBatch` 和 `client-mod:client.gui.GuiRefreshController`。验证同刻多写、改回原值、旧会话异步完成和投影独立性。刷新策略或槽位等有副作用时不能随意省包。
+
+## 槽位与原版界面
+
+- [存储和事件](../../../../docs/storage.md)。`server-plugin:storage.SlotStorage#loadUser`、`server-plugin:storage.SlotStorage#saveUser`、`server-plugin:storage.SlotContainer#applyBatch` 管理命名容器。查 `server-plugin:manager.GuiSlots#interact`、`server-plugin:manager.GuiSlots#drag`、`server-plugin:manager.GuiSlots#commit`。复核光标、玩家槽和命名槽总量、锁、取消、回滚和持久化。
+- 自定义点击监听 `server-plugin:event.SlotClickEvent`、`server-plugin:event.SlotClickedEvent`，涉及多个目标看 `server-plugin:event.SlotInteractionEvent`、`server-plugin:event.SlotSnapshot`。写入前后另有 `server-plugin:event.SlotChangeEvent`、`server-plugin:event.SlotChangedEvent`。拖拽检查全部目标。附属从 `server-plugin:api.EnginePlayer#slotsReady` 开始。切勿只依赖原版背包点击事件。
+- [原版覆盖](../../../../docs/native-gui.md)。`common:common.gui.GuiTargetData`、`client-mod:client.gui.interfaceview.InterfaceManager#findTarget`、`client-mod:client.gui.interfaceview.NativeLayout`、`client-mod:client.gui.interfaceview.NativeSurface`。检查 target 类型与优先级、replace、原版槽号、原版操作包和菜单有效性。聊天、快捷栏、加载、复活另看两端对应 Mixin。覆盖原版容器不改变后端菜单所有权。
+
+## 投影、血条与悬停
+
+- [HUD 与世界 GUI](../../../../docs/overlays.md)。查 `server-plugin:manager.GuiManager#openOverlay`、`server-plugin:user.GuiOverlaySession`、`common:common.gui.GuiOverlayData`、`client-mod:client.gui.overlay.OverlayManager#closeWorld`。核对观察者、实例 ID、渲染层、卸载和换世界。普通 HUD 与世界锚点生命周期不同。
+- [血条](../../../../docs/health-bars.md)。查 `health-bars/`、`server-plugin:manager.HealthBarCatalog`、`client-mod:client.gui.overlay.HealthBarSelector`、`client-mod:client.gui.overlay.HealthAnimation` 和 `client-mod:client.gui.overlay.HealthBars#select`。用 200 点分成 100 管验证 181 点的半管边界。命中不显示时查距离、遮挡和优先级。
+- [提示框](../../../../docs/tooltips.md)。查 `tooltips/`、`server-plugin:data.TooltipRule`、`server-plugin:manager.GuiManager#sendTooltipData`、`client-mod:client.gui.tooltip.TooltipManager#render`。区分配置中的 GUI 定义 ID 与运行时的 `tooltip:规则ID`。首行留给物品名称时将 `title` 显式设为空字符串。用同名不同物品和相同物品不同样式对照，同一帧检查规则顺序、位置和可见范围。匹配逻辑另见 [规则](items.md)。

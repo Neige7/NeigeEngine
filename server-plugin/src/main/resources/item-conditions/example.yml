@@ -1,0 +1,77 @@
+# 每个顶层键都是可在 rule 里引用的 ID，同一条件的各字段须同时满足。
+# 钻石和绿宝石共用一个命名条件。
+diamond:
+  # 材质使用 Bukkit 大写名称。
+  material:
+    # 允许钻石或绿宝石通过该示例条件。
+    any:
+    # 匹配钻石材质名。
+    - "equals: DIAMOND"
+    # 匹配绿宝石材质名。
+    - "equals: EMERALD"
+# 使用名称和描述区分自定义石头。
+stone-custom:
+  # 限定该条件只接受石头。
+  material: "equals: STONE"
+  # 只有 NI 自定义名称包含 Agent 才匹配，原版默认名称不应被视为自定义名称。
+  name: "contains: Agent"
+  # 同时要求 NI 物品拥有测试 lore。
+  lore: "contains: 用于验证基础物品"
+# 仅按自定义数据区分外观相同的物品。
+rare-tag:
+  # 从物品的 minecraft:custom_data 读取嵌套字段。
+  nbt:
+    # 反引号分隔路径，依次读取 neige 和 tier。
+    'neige`tier':
+      # 字符串长度和值都要符合条件。
+      all:
+      # 稀有标识长度为四个字符。
+      - "length: 4"
+      # 标识内容需要完全一致。
+      - "equals: rare"
+# 试炼装备按名称和描述识别，无须指定材质。
+trial-gear:
+  # 只取文字，忽略名称和描述的颜色、混淆、加粗、删除线、下划线与斜体。
+  ignore-color: true
+  # 只允许单件物品。
+  amount: "equals: 1"
+  # 已损耗的耐久度至多为 20。
+  damage: "<=: 20"
+  # 自定义名称或任一行描述中须出现“试炼”。
+  name-or-lore: "contains: 试炼"
+  # 每一行描述都要满足下列要求。
+  all-lore:
+    # 排除出现任一禁用词的描述行。
+    none:
+      # 排除已损坏的装备。
+      - "contains: 已损坏"
+      # 排除已过期的装备。
+      - "contains: 已过期"
+  # 按行号分别判断描述，越界时不匹配。
+  index-lore:
+    # 从零开始计数，第一行应以“品质”开头。
+    '0': "starts: 品质"
+    # 从末尾倒数，最后一行应以“已绑定”结尾。
+    '-1': "ends: 已绑定"
+  # 所有行用换行符拼接，这里要求“稀有”行尾与下一行开头的“归属”相邻。
+  whole-lore: "contains: 稀有\n归属"
+# 检查彩色名称和物品数据组件。
+morning-star:
+  # 保留格式。&6 对应金色，&k、&l、&m、&n、&o 分别表示混淆、加粗、删除线、下划线与斜体。
+  ignore-color: false
+  # 金色自定义名称须完整匹配。
+  name: "equals: &6晨星"
+  # 组件标识和下级路径均用单引号包裹。
+  components:
+    # 原版稀有度为稀有。
+    'minecraft:rarity': "equals: rare"
+    # 自定义模型数据中的第一个浮点数至少为 7。
+    'minecraft:custom_model_data`floats`0': ">=: 7"
+    # 检查自定义模型数据中的第一个字符串。
+    'minecraft:custom_model_data`strings`0':
+      # 只要求字段存在，无须指定内容。
+      exists: true
+    # 检查不可破坏组件。
+    'minecraft:unbreakable':
+      # 要求组件不存在。
+      exists: false

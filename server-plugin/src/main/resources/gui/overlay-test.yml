@@ -1,0 +1,88 @@
+# 测试 Overlay 的逻辑 ID。
+id: overlay-test
+# 投影和 HUD 共用的界面动作。
+actions:
+  # 仅在客户端本地执行。
+  client:
+    # 记录首次打开，重复投递不应重复执行。
+    open: "client-record: overlay-open"
+# Overlay 标题，仅用于 Evaluator 和状态观察。
+title: "Neige Engine Overlay Test"
+# Overlay 默认宽度。
+width: 160
+# Overlay 默认高度。
+height: 36
+# Overlay 默认背景色；世界血条由组件自身绘制。
+background: 0
+# Overlay 初始变量。
+variables:
+  # 当前生命值。
+  health: "75"
+  # 最大生命值。
+  max-health: "100"
+  # 伤害提示文本。
+  damage: "-25"
+  # 目标名称。
+  target-name: "Training Dummy"
+# Overlay 组件数组由服务端 GUI 定义转换而来。
+components:
+  # 目标名称。
+  target-name:
+    # 文本组件类型。
+    type: label
+    # X 坐标。
+    x: 0
+    # Y 坐标。
+    y: 0
+    # 文本宽度。
+    width: 160
+    # 文本高度。
+    height: 12
+    # 目标名称变量。
+    text: "<target-name>"
+    # 文本颜色。
+    color: -1
+  # 血条底色。
+  health-background:
+    # 颜色组件类型。
+    type: color
+    # X 坐标。
+    x: 0
+    # Y 坐标。
+    y: 14
+    # 血条宽度。
+    width: 160
+    # 血条高度。
+    height: 8
+    # 血条底色。
+    color: -16777216
+  # 当前生命值血条。
+  health:
+    # 颜色组件类型。
+    type: color
+    # X 坐标。
+    x: 0
+    # Y 坐标。
+    y: 14
+    # 根据生命值计算宽度。
+    width: "js: Math.max(0, 160 * Number(variables.health) / Number(variables['max-health']))"
+    # 血条高度。
+    height: 8
+    # 血条颜色。
+    color: -16711936
+  # 伤害提示。
+  damage:
+    # 文本组件类型。
+    type: label
+    # X 坐标。
+    x: 0
+    # Y 坐标。
+    y: 24
+    # 文本宽度。
+    width: 160
+    # 文本高度。
+    height: 12
+    # 伤害文本变量。
+    text: "<damage>"
+    # 伤害文本颜色。
+    color: -65536

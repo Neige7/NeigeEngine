@@ -1,0 +1,83 @@
+# 指定箱子界面覆盖回归测试 GUI。
+# 测试套件会临时复制此文件，不会把它作为默认运行配置。
+id: interface-chest-test
+# 指定需要被覆盖的原版箱子界面。
+target:
+  # 容器类型匹配。
+  type: chest
+  # 只匹配测试箱子的标题。
+  match: "Agent Engine Chest"
+  # 标题必须完全相等。
+  match-mode: exact
+  # 覆盖优先级。
+  priority: 20
+# 使用帧冷却刷新，验证可配置的帧刷新间隔。
+refresh:
+  # 帧冷却刷新模式。
+  mode: frame-cooldown
+  # tick 刷新冷却备用值。
+  tick-cooldown: 1
+  # 每三帧允许一次刷新。
+  frame-cooldown: 3
+# 覆盖界面标题。
+title: "Covered Chest"
+# 覆盖界面宽度。
+width: 320
+# 覆盖界面高度。
+height: 180
+# 覆盖界面背景颜色。
+background-color: -1440534528
+# 覆盖界面组件。
+components:
+  # 原版界面类型。
+  original-type:
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 12
+    # 读取原版界面类型。
+    text: "Type: <original-screen::type>"
+    # 标签颜色。
+    color: 16777215
+  # 原版箱子标题。
+  original-title:
+    # 明确选择每帧刷新，不能继承外层的三帧冷却。
+    refresh: frame
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 30
+    # 读取原版箱子标题。
+    text: "Title: <original-screen::title>"
+    # 标签颜色。
+    color: 16777215
+  # 原版箱子槽位数量。
+  original-slots:
+    # 静态槽位数量仅在初始化或明确失效时求值。
+    refresh: never
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 48
+    # 读取原版容器槽位数量。
+    text: "Slots: <original-screen::slot-count>"
+    # 标签颜色。
+    color: 16777215
+  # 原版箱子首个槽位物品。
+  original-first-item:
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 66
+    # 读取原版首个槽位物品 ID。
+    text: "First: <original-screen::slot-item_0>"
+    # 标签颜色。
+    color: 16777215

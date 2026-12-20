@@ -1,0 +1,732 @@
+# GUI 标识；它同时是客户端 Screen 的会话标识。
+id: agent-test
+# GUI 标题。
+title: "Neige Engine GUI Test"
+# GUI 宽度，单位为客户端 GUI 像素。
+width: 420
+# GUI 高度，单位为客户端 GUI 像素。
+height: 330
+# GUI 背景颜色，ARGB 十六进制整数。
+background-color: -1440534528
+# 界面生命周期动作，服务端和客户端各自执行。
+actions:
+  # 客户端在同一窗口初始化和销毁时各执行一次。
+  client:
+    # 打开实例后记录一次客户端事件。
+    open: "client-record: screen-open"
+    # 关闭实例时执行本地清理动作。
+    close: "client-record: screen-close"
+  # 打开 GUI 后执行。
+  open:
+    - "js: neigeGuiRecord(guiManager, player, 'open-js')"
+  # 关闭 GUI 后执行。
+  close:
+    - "js: neigeGuiRecord(guiManager, player, 'close-js')"
+# 初始变量。
+variables:
+  # 页面状态文本。
+  status: "opened"
+  # 测试计数。
+  clicks: "0"
+  # 客户端动作专用的本地变量初始值由客户端动作首次写入。
+  client-status: "ready"
+# 当前界面内可复用的组件定义。
+component-templates:
+  # 单选组内的选项。
+  group-option:
+    # 模板默认参数。
+    props:
+      # 默认标题。
+      caption: "Local option A"
+    # 每个实例都生成独立的复选框。
+    root:
+      # 组件类型。
+      type: checkbox
+      # 同组共用的纵坐标。
+      y: 198
+      # 组件宽度。
+      width: 180
+      # 组件高度。
+      height: 20
+      # 根据实例参数设置文本。
+      text: "<prop::caption>"
+      # 同组互斥。
+      group: local-options
+      # 允许取消最后一项。
+      group-uncheckable: true
+# GUI 所属的客户端 post 处理器；脚本会自动携带当前 GUI id。
+post:
+  # 客户端 post("test_channel", {name: "test"}) 使用的通道。
+  test_channel:
+    # 只有输入名称为 test 时执行成功动作。
+    condition: 'input.name == "test"'
+    # 成功时写入返回 Map。
+    actions:
+      - "set-output: result 1"
+    # 条件失败时写入返回 Map。
+    deny:
+      - "set-output: result 2"
+# 自定义组件树；初版只覆盖基础 GUI 组件，不包含实体模型。
+components:
+  # 客户端 Evaluator/Node 回归测试组件。
+  # 节点模板、计算和 join 的固定结果。
+  evaluator-node:
+    # 使用文本组件承载节点结果。
+    type: label
+    # 节点测试 X 坐标。
+    x: 20
+    # 节点测试 Y 坐标。
+    y: 270
+    # 节点结果文本。
+    text: "Nodes: <calculation::2+3_0>|<join::|_A_B>|<format::12.345_0.00>"
+    # 节点测试颜色。
+    color: 16777215
+  # condition Evaluator 的初始分支。
+  evaluator-branch:
+    # 使用文本组件承载条件结果。
+    type: label
+    # 条件测试 X 坐标。
+    x: 20
+    # 条件测试 Y 坐标。
+    y: 278
+    # 条件 Evaluator 配置。
+    text:
+      # 条件 Evaluator 类型。
+      type: condition
+      # 条件脚本。
+      condition: "variables.status == 'opened'"
+      # 条件成立时的结果。
+      then: "raw: Condition Open"
+      # 条件不成立时的结果。
+      else: "raw: Condition Closed"
+    # 条件测试颜色。
+    color: 16777215
+  # key Evaluator 的变量分支。
+  evaluator-key:
+    # 使用文本组件承载 key 结果。
+    type: label
+    # key 测试 X 坐标。
+    x: 20
+    # key 测试 Y 坐标。
+    y: 286
+    # key Evaluator 配置。
+    text:
+      # key Evaluator 类型。
+      type: key
+      # 读取当前变量。
+      key: "js: variables.status"
+      # 未匹配时的结果。
+      default-evaluator: "raw: Key Unknown"
+      # key 到 Evaluator 的映射。
+      evaluators:
+        # opened 状态的结果。
+        opened: "raw: Key Open"
+        # fixture 状态的结果。
+        fixture: "raw: Key Fixture"
+    # key 测试颜色。
+    color: 16777215
+  # 动态组件字段测试。
+  evaluator-dynamic:
+    # 使用标签检查坐标、文本和颜色求值。
+    type: label
+    # 使用 JS Evaluator 计算 X 坐标。
+    x: "js: 25 + 5"
+    # 动态字段测试 Y 坐标。
+    y: 294
+    # 动态字段测试文本。
+    text: "js: 'Dynamic ' + variables.status"
+    # 使用 JS Evaluator 计算颜色。
+    color: "js: 16711935"
+  node-player-info:
+    # 玩家 Node 回归测试；name/uuid 用于确认客户端玩家对象可读。
+    type: label
+    # 玩家 Node 测试的 X 坐标。
+    x: 20
+    # 玩家 Node 测试的 Y 坐标。
+    y: 300
+    # 玩家 Node 测试文本。
+    text: "Player: <player::name>|<player::uuid>|<player::game-mode>|<player::alive>|<player::main-hand>"
+    # 玩家 Node 测试颜色。
+    color: 16777215
+  node-gui-info:
+    # 当前 GUI Node 回归测试；同时验证 screen 别名和嵌套组件存在性。
+    type: label
+    # GUI Node 测试的 X 坐标。
+    x: 20
+    # GUI Node 测试的 Y 坐标。
+    y: 308
+    # GUI Node 测试文本。
+    text: "GUI: <gui::id>|<gui::active>|<gui::has-component_canvas$canvas-label>|<screen::has-component_scroll-list.entry-three>|<gui::variable_status>"
+    # GUI Node 测试颜色。
+    color: 16777215
+  node-component-info:
+    # 指定组件 Node 回归测试；同时验证 $、/、. 三种嵌套组件 key 写法。
+    type: label
+    # 组件 Node 测试的 X 坐标。
+    x: 20
+    # 组件 Node 测试的 Y 坐标。
+    y: 316
+    # 组件 Node 测试文本。
+    text: "Components: <component::canvas$canvas-label_text>|<component::scroll-list$entry-three_parent>|<component::scroll-list/entry-three_text>|<component::scroll-list.entry-three_type>"
+    # 组件 Node 测试颜色。
+    color: 16777215
+  panel:
+    # 纯色矩形，作为客户端可见区域。
+    type: texture
+    # 左上角 X。
+    x: 0
+    # 左上角 Y。
+    y: 0
+    # 宽度。
+    width: 420
+    # 高度。
+    height: 240
+    # 颜色。
+    color: -1440534528
+  title:
+    # 文本组件。
+    type: label
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 18
+    # 文本内容。
+    text: "Neige Engine GUI"
+    # 文本颜色。
+    color: 16777215
+  status:
+    # 变量绑定文本组件。
+    type: label
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 44
+    # 文本内容。
+    text: "Status: <status>"
+    # 文本颜色。
+    color: 13421772
+  dollar-variable:
+    # 美元括号现在按普通文本保留，防止旧占位符语法悄悄绕过 Evaluator。
+    type: label
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 52
+    # 只有尖括号 Node 语法会解析 status；${status} 必须原样显示。
+    text: "Dollar: ${status}"
+    # 文本颜色。
+    color: 13421772
+  diamond:
+    # 无映射的静态物品槽组件；用于保留纯客户端展示回归测试。
+    type: slot
+    # 左上角 X。
+    x: 22
+    # 左上角 Y。
+    y: 78
+    # 槽位宽度。
+    width: 32
+    # 槽位高度。
+    height: 32
+    # 物品标识。
+    item: minecraft:diamond
+    # 物品数量。
+    count: 3
+  mapped-main-hand:
+    # 映射玩家主手的可交互槽位组件。
+    type: slot
+    # 左上角 X。
+    x: 290
+    # 左上角 Y。
+    y: 78
+    # 槽位宽度。
+    width: 32
+    # 槽位高度。
+    height: 32
+    # 原版玩家主手映射。
+    identifier: player_main_hand
+    # 开启左键、右键和 Shift 交互。
+    interact: true
+  mapped-storage:
+    # 映射 NeigeEngine 持久化容器的可交互槽位组件。
+    type: slot
+    # 左上角 X。
+    x: 330
+    # 左上角 Y。
+    y: 110
+    # 槽位宽度。
+    width: 32
+    # 槽位高度。
+    height: 32
+    # MySQLSaferModified 持久化容器 agent 的 0 号槽位。
+    identifier: storage:agent:0
+    # 开启交互。
+    interact: true
+  mapped-storage-drag-a:
+    # 拖拽测试的第一个持久化槽位。
+    type: slot
+    # 拖拽测试第一个槽位的横坐标。
+    x: 250
+    # 拖拽测试第一个槽位的纵坐标。
+    y: 110
+    # 槽位宽度。
+    width: 32
+    # 槽位高度。
+    height: 32
+    # 映射 agent 容器的 1 号槽位。
+    identifier: storage:agent:1
+    # 开启交互。
+    interact: true
+  mapped-storage-drag-b:
+    # 拖拽测试的第二个持久化槽位。
+    type: slot
+    # 拖拽测试第二个槽位的横坐标。
+    x: 290
+    # 拖拽测试第二个槽位的纵坐标。
+    y: 110
+    # 槽位宽度。
+    width: 32
+    # 槽位高度。
+    height: 32
+    # 映射 agent 容器的 2 号槽位。
+    identifier: storage:agent:2
+    # 开启交互。
+    interact: true
+  action-button:
+    # 可点击按钮组件。
+    type: button
+    # 左上角 X。
+    x: 80
+    # 左上角 Y。
+    y: 78
+    # 按钮宽度。
+    width: 150
+    # 按钮高度。
+    height: 22
+    # 按钮文本。
+    text: "Run NI Nashorn action"
+    # 点击动作。
+    actions:
+      click:
+        - "js: guiManager.record(player, 'button-js'); guiManager.setVariable(player, 'status', 'clicked'); guiManager.setVariable(player, 'clicks', '1'); true"
+  # 按钮左沿的遮罩应截获点击。
+  click-mask:
+    # 展示色块。
+    type: color
+    # 覆盖按钮左边。
+    x: 80
+    # 与按钮顶部对齐。
+    y: 78
+    # 遮罩宽度。
+    width: 8
+    # 遮罩高度。
+    height: 22
+    # 半透明色。
+    color: 1073741824
+    # 阻止点击底层按钮。
+    swallow: true
+    # 仅在本地标记收到的点击。
+    actions:
+      # 客户端分支。
+      client:
+        # 点击记录。
+        click: "client-record: masked"
+  # 右沿同样有动作的装饰层显式放行。
+  click-through:
+    # 展示色块。
+    type: color
+    # 覆盖按钮右边。
+    x: 222
+    # 与按钮顶部对齐。
+    y: 78
+    # 装饰宽度。
+    width: 8
+    # 装饰高度。
+    height: 22
+    # 半透明色。
+    color: 1073741824
+    # 让按钮收到本次点击。
+    swallow: false
+    # 验证装饰动作不会触发。
+    actions:
+      # 客户端分支。
+      client:
+        # 不应出现的记录。
+        click: "client-record: intercepted"
+  local-status:
+    # 客户端动作测试的变量绑定文本组件。
+    type: label
+    # 左上角 X。
+    x: 250
+    # 左上角 Y。
+    y: 84
+    # 文本内容。
+    text: "Client: <client-status>"
+    # 文本颜色。
+    color: 13421772
+  local-button:
+    # 只执行客户端动作的按钮组件。
+    type: button
+    # 左上角 X。
+    x: 80
+    # 左上角 Y。
+    y: 106
+    # 按钮宽度。
+    width: 150
+    # 按钮高度。
+    height: 22
+    # 按钮文本。
+    text: "Client-only action"
+    # 显式分离服务端动作层与客户端动作层；此处没有服务端动作。
+    actions:
+      # 客户端动作层。
+      client:
+        # 点击时只修改客户端状态，不向服务端请求变量更新。
+        click:
+          # 内置动作：写入客户端本地变量。
+          - "client-set-variable: client-status local-clicked"
+          # 内置动作：隐藏客户端组件。
+          - "client-hide: local-status"
+          # Nashorn 动作：记录客户端动作事件。
+          - "js: neigeClientRecord(client, 'local-js'); true"
+  post-button:
+    # 客户端 post/Promise 回归测试按钮。
+    type: button
+    # post 测试按钮横坐标。
+    x: 250
+    # post 测试按钮纵坐标。
+    y: 106
+    # post 测试按钮宽度。
+    width: 150
+    # post 测试按钮高度。
+    height: 22
+    # post 测试按钮文本。
+    text: "Client post"
+    # 该按钮只在客户端执行 post，不向服务端发送 GUI action。
+    actions:
+      client:
+        click:
+          # 向服务端 test_channel 发送 Map。
+          - type: post
+            channel: test_channel
+            input:
+              name: test
+            handler:
+              # 将 Promise 返回值写入客户端变量。
+              - "client-set-variable: post-result <output::result>"
+              # 验证客户端的组件变换动作。
+              - "client-translate: post-button 4 0"
+  post-js-button:
+    # Nashorn post 测试组件类型。
+    type: button
+    # Nashorn post 测试按钮横坐标。
+    x: 250
+    # Nashorn post 测试按钮纵坐标。
+    y: 132
+    # Nashorn post 测试按钮宽度。
+    width: 150
+    # Nashorn post 测试按钮高度。
+    height: 22
+    # 通过客户端 Nashorn 的 post Promise 调用服务端 handler。
+    text: "Client JS post"
+    # 客户端脚本动作。
+    actions:
+      client:
+        click:
+          - 'js: post("test_channel", {name: "test"}).then(function(output) { print(output.result); client.setVariable("post-js-result", output.result); })'
+  post-deny-button:
+    # post deny 分支测试组件。
+    type: button
+    # deny 测试按钮横坐标。
+    x: 250
+    # deny 测试按钮纵坐标。
+    y: 158
+    # deny 测试按钮宽度。
+    width: 150
+    # deny 测试按钮高度。
+    height: 22
+    # deny 测试按钮文本。
+    text: "Client post deny"
+    # 使用不满足条件的 input 验证 deny 分支。
+    actions:
+      client:
+        click:
+          - type: post
+            channel: test_channel
+            input:
+              name: reject
+            handler:
+              - "client-set-variable: post-deny-result <output::result>"
+  input:
+    # 文本框组件。
+    type: textbox
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 136
+    # 文本框宽度。
+    width: 250
+    # 文本框高度。
+    height: 20
+    # 初始文本。
+    text: "type here"
+    # 输入变化动作。
+    actions:
+      change:
+        - "js: guiManager.record(player, 'textbox-js-' + value); true"
+  color-block:
+    # 渐变颜色组件。
+    type: color
+    # 左上角 X。
+    x: 290
+    # 左上角 Y。
+    y: 136
+    # 组件宽度。
+    width: 90
+    # 组件高度。
+    height: 20
+    # 起始颜色。
+    color: -16711936
+    # 结束颜色；存在时客户端绘制渐变。
+    end-color: -65536
+  item-display:
+    # 独立物品渲染组件。
+    type: item
+    # 左上角 X。
+    x: 330
+    # 左上角 Y。
+    y: 78
+    # 渲染区域宽度。
+    width: 32
+    # 渲染区域高度。
+    height: 32
+    # 展示物品。
+    item: minecraft:emerald
+    # 展示数量。
+    count: 5
+  frame:
+    # 多帧贴图组件。
+    type: frame
+    # 左上角 X。
+    x: 290
+    # 左上角 Y。
+    y: 166
+    # 渲染区域宽度。
+    width: 32
+    # 渲染区域高度。
+    height: 32
+    # 每帧使用客户端资源路径。
+    frames:
+      - minecraft:textures/block/diamond_block.png
+      - minecraft:textures/block/gold_block.png
+    # 帧切换间隔，单位毫秒。
+    hz: 100
+  gif-frame:
+    # GIF 动画组件；客户端从本地资源异步解析真实 GIF 帧。
+    type: gif
+    # 左上角 X。
+    x: 330
+    # 左上角 Y。
+    y: 166
+    # 渲染区域宽度。
+    width: 32
+    # 渲染区域高度。
+    height: 32
+    # GIF 资源路径；资源由 neige-engine 客户端 Mod 提供。
+    path: neigeengine:media/test.gif
+    # GIF 播放结束后循环。
+    loop: true
+    # 打开界面后自动播放。
+    autoplay: true
+  video-frame:
+    # MP4 视频组件；首版播放画面，不处理音频轨道。
+    type: video
+    # 左上角 X。
+    x: 200
+    # 左上角 Y。
+    y: 166
+    # 渲染区域宽度。
+    width: 96
+    # 渲染区域高度。
+    height: 32
+    # MP4 资源路径；资源由 neige-engine 客户端 Mod 提供。
+    path: neigeengine:media/test.mp4
+    # 视频播放结束后循环。
+    loop: true
+    # 打开界面后自动播放。
+    autoplay: true
+  check-one:
+    # 使用模板默认标题。
+    template: group-option
+    # 左上角 X。
+    x: 20
+    # 初始选中状态。
+    checked: false
+    # 双端动作层。
+    actions:
+      server:
+        checked:
+          - "js: guiManager.record(player, 'checkbox-one-checked'); true"
+        cancelled:
+          - "js: guiManager.record(player, 'checkbox-one-cancelled'); true"
+      client:
+        checked:
+          - "client-set-variable: client-status checkbox-one"
+  check-two:
+    # 同组第二个复选框。
+    template: group-option
+    # 覆盖本实例的模板参数。
+    props:
+      # 使用不同标题验证实例隔离。
+      caption: "Local option B"
+    # 左上角 X。
+    x: 210
+    # 服务端动作。
+    actions:
+      checked:
+        - "js: guiManager.record(player, 'checkbox-two-checked'); true"
+  canvas:
+    # 画布组件。
+    type: canvas
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 236
+    # 画布宽度。
+    width: 125
+    # 画布高度。
+    height: 42
+    # 画布内的相对组件。
+    relative-parts:
+      canvas-label:
+        # 画布内文本。
+        type: label
+        # 相对画布 X。
+        x: 4
+        # 相对画布 Y。
+        y: 4
+        # 文本宽度。
+        width: 115
+        # 文本高度。
+        height: 18
+        # 文本内容。
+        text: "Canvas child"
+        # 文本颜色。
+        color: 16777215
+  scroll-list:
+    # 滚动容器。
+    type: scroll
+    # 左上角 X。
+    x: 160
+    # 左上角 Y。
+    y: 236
+    # 视口宽度。
+    width: 220
+    # 视口高度。
+    height: 42
+    # 每次测试滚动的像素。
+    scroll-step: 10
+    # 滚动时执行的服务端动作。
+    actions:
+      scroll:
+        - "js: guiManager.record(player, 'scroll-list-scrolled'); true"
+    # 滚动内容。
+    scrollable-parts:
+      entry-one:
+        # 第一行。
+        type: label
+        # 相对滚动容器左上角的 X。
+        x: 4
+        # 相对滚动容器左上角的 Y。
+        y: 2
+        # 第一行宽度。
+        width: 190
+        # 第一行高度。
+        height: 16
+        # 第一行文本。
+        text: "Scroll entry 1"
+        # 第一行文本颜色。
+        color: 16777215
+      entry-two:
+        # 第二行。
+        type: label
+        # 相对滚动容器左上角的 X。
+        x: 4
+        # 相对滚动容器左上角的 Y。
+        y: 20
+        # 第二行宽度。
+        width: 190
+        # 第二行高度。
+        height: 16
+        # 第二行文本。
+        text: "Scroll entry 2"
+        # 第二行文本颜色。
+        color: 16777215
+      entry-three:
+        # 第三行，超出视口后通过滚动显示。
+        type: label
+        # 相对滚动容器左上角的 X。
+        x: 4
+        # 相对滚动容器左上角的 Y。
+        y: 38
+        # 第三行宽度。
+        width: 190
+        # 第三行高度。
+        height: 16
+        # 第三行文本。
+        text: "Scroll entry 3"
+        # 第三行文本颜色。
+        color: 16777215
+  close-button:
+    # 关闭按钮组件。
+    type: button
+    # 左上角 X。
+    x: 20
+    # 左上角 Y。
+    y: 292
+    # 按钮宽度。
+    width: 100
+    # 按钮高度。
+    height: 22
+    # 按钮文本。
+    text: "Close"
+    # 点击动作。
+    actions:
+      click:
+        - "js: guiManager.record(player, 'close-button-js'); true"
+        - "close: "
+  entity-preview:
+    # 客户端实体预览回归组件；展示当前玩家本人的模型。
+    type: entity
+    # 实体预览左上角 X。
+    x: 350
+    # 实体预览左上角 Y。
+    y: 232
+    # 实体预览区域宽度。
+    width: 60
+    # 实体预览区域高度。
+    height: 60
+    # 使用客户端当前玩家。
+    entity: self
+    # 实体上方显示名。
+    display-name: "Agent"
+    # 不隐藏显示名。
+    hide-name: false
+  image-label:
+    # 字符替换图片回归组件。
+    type: label
+    # 文本横坐标。
+    x: 20
+    # 文本纵坐标。
+    y: 322
+    # 替换测试文本。
+    text: "Icon :heart:"
+    # 替换后的图片大小。
+    image-replacements:
+      # 待匹配字符串。
+      ":heart:":
+        # 使用原版钻石贴图作为可验证客户端资源。
+        path: "minecraft:textures/item/diamond.png"
+        # 图片宽度。
+        width: 16
+        # 图片高度。
+        height: 16

@@ -1,0 +1,64 @@
+plugins {
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+apply from: rootProject.file('gradle/server-dependencies.gradle')
+def paperLibraries = new File(modern_root, 'paper-resource-server/libraries')
+def paperServer = new File(paperLibraries.parentFile, "versions/${minecraft_version}/paper-${minecraft_version}.jar")
+
+sourceSets.main.java.srcDir rootProject.file('minecraft-shared/src/main/java')
+sourceSets.main.java.srcDir 'src/modern/java'
+
+dependencies {
+    implementation project(':common')
+    compileOnly 'org.projectlombok:lombok:1.18.42'
+    annotationProcessor 'org.projectlombok:lombok:1.18.42'
+    testCompileOnly 'org.projectlombok:lombok:1.18.42'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.42'
+    compileOnly files(paperServer)
+    testImplementation files(paperServer)
+    compileOnly fileTree(dir: paperLibraries, include: '**/*.jar')
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.12.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+    testImplementation fileTree(dir: paperLibraries, include: '**/*.jar')
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    testCompileOnly 'org.jetbrains:annotations:24.1.0'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test).configure {
+    // Paper initializes its logger when testing the native text and NBT classes.
+    workingDir = layout.buildDirectory.get().asFile
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('plugin.yml') {
+        expand(version: project.version)
+    }
+}
+
+version = project.version
+
+tasks.named('jar', Jar).configure {
+    dependsOn project(':common').tasks.named('jar')
+    from({ zipTree(project(':common').tasks.named('jar').get().archiveFile.get().asFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+}

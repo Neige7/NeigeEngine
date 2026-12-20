@@ -1,0 +1,54 @@
+# 探索地图示例，按文件顺序使用第一个通过授权的配置。
+exploration:
+  # 显式启用后才向玩家发送地图。
+  enabled: false
+  # 限定服务端世界名，留空允许所有世界。
+  world: "world"
+  # 服务端每秒复查玩家条件，可使用 player、mapId 和 perm 等函数，省略此项即不限制。
+  condition: "perm('neigeengine.map')"
+  # 北朝上的正方形地图半径，范围 8 到 48 格。
+  radius: 24
+  # 每个游戏刻最多采样的地表列数，范围 16 到 256。
+  columns-per-tick: 96
+  # 允许将该玩家已探索的地表色缓存到客户端磁盘。
+  disk-cache: false
+  # 地图变化时增加版本号，使旧地表缓存失效。
+  cache-version: 1
+  # 每像素最多覆盖的格数，可选 1、2、4、8，使用 map 动作缩放。
+  max-zoom: 4
+  # 可选的北向上图片，透明区域和图片外沿仍显示真实地形。
+  image:
+    # 留空仅显示地形，也可使用 neigeengine:maps/town.png。
+    texture: ""
+    # 原图每像素对应的世界方块数。
+    blocks-per-pixel: 1
+    # 图片西侧边界的世界 X 坐标，可在校准界面保存。
+    offset-x: 0
+    # 图片北侧边界的世界 Z 坐标，可在校准界面保存。
+    offset-z: 0
+  # 为屏幕外的已知固定标记绘制方向箭头。
+  edge-arrows: false
+  # 显示视野内其他生物的状态血条。
+  health-bars: true
+  # 血条观察距离，范围 1 到 48 格。
+  health-range: 24
+  # 生命条宽度，范围 12 到 96。
+  health-width: 36
+  # 生命条高度，范围 3 到 16。
+  health-height: 4
+  # 生命条前景 PNG，例如 minecraft:textures/block/emerald_block.png，留空用纯色。
+  health-texture: ""
+  # 生命条背景 PNG，留空用纯色。
+  health-background: ""
+  # 固定坐标标记，最多 16 个。
+  markers:
+    # 出生点示例，启用前请按实际坐标调整。
+    spawn:
+      # 投影到世界中的标记文本。
+      label: "出生点"
+      # 世界横坐标。
+      x: 0.5
+      # 世界高度。
+      y: 65
+      # 世界纵坐标。
+      z: 0.5

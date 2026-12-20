@@ -1,0 +1,48 @@
+# NeigeEngine 1.0.0
+
+**免费开源的 Minecraft 双端引擎，支持 26.3 和 1.20.1。** 在服务端用 YAML、NeigeItems 动作与条件定义玩法，在客户端显示界面、模型、粒子与导航，并响应玩家操作。
+
+[中文手册](docs/README.md) · [快速安装](docs/getting-started.md) · [第一个菜单](docs/first-menu.md) · [实机图鉴](docs/gallery.md) · [Codex Skill](.agents/skills/neige-engine/SKILL.md) · [GPLv3](LICENSE)
+
+![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
+
+## 安装
+
+| Minecraft | 后端 | 客户端 | 游戏与后端 Java |
+| --- | --- | --- | --- |
+| 26.3 | Paper 或 Folia | NeoForge 26.3.0.117 | 25 |
+| 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 |
+
+后端安装 NeigeItems、[MySQLSaferModified 1.2.7](libs/MySQLSaferModified-1.2.7.jar) 和对应的 NeigeEngine 插件。配置好数据库后，将同版 Mod 放进玩家的游戏实例。使用 Velocity 时还要在代理上安装代理插件，代理运行 Java 25。详见[双版本对照](docs/compatibility-1201.md)。
+
+## 使用问题请问自己的 Agent
+
+本项目由 **Neige（QQ 2468629609）纯 AI 开发**。欢迎加入 **QQ 群 1136761585** 交流。使用和配置问题请先问自己的 Agent，作者不提供私聊答疑。
+
+1. 把本仓库完整拉到本地，用 Codex 或其他支持 Skill 的 Agent 打开项目根目录。
+2. 让 Agent 安装或加载仓库里的 [`neige-engine` Skill](.agents/skills/neige-engine/SKILL.md)。Codex 支持直接使用项目技能。若没有自动发现，就让它先读这份文件和按需引用的资料。
+3. 告诉它游戏版本、使用场景和预期效果，让它对照当前源码和文档回答。下面这段可以直接发给它。
+
+> $neige-engine 我用 Paper 1.20.1 和 Forge。请做一个只对指定物品显示的自定义提示框，给出完整配置、文件位置、重载命令和验证方法。
+
+建议选用 OpenAI、Anthropic 或 Google 的前沿模型来读源码和修改配置。不建议使用 DeepSeek（DS）、豆包、GLM 等模型操作本项目。
+
+如果现有功能确实无法满足需求，请在本仓库的 **Issues** 提交使用场景、预期行为和已尝试的方案。报告故障时附上版本、最小复现步骤和脱敏后的报错。
+
+## 开发
+
+- 用 JDK 25 和仓库内的 Gradle Wrapper 编译。按[构建说明](docs/getting-started.md#5-从源码构建)准备游戏库后，执行 `bash gradlew buildBoth`，Windows 使用 `gradlew.bat buildBoth`。客户端和服务端各自从模块的 `build/libs/` 取包。
+- NeigeItems 通过 Maven 解析。MySQLSaferModified 完整插件随仓库提供，运行时单独安装。两者均为编译期引用，不会打进引擎。
+- 在 `docs/` 下执行 `npm ci` 和 `npm start` 预览手册，使用 `npm run build` 构建静态站点。阅读[源码索引](docs/source-guide.md)和[附属开发接口](docs/server-api.md)了解扩展方式。
+
+## GitHub 自动构建
+
+将提交推送到 `main` 后，[Release 工作流](.github/workflows/release.yml)会准备游戏编译库，用项目 Wrapper 执行 `buildBoth`。测试通过后，GitHub Release 提供两套插件和 Mod，以及共用的 Velocity 插件。对应关系见[安装包对照表](docs/compatibility-1201.md)。
+
+正式发布前请更新 `gradle.properties` 的 `version`。每个版本首次发布使用版本号作为标签，例如 `1.0.0`。同一版本的其他提交以 `1.0.0-build.<提交号>` 预发布，不覆盖正式版。重复运行已发布的提交会跳过发布。
+
+[文档工作流](.github/workflows/pages.yml)独立更新 `gh-pages`。首次启用请按[GitHub Pages 设置](docs/README.md#github-pages)选择该分支的根目录。两个工作流均可在 Actions 中选择 `main` 手动运行。
+
+## 许可
+
+NeigeEngine 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。随附的第三方组件保留各自的许可和版权声明。

@@ -1,0 +1,128 @@
+# 用 /neigeengine open input-form 打开表单。
+id: input-form
+# 界面标题。
+title: 留言预览
+# 面板宽度，单位为 GUI 像素。
+width: 254
+# 面板高度。
+height: 168
+# 本次会话的初始变量。
+variables:
+  # 首次打开时说明提交不会发布消息。
+  status: 仅预览，不会保存或发布
+# 只接收当前表单会话的请求。
+post:
+  # 与提交按钮的通道名一致。
+  preview:
+    # 服务端再次检查字段类型、内容和长度。
+    condition: 'typeof input.subject == "string" && typeof input.body == "string" && input.subject.trim().length > 0 && input.subject.length <= 40 && !/[\r\n]/.test(input.subject) && input.body.trim().length > 0 && input.body.length <= 1024'
+    # 将原文返回给提交人，不执行玩家填写的内容。
+    actions:
+      # 直接读写请求和回复中的字符串。
+      - "js: output.put('subject', input.subject); output.put('body', input.body); true"
+      # 返回显示给提交人的结果。
+      - "set-output: status 已收到标题与正文"
+    # 留空时保留草稿，提示补全。
+    deny:
+      # 错误信息与成功信息共用状态字段。
+      - "set-output: status 请检查标题与正文"
+# 按组件声明顺序切换输入焦点。
+components:
+  # 标题只占一行。
+  subject:
+    # 单行输入框也可写作 textbox。
+    type: input
+    # 标题距左边缘的距离。
+    x: 12
+    # 标题距上边缘的距离。
+    y: 26
+    # 标题框宽度。
+    width: 230
+    # 标题框高度。
+    height: 20
+    # 标题初值。
+    text: 未命名
+    # 标题最多占用的 UTF-16 单元数。
+    max-length: 40
+  # 正文支持回车换行、选区和滚动。
+  body:
+    # 多行输入框。
+    type: textarea
+    # 正文与标题左对齐。
+    x: 12
+    # 正文放在标题下方。
+    y: 52
+    # 正文框宽度。
+    width: 230
+    # 正文超出可视高度后可以滚动。
+    height: 54
+    # 打开时正文为空。
+    text: ""
+    # 正文上限包含换行符。
+    max-length: 1024
+  # 单独重置标题，正文不受影响。
+  reset-title:
+    # 普通按钮。
+    type: button
+    # 按钮横坐标。
+    x: 12
+    # 按钮纵坐标。
+    y: 114
+    # 按钮宽度。
+    width: 108
+    # 按钮高度。
+    height: 20
+    # 按钮文字。
+    text: 重置标题
+    # 本地动作不会自动提交。
+    actions:
+      # 使用客户端动作。
+      client:
+        # 通过组件 ID 只改标题。
+        click: "client-set-input: subject 未命名"
+  # 提交当前两个输入框的原文。
+  submit:
+    # 普通按钮。
+    type: button
+    # 按钮横坐标。
+    x: 134
+    # 按钮纵坐标。
+    y: 114
+    # 按钮宽度。
+    width: 108
+    # 按钮高度。
+    height: 20
+    # 按钮文字。
+    text: 提交预览
+    # 点击时发起一次请求。
+    actions:
+      # 客户端从表单收集字段。
+      client:
+        # 左键单击。
+        click:
+          # 使用当前 GUI 的 post 请求。
+          - type: post
+            # 指向上面的服务端处理器。
+            channel: preview
+            # 只提交明确列出的字段。
+            input:
+              # 按 ID 获取标题。
+              subject: "<gui::input_subject>"
+              # 组件节点同样可读到编辑后的正文。
+              body: "<component::body_value>"
+            # 收到服务端回复后再更新本地预览。
+            handler:
+              # 将原文作为数据保存，避免再次展开文本内的节点。
+              - "js: client.setVariable('received-subject', output.subject || ''); client.setVariable('received-body', output.body || ''); true"
+              # 状态来自服务端的固定提示。
+              - "client-set-variable: status <output::status>"
+  # 界面底部显示提交结果。
+  result:
+    # 文本标签。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 145
+    # 显示当前的状态变量。
+    text: "<gui::variable_status>"

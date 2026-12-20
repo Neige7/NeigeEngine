@@ -1,0 +1,16 @@
+# 朝向相机的世界序列帧。
+marker:
+  # 播放十秒。
+  duration-ticks: 200
+  # 贴图按顺序循环。
+  frames:
+    - minecraft:textures/particle/glow.png
+    - minecraft:textures/particle/heart.png
+  # 每帧保持五刻。
+  frame-ticks: 5
+  # 宽度以方块计。
+  width: 0.36
+  # 高度以方块计。
+  height: 0.36
+  # 位于晶体上方。
+  offset-y: 0.95

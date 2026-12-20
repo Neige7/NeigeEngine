@@ -1,0 +1,32 @@
+---
+name: neige-engine
+description: 在有 NeigeEngine 源码的仓库中配置、排查、开发和验证 Minecraft 双端引擎。涉及 NeigeEngine 的 YAML、多文件规则、GUI 与槽位、NeigeItems 动作和条件、Nashorn、模型动画、视听特效、按键、地图、导航、语音、区域、方块、附属 API、迁移、协议或 Paper/Folia 26.3 + NeoForge 与 Paper 1.20.1 + Forge 兼容时使用。也适用于同步 Docusaurus 手册与实机样例。
+---
+
+# NeigeEngine
+
+从当前检出的仓库回答。先识别用户要的是配置、附属、引擎改动、故障复现还是文档。只加载命中的参考页。检查已有差异，保留用户改动。如有 `AGENTS.md`，遵循其适用范围内的指引。引擎根目录有 `settings.gradle`、`common/`、`server-plugin/` 和 `client-mod/`。若仅有运行包，按相同版本的手册回答，说明哪些实现细节尚未核实。
+
+## 选择入口
+
+| 任务 | 参考 |
+| --- | --- |
+| 安装、资源、协商、命令、迁移、双版本构建、公开 API | [运行与平台](references/runtime.md) |
+| 菜单、布局、模板、输入、媒体、原版界面、HUD、投影、提示、槽位、血条 | [界面和存储](references/gui.md) |
+| 动作、脚本、求值器、条件、节点、PAPI、按键、事件 | [执行和输入](references/actions.md) |
+| 物品、实体、装备、模型选择、武器、自定义方块 | [规则与交互](references/items.md) |
+| 相机、模型骨骼、动画、粒子、声音、世界面片、轨迹、环境、着色器、扩展工厂 | [场景绘制](references/scenes.md) |
+| 地图、校准、导航、区域、时钟、频道和第三方插件 | [世界与多人](references/world.md) |
+| 构建、测试、回归、截图和网站维护 | [验证与交付](references/verify.md) |
+
+## 使用源码
+
+1. 从 `gradle.properties`、对应模块的构建文件和 `server-plugin/src/main/resources/` 确认目标版本、配置目录、示例 ID 和启用条件。用户没有指定单版时，检查两种加载器。示例是用法，精确边界由当前读取器、校验器与测试决定。
+2. 参考页的 `模块:包.类#成员` 相对 `pers.neige.engine`。如 `server-plugin:manager.GuiManager#open` 对应 `server-plugin/src/main/java/pers/neige/engine/manager/GuiManager.java` 中的 `open`。分版本源码还查 `src/modern/java`、`minecraft-shared` 和 `legacy-shared`。按符号搜索同名重载和调用方，不写行号。不要修改 `build/` 下的生成源码。
+3. 追踪一条完整路径。先找配置读取、默认值和失败行为，再看协议字段、能力位、玩家权限、两端实际消费、释放及验证。只修改配置时不要动引擎。能用附属完成的需求优先查 `server-plugin:api.NeigeEngineApi` 与 `server-plugin:api.EnginePlayer`。
+4. 给服主返回路径明确的完整 YAML 或标清插入位置的片段。使用 kebab-case，字段逐项附单行中文注释，写出重载、触发、正反例和撤销步骤。保留用户已有 ID。公开配置不得包含私有逻辑和凭据。
+5. 只在受管测试环境执行验证。检查实际行为和失败证据，不以能力位、构建成功或截图单独证明整套功能。交付时区分测过的环境、已实现但未测的场景与原版限制。
+
+## 变更后的自检
+
+从引擎仓库根运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py`，检查本技能的源码引用、文档和配置目录覆盖。该命令不启动游戏。改动接口、文档或真实行为时，继续按[验证与交付](references/verify.md)选择相应测试。

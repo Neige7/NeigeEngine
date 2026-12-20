@@ -1,0 +1,51 @@
+plugins {
+    id 'java-library'
+}
+
+group = project.mod_group_id
+version = project.version
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('compileJava') { options.release = 17 }
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    colonel
+    // Lombok resolves VariableTree's field types when compiling callers, even its private RootNode.
+    compileOnlyApi.extendsFrom colonel
+    testImplementation.extendsFrom colonel
+}
+
+dependencies {
+    colonel('pers.neige.colonel:colonel-common:1.0.13') { transitive = false }
+    colonel 'org.neosearch.stringsearcher:multiple-string-searcher:0.1.1'
+    compileOnly 'org.projectlombok:lombok:1.18.42'
+    annotationProcessor 'org.projectlombok:lombok:1.18.42'
+    testCompileOnly 'org.projectlombok:lombok:1.18.42'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.42'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.named('jar', Jar).configure {
+    from({ configurations.colonel.collect { zipTree(it) } }) {
+        include 'pers/neige/colonel/**', 'org/neosearch/stringsearcher/**'
+    }
+}

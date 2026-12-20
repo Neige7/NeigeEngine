@@ -1,0 +1,120 @@
+# 两层骨骼的悬浮晶体。
+crystal:
+  # 持续时间，单位为游戏刻。
+  duration-ticks: 120
+  # 沿观察方向的初始距离，单位为方块。
+  distance: 3
+  # 基岩几何文件的资源标识。
+  geometry: neigeengine:models/crystal.geo.json
+  # 数值关键帧文件的资源标识。
+  animations: neigeengine:animations/crystal.animation.json
+  # 初始动作名。
+  clip: spin
+  # 方块贴图。
+  texture: minecraft:textures/block/diamond_block.png
+  # 模型缩放倍率。
+  scale: 1.0
+  # 相对锚点的竖直偏移量。
+  offset-y: -0.25
+# 用于 entity-model 动作的示例生物外观。
+guardian:
+  # 第一位乘客使用根骨骼 sit0，第二位乘客跟随圆环 sit1。
+  geometry: neigeengine:models/crystal.geo.json
+  # 动作资源文件。
+  animations: neigeengine:animations/crystal.animation.json
+  # 默认动作。
+  clip: spin
+  # 过渡时长，单位为刻。
+  blend-ticks: 6
+  # 本地资源包中的模型纹理。
+  texture: minecraft:textures/block/emerald_block.png
+  # 整体缩放倍数。
+  scale: 1.5
+  # 相对于脚底的竖直偏移量，单位为方块。
+  offset-y: 0.4
+  # 仅为当前观察者隐藏头顶名牌。
+  hide-name: true
+  # 主手物品的定位器名称。
+  main-hand: tip
+  # 副手物品的定位器名称。
+  off-hand: top
+  # 自动状态动作。
+  state-clips:
+    # 待机旋转。
+    idle: spin
+    # 攻击时脉动。
+    attack: pulse
+  # 以手中物品标识覆盖攻击或使用动作，需要同时设置 state-clips。
+  weapon-clips:
+    # 铁剑使用专属动作。
+    "minecraft:iron_sword":
+      # 挥动主手时播放。
+      attack: slash
+# 旋转晶体的动画会在指定位置触发粒子与声音。
+orbit:
+  # 模型持续十秒。
+  duration-ticks: 200
+  # 两层骨骼和 tip 定位器。
+  geometry: neigeengine:models/crystal.geo.json
+  # 内含两秒一轮的动画事件。
+  animations: neigeengine:animations/crystal.animation.json
+  # 从带事件的动作开始。
+  clip: orbit
+  # 切换动作时从当前骨骼姿态过渡到新姿态，共六刻。
+  blend-ticks: 6
+  # 贴图资源。
+  texture: minecraft:textures/block/diamond_block.png
+  # 向下移动四个模型像素。
+  offset-y: -0.25
+  # 通过 attach 绑定实体时按状态选动作。
+  state-clips:
+    # 站立播放缩放。
+    idle: pulse
+    # 行走播放旋转。
+    walk: spin
+    # 潜行时同样播放带定位器的动作。
+    sneak: orbit
+    # 冲刺播放带特效的动作。
+    sprint: orbit
+# 用 entity-model 的 set acrobat 观察生物跳跃、攀爬和回血，默认不替换任何生物。
+acrobat:
+  # 复用晶体的根骨骼和圆环。
+  geometry: neigeengine:models/crystal.geo.json
+  # 客户端自带的状态动画。
+  animations: neigeengine:animations/acrobat.animation.json
+  # 使用原版紫水晶方块纹理。
+  texture: minecraft:textures/block/amethyst_block.png
+  # 默认悬浮。
+  clip: hover
+  # 切换动作时过渡一刻。
+  blend-ticks: 1
+  # 晶体中心贴近生物躯干。
+  offset-y: 0.6
+  # 主动作控制晶体的拉伸和倾斜。
+  state-clips:
+    # 静止时上下漂浮。
+    idle: hover
+    # 离地时向上拉伸。
+    jump: lift
+    # 空中下降时向前翻滚。
+    fall: tumble
+    # 落地时压缩后回弹。
+    land: rebound
+    # 攀爬时左右摇摆。
+    climb: sway
+    # 生命值增加时膨胀一次。
+    heal: bloom
+  # 圆环使用独立的动作层。
+  animation-layers:
+    # 对应晶体模型的 ring 骨骼。
+    ring:
+      # 读取与主动作相同的状态。
+      state-clips:
+        # 平时绕竖轴旋转。
+        idle: circle
+        # 起跳时向外展开。
+        jump: expand
+        # 落地时向外展开。
+        land: expand
+        # 生命回复时向外展开。
+        heal: expand

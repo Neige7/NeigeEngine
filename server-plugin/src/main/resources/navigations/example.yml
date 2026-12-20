@@ -1,0 +1,22 @@
+# 按标识调用预设才会显示导航。compass 只在玩家身边显示箭头。
+compass:
+  # 开启身边的方向箭头，省略时关闭。
+  arrow: true
+  # target 始终指向终点，是开启箭头时的默认朝向。
+  pointing: target
+
+# trail 只在可通行的路线上绘制引导线。
+trail:
+  # 开启贴地发光线，省略时关闭。
+  ground-line: true
+
+# guide 同时显示箭头和引导线。每个预设至少要开启其中一项。
+guide:
+  # 开启方向箭头，未指定模型时使用客户端内置箭头。
+  arrow: true
+  # turn 指向下一个转弯处，没有转弯时指向终点。
+  pointing: turn
+  # 使用自制箭头时取消下一行注释，填写 models/ 中已有的模型预设标识。
+  # model: my-arrow
+  # 沿可通行路线绘制贴地发光线。
+  ground-line: true

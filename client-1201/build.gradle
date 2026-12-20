@@ -1,0 +1,29 @@
+plugins { id 'java' }
+
+apply from: rootProject.file('legacy-shared/java17.gradle')
+def mapped = new File(legacy_root, 'compile/forge-mapped.jar')
+def libs = new File(legacy_root, 'client/libraries')
+apply from: 'shared-client.gradle'
+dependencies {
+    implementation 'org.jcodec:jcodec:0.2.5'
+    compileOnly files(mapped)
+    compileOnly fileTree(dir: libs, include: '**/*.jar', excludes: ['net/minecraft/**', 'net/minecraftforge/forge/**'])
+}
+processResources {
+    from(rootProject.file('client-mod/libs/relocated-nashorn-15.4.jar')) { into 'neigeengine-runtime' }
+    from(rootProject.file('client-mod/src/main/resources')) { include 'assets/neigeengine/**', 'ClientJavaScriptLib/**' }
+    dependsOn ':client-mod:decodeMediaFixtures'
+    from(rootProject.file('client-mod/build/generated/media-fixtures')) { into 'assets/neigeengine/media' }
+    inputs.property('version', project.version)
+    filesMatching('META-INF/mods.toml') { expand(version: project.version) }
+}
+jar {
+    manifest.attributes('MixinConfigs': 'neigeengine-1201.mixins.json')
+    from({ configurations.runtimeClasspath.filter { it.name.startsWith('jcodec-') }.collect { zipTree(it) } }) {
+        exclude 'META-INF/**'
+    }
+    archiveBaseName = 'neigeengine-forge-1.20.1'
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('dev')
+}
+apply from: rootProject.file('legacy-shared/forge.gradle')

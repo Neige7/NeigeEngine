@@ -1,0 +1,4 @@
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+/.github/scripts/*.sh text eol=lf
+*.jar binary

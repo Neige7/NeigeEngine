@@ -1,0 +1,37 @@
+# 使用客户端随附的 GIF 资源。
+demo-flare:
+  # 资源包内的 GIF，使用命名空间路径。
+  texture: neigeengine:media/test.gif
+  # 显示宽度，单位为格。
+  width: 2
+  # 显示高度，单位为格。
+  height: 2
+  # 动图结束后循环播放。
+  loop: true
+  # 相机距离超过此值时暂停绘制。
+  render-range: 64
+  # 五秒后释放实例。
+  duration-ticks: 100
+
+# 固定角度的独立预设，适合放在墙面、招牌或斜坡上。
+demo-fixed-flare:
+  # 使用客户端随附的 GIF 文件。
+  texture: neigeengine:media/test.gif
+  # 画面宽度，单位为格。
+  width: 2
+  # 画面高度，单位为格。
+  height: 2
+  # fixed 固定世界朝向，省略或填 camera 时始终面对相机。
+  facing: fixed
+  # 正面水平角度，0 朝南，90 朝西，仅 fixed 可用。
+  yaw: 30
+  # 正面俯仰角，向下为正，范围 -90 到 90 度，仅 fixed 可用。
+  pitch: 15
+  # 从正面看逆时针旋转的角度，两种朝向都可使用。
+  roll: 20
+  # 循环播放动图。
+  loop: true
+  # 相机距离超过此值时暂停绘制。
+  render-range: 64
+  # 十秒后释放实例，播放前不解码。
+  duration-ticks: 200

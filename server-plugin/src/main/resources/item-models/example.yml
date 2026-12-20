@@ -1,0 +1,48 @@
+# 示例默认关闭，启用前请核对本服的物品匹配条件。
+crystal-gear:
+  # 只下发已启用的规则。
+  enabled: false
+  # 引用 item-conditions 中的 diamond 示例，同时匹配钻石和绿宝石。
+  rule: diamond
+  # 各视角独立选取 models 或 sprites 目录中的预设。
+  views:
+    # 背包及物品栏。
+    gui:
+      # 显示晶体模型。
+      preset: crystal
+      # 将晶体中心移到图标中心。
+      y: -0.2
+      # 图标缩放。
+      scale: 0.75
+    # 第一人称手持。
+    first-person:
+      # 手中的晶体。
+      preset: crystal
+      # 缩小手持模型，避免遮住视野。
+      scale: 0.38
+    # 第三人称和其他生物手持。
+    third-person:
+      # 选用相同预设。
+      preset: crystal
+      # 与手部大小匹配。
+      scale: 0.5
+    # 丢弃到地面的外观。
+    ground:
+      # 使用晶体预设。
+      preset: crystal
+      # 缩小掉落物。
+      scale: 0.6
+    # 展示框。
+    fixed:
+      # 使用晶体预设。
+      preset: crystal
+    # 佩戴在头部时或通过 costume 选中时生效。
+    head:
+      # 绑定到人体头部。
+      part: head
+      # 顶部装饰。
+      preset: crystal
+      # 向头顶偏移半格。
+      y: 0.5
+      # 装饰大小。
+      scale: 0.45

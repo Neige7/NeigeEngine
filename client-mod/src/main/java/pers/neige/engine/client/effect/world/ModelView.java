@@ -1,0 +1,96 @@
+package pers.neige.engine.client.effect.world;
+
+import com.google.gson.JsonObject;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.Set;
+import java.util.function.Consumer;
+import lombok.NonNull;
+import lombok.val;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.special.SpecialModelRenderer;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import pers.neige.engine.client.effect.AnimationClip;
+import pers.neige.engine.client.effect.EffectAsset;
+import pers.neige.engine.common.nbt.NbtCompound;
+
+/** A compiled display transform. Render submissions capture time and never reference the live stack. */
+final class ModelView implements SpecialModelRenderer<Float> {
+    static final @NonNull Vector3fc[] EXTENTS = {new Vector3f(), new Vector3f(1)};
+    final @NonNull String id;
+    final @NonNull String part;
+    private final @NonNull EffectAsset asset;
+    private final @Nullable AnimationClip clip;
+    private final @NonNull Matrix4f transform;
+    private volatile int frames, vertices;
+    private volatile float lastTime;
+
+    ModelView(@NonNull String rule, @NonNull String name, @NonNull EffectAsset asset, @NonNull NbtCompound preset,
+              @NonNull NbtCompound view) {
+        this.id = rule + "/" + name;
+        this.asset = asset;
+        val placement = ItemPlacement.parse(name, view);
+        part = placement.part();
+        transform = placement.transform();
+        val animation = view.getString("clip", preset.getString("clip", ""));
+        clip = animation.isEmpty() ? null : asset.clip(animation);
+        if (!animation.isEmpty() && clip == null) throw new IllegalArgumentException("Missing view clip");
+    }
+
+    void install(@NonNull ItemStackRenderState state, float time) {
+        val layer = state.newLayer();
+        layer.setExtents(() -> ModelView.EXTENTS);
+        layer.setUsesBlockLight(false);
+        layer.setupSpecialModel(this, time);
+        state.appendModelIdentityElement(this);
+        if (animated()) state.setAnimated();
+    }
+
+    boolean animated() { return clip != null || asset instanceof WorldSprite sprite && sprite.animated(); }
+
+    @Override
+    public void getExtents(@NonNull Consumer<Vector3fc> output) {
+        for (val point : EXTENTS) output.accept(point);
+    }
+
+    @Override
+    public @NonNull Float extractArgument(@NonNull ItemStack stack) { return 0f; }
+
+    @Override
+    public void submit(@NonNull Float time, @NonNull PoseStack stack, @NonNull SubmitNodeCollector collector,
+                       int light, int overlay, boolean foil, int outline) {
+        stack.pushPose();
+        try {
+            stack.translate(0.5f, 0.5f, 0.5f);
+            draw(stack, collector, time, light, overlay);
+        } finally {
+            stack.popPose();
+        }
+    }
+
+    void draw(@NonNull PoseStack stack, @NonNull SubmitNodeCollector collector, float time, int light, int overlay) {
+        val type = asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
+        collector.submitCustomGeometry(stack, type, (pose, output) -> {
+            val matrix = new Matrix4f(pose.pose()).mul(transform);
+            if (asset instanceof BedrockModel model) {
+                val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "", java.util.Map.of(), light, overlay);
+                vertices = model.drawModel(matrix, output, sample);
+            } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
+            lastTime = time;
+            frames++;
+        });
+    }
+
+    @NonNull JsonObject state() {
+        val state = new JsonObject();
+        state.addProperty("frames", frames);
+        state.addProperty("vertices", vertices);
+        state.addProperty("time", lastTime);
+        return state;
+    }
+}

@@ -1,0 +1,50 @@
+# 原版 Tab 覆盖回归测试 GUI；该文件默认不自动释放到运行目录。
+id: interface-tab-test
+# 覆盖玩家列表 Tab 界面。
+target:
+  # 原版 Tab 类型。
+  type: tab
+  # 覆盖优先级。
+  priority: 20
+# 使用帧刷新，验证覆盖界面的刷新策略不会退化成全量无条件刷新。
+refresh:
+  # 每帧刷新。
+  mode: frame
+  # tick 冷却占位值。
+  tick-cooldown: 1
+  # 帧冷却占位值。
+  frame-cooldown: 1
+# 测试界面标题。
+title: "Covered Tab"
+# 测试界面宽度。
+width: 360
+# 测试界面高度。
+height: 120
+# 测试界面背景。
+background-color: -1440534528
+# 读取原版 Tab 信息。
+components:
+  # 原版界面类型。
+  original-type:
+    # 文本类型。
+    type: label
+    # 文本横坐标。
+    x: 12
+    # 文本纵坐标。
+    y: 12
+    # 原版界面类型。
+    text: "Type: <original-screen::type>"
+    # 文本颜色。
+    color: 16777215
+  # 原版在线玩家数量。
+  player-count:
+    # 文本类型。
+    type: label
+    # 文本横坐标。
+    x: 12
+    # 文本纵坐标。
+    y: 30
+    # 查询原版 Tab 玩家数量。
+    text: "Players: <original-screen::player-count>"
+    # 文本颜色。
+    color: 16777215

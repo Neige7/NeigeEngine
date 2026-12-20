@@ -1,0 +1,20 @@
+# 按下示例键时记录一次本地事件，随 keys/ 中的 crystal-preview 一起启用。
+crystal-hint:
+  # 默认不下发这项监听。
+  enabled: false
+  # 监听自定义键首次按下。
+  event: key-press
+  # 仅匹配此绑定 ID。
+  source: crystal-preview
+  # 客户端就绪后自动订阅。
+  auto-subscribe: true
+  # 收到事件后等待的客户端刻数。
+  delay-ticks: 0
+  # 每十刻最多触发一次。
+  throttle-ticks: 10
+  # 设为正数时仅执行停止触发后的最后一次，使用时请将节流改为零。
+  debounce-ticks: 0
+  # 公开的客户端 Action，不能写服务端业务或私有数据。
+  actions: "client-record: crystal-pressed"
+  # 仅在有效订阅结束时执行一次，适合停止监听期间创建的本地效果。
+  unload-actions: "client-record: crystal-unloaded"

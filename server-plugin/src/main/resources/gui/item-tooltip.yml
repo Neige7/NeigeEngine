@@ -1,0 +1,70 @@
+# Tooltip GUI 的标识，必须与 tooltips 目录中的映射值一致。
+id: item-tooltip
+# Tooltip 标题；支持客户端 Evaluator。
+title: "<tooltip-item>"
+# Tooltip 宽度，单位为客户端 GUI 像素。
+width: 190
+# Tooltip 高度，单位为客户端 GUI 像素。
+height: 72
+# Tooltip 背景颜色，ARGB 十六进制整数。
+background-color: -1440534528
+# Tooltip 初始变量；物品、数量和位置由客户端悬浮物品覆盖。
+variables:
+  # Tooltip 内说明文字。
+  description: "Neige Engine custom tooltip"
+# Tooltip 组件树；坐标相对于自适应后的 tooltip 左上角。
+components:
+  # Tooltip 主背景。
+  panel:
+    # 纯色背景组件。
+    type: color
+    # 背景 X 坐标。
+    x: 0
+    # 背景 Y 坐标。
+    y: 0
+    # 背景宽度。
+    width: 190
+    # 背景高度。
+    height: 72
+    # 背景颜色。
+    color: -1440534528
+  # 显示悬浮物品本身。
+  item:
+    # 物品组件。
+    type: item
+    # 图标 X 坐标。
+    x: 8
+    # 图标 Y 坐标。
+    y: 18
+    # 图标区域宽度。
+    width: 32
+    # 图标区域高度。
+    height: 32
+    # 当前悬浮物品 ID；由客户端 tooltip 变量提供。
+    item: "<tooltip-item>"
+    # 当前悬浮物品数量；由客户端 tooltip 变量提供。
+    count: "<tooltip-count>"
+  # 物品名称。
+  name:
+    # 文本组件。
+    type: label
+    # 名称 X 坐标。
+    x: 48
+    # 名称 Y 坐标。
+    y: 20
+    # 名称文本。
+    text: "<tooltip-name>"
+    # 名称颜色。
+    color: -256
+  # 物品数量和说明。
+  description:
+    # 文本组件。
+    type: label
+    # 说明 X 坐标。
+    x: 48
+    # 说明 Y 坐标。
+    y: 38
+    # 说明文本。
+    text: "x<tooltip-count> <description>"
+    # 说明颜色。
+    color: 13421772

@@ -1,0 +1,40 @@
+# 手持符合 diamond 条件的物品，先右击再左击可接第二段动作。
+crystal-combo:
+  # 演示默认关闭。
+  enabled: false
+  # 引用 item-conditions 目录内的命名条件。
+  rule: diamond
+  # 检查主手 main-hand 或副手 off-hand 中的物品。
+  hand: main-hand
+  # 每一段都检查权限和当前玩家状态，可使用 weaponId、weaponStep、weaponInput 与 weaponHand。
+  condition: "perm('neigeengine.weapon.crystal') && !player.isSneaking()"
+  # 可以作为第一段的步骤。
+  start: [focus]
+  # 以标识组织步骤。
+  steps:
+    # 第一段蓄力。
+    focus:
+      # 右击，也可使用 key:按键标识:阶段。
+      input: right
+      # 经过四刻才能接下一段。
+      cooldown-ticks: 4
+      # 自第一段起二十刻内可连击。
+      window-ticks: 20
+      # 可衔接的后续步骤。
+      next: [strike]
+      # 当前步骤执行的服务端动作。
+      actions:
+        # 播放晶体。
+        - "play-effect: crystal"
+    # 第二段攻击。
+    strike:
+      # 接受左击。
+      input: left
+      # 结束后等待十刻才能重启。
+      cooldown-ticks: 10
+      # 收招时的服务端动作。
+      actions:
+        # 清理晶体。
+        - "stop-effect: crystal"
+        # 播放粒子。
+        - "play-effect: sparks"

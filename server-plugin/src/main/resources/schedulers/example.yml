@@ -1,0 +1,39 @@
+# 每秒刷新，开启后可在区域任务中引用这个 ID。
+pulse:
+  # 默认关闭，使用前设为 true。
+  enabled: false
+  # 固定间隔刷新。
+  type: timer
+  # 刷新间隔，单位为毫秒。
+  interval: 1000
+  # 首次等待毫秒数，可换为 start-time 指定固定时间戳，不能同时使用。
+  delay: 1000
+  # 总执行次数，-1 表示不限。
+  repeat: -1
+
+# 每逢整点刷新，重载不改变锚点，错过的时间不补发。
+hourly:
+  # 默认关闭。
+  enabled: false
+  # 固定间隔刷新。
+  type: timer
+  # 相对于 Unix 纪元的毫秒时间戳。
+  start-time: 0
+  # 一小时的毫秒数。
+  interval: 3600000
+  # 不限制执行次数。
+  repeat: -1
+
+# 每天当地时间早上五点刷新。
+daily:
+  # 默认关闭。
+  enabled: false
+  # 以日历表达式安排刷新。
+  type: cron
+  # 顺序为秒、分、时、日、月、周，可追加年份。
+  expression: "0 0 5 * * ?"
+  # 日历使用的时区，省略时使用服务器默认时区。
+  time-zone: Asia/Shanghai
+  # 在全局线程执行的 NeigeItems 动作，不含玩家上下文。
+  actions:
+    - "broadcast: §a每日任务已刷新"

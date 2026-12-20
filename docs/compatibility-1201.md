@@ -1,0 +1,92 @@
+# 双版本安装与功能对照
+
+按游戏版本选择一行。服务端安装 NeigeItems、MySQLSaferModified 及对应的 NeigeEngine 插件，客户端把同一行的 Mod 放在该实例的 `mods/` 下。插件和 Mod 各放一份，替换前备份配置和数据。
+
+| 游戏与运行环境 | 服务端 `plugins/` | 客户端 `mods/` |
+| --- | --- | --- |
+| 26.3，Java 25 | Paper 或 Folia 的 `server-plugin-1.0.0.jar` | NeoForge 26.3.0.117 的 `neigeengine-1.0.0.jar` |
+| 1.20.1，Java 17 | Paper build 117 的 `NeigeEngine-paper-1.20.1-1.0.0.jar` | Forge 47.4.1 的 `neigeengine-forge-1.20.1-1.0.0.jar` |
+
+直连不需要代理插件。使用 Velocity 时，两种环境都在代理上安装 `proxy-plugin-1.0.0.jar`，代理运行 Java 25。两端共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
+
+## 1.20.1 的支持范围
+
+- 插件复用主线服务端、配置加载、NeigeItems 动作和条件，单独适配 Paper v1_20_R1 的物品、实体、区块和挖掘接口。连接时等客户端注册消息通道，再下发资源和会话信息。
+- Paper 1.20.1 的插件消息上限为 32766 字节。超过上限的下行消息以 24 KiB 分片，按连接、序号和偏移重组。单条完整引擎消息仍以 1 MiB 为上限。资源文件由资源协议先分块，允许大于单条消息。
+- Forge 复用主线客户端代码。加载器事件、绘制、输入、缓存挂载和网络收发有各自的适配层。玩家使用同一套 YAML、Action、Nashorn、Evaluator 和 Node。两个客户端均随包携带内置模型、粒子和示例素材。
+
+| 功能 | 两个版本都能做什么 | 搬服时检查 |
+| --- | --- | --- |
+| [菜单](gui-schema.md)和[原版覆盖](native-gui.md) | 模板、滚动裁剪、表单、图片、动图、视频、字体、post、提示框、命名槽和容器交互 | 原版菜单与加载进度由游戏提供，1.20.1 的跨维度加载画面只提供开始和结束进度 |
+| [输入](key-sequences.md)与[动作](actions-and-scripting.md) | 改键、短长按、组合与序列、事件、客户端脚本和服务端回调 | 键位显示名和修饰键由各端转换，旧版按键存档需要在目标客户端核对 |
+| [物品](item-models.md)、[实体](living-models.md)和[方块](custom-blocks.md) | 匹配、物品展示、装备、换装、连招、骨骼动画、定位器、方块替换与采集 | 先确认原版物品、实体与方块存在，再查下方的旧标签映射 |
+| [镜头](camera.md)与[场景](effects.md) | 模型、动作、声音、粒子、世界贴图、轨迹、震波、环境、天空、屏幕特效和后处理 | 两代渲染器的雾距、光照和字体可能不同，按效果和操作结果验收 |
+| [HUD](overlays.md)、[地图](map.md)和[导航](navigation.md) | 世界投影、血条、地形图、图片校准、箭头和地线 | 地图缓存、玩家位置和维度应属于目标服务器，导航依赖已发送区块 |
+| [区域](regions.md)、[语音](voice.md)与[接入](integrations.md) | 区域、时钟、条件授权、频道、PAPI、双端节点与扩展接口 | 依赖 JAR 需匹配平台，真实音频由玩家授权。附属 Mod 要针对自己的加载器和映射构建 |
+
+更新引擎时请同步更换插件和 Mod，复查[资源包设置](resources.md)和[迁移提示](upgrades.md)。
+
+![Forge 的导航箭头、地线和距离](./images/forge-navigation.png)
+
+参见[双版本实机图鉴](gallery.md)。
+
+## 名称和 Lore 如何匹配
+
+26.3 直接遍历原生聊天组件。1.20.1 只取物品 NBT 中 `display.Name` 及 `display.Lore` 每行的原始 JSON，用流式 JSON 读取器提取文字和样式，无需创建原版聊天组件。两条路径共享同一个 legacy 格式输出器。
+
+| 输入 | 匹配到的名称 |
+| --- | --- |
+| `{"text":"晨星","color":"gold","bold":true}` | `§6§l晨星` |
+| `{"text":"甲","bold":true,"extra":[{"text":"乙","bold":false},"丙"]}` | `§l甲§r乙§l丙` |
+| 上述第二条，开启 `ignore-color: true` | `甲乙丙` |
+
+`color` 支持 16 色及 RGB。混淆、加粗、删除线、下划线、斜体分别输出 §k、§l、§m、§n、§o。取消格式会先重发当前颜色或 §r，再补回仍然生效的格式。遇到子节点的 `false` 仅取消该分支，兄弟节点恢复父样式。未更改的样式不重复输出。
+
+1.20.1 还支持字符串、数组、`extra`、`translate` 和 `with`。翻译优先读取可用的原版英文表，缺失时依次使用 `fallback` 和键名。只提取可见文字，不执行选择器、计分板和 NBT 查询，也不拼入点击或悬停事件里的文字。纯文本模式跳过样式字段，正文原本就有的 § 字符仍保留。格式不完整、超深及过度展开的输入不会返回半截匹配结果。
+
+```yaml
+# 物品条件 ID 可以自行命名。
+morning-star:
+  # 需要区分颜色、加粗和删除线。
+  ignore-color: false
+  # 保留金色和加粗。
+  name: "equals: &6&l晨星"
+  # 需要红色删除线。
+  lore: "contains: &c&m已失效"
+```
+
+1.20.1 的 `nbt` 从物品标签根开始。`components` 提供下表的等价读取，`minecraft:` 可省略。未知组件返回不支持，即使指定 `exists: false` 也不会命中。映射后的嵌套字段仍按旧版标签结构取值。例如旧附魔列表按下标读取，不能直接用新版注册名作为列表下标。
+
+| 组件 | 1.20.1 原始值 |
+| --- | --- |
+| `minecraft:custom_data` | 根标签，支持子路径 |
+| `minecraft:custom_name`、`minecraft:lore` | `display.Name`、`display.Lore` 的原始数据，匹配可见内容请用 `name` 和 `lore` |
+| `custom_model_data`、``custom_model_data`floats`0`` | 都取 `CustomModelData` 单整数，不合成多值列表 |
+| `max_stack_size`、`max_damage`、`rarity` | 直接读物品自身属性，无标签的物品也能读取 |
+| `dyed_color`、`map_color` | `display.color`、`display.MapColor` |
+| `map_id`、`map_decorations` | `map`、`Decorations` |
+| `enchantments`、`stored_enchantments`、`attribute_modifiers` | `Enchantments`、`StoredEnchantments`、`AttributeModifiers` |
+| `block_entity_data`、`entity_data`、`block_state` | `BlockEntityTag`、`EntityTag`、`BlockStateTag` |
+| `bundle_contents`、`charged_projectiles` | `Items`、`ChargedProjectiles` |
+| ``potion_contents`potion``、``potion_contents`custom_color``、``potion_contents`custom_effects`` | 分别从根标签读 `Potion`、`CustomPotionColor`、`CustomPotionEffects` |
+| `minecraft:damage`、`minecraft:repair_cost`、`minecraft:unbreakable` | `Damage`、`RepairCost`、`Unbreakable` |
+
+加粗等格式码会影响名称和描述的精确匹配、前缀、长度与正则。26.3 的实体名称也复用这套转换，启用格式匹配的实体规则需一并检查。只关心文字的规则可以启用 `ignore-color: true`。详见[物品匹配参考](item-matching-audit.md)。
+
+## 从源码构建
+
+按[构建说明](getting-started.md#5-从源码构建)准备本地游戏库，使用 JDK 25 和项目 Wrapper。1.20.1 模块和共用代码目标为 Java 17，客户端发行包由 `reobfJar` 生成，只安装 `build/libs/` 中的文件。
+
+## 对照物品条件
+
+用两件正文、颜色、描述和自定义数据相同的物品比较格式。第一件只带金色，第二件带加粗、删除线及样式继承。
+
+| 条件 | 只有颜色 | 含加粗和删除线 |
+| --- | --- | --- |
+| `&6OneTwoThree` | 命中 | 拒绝 |
+| `&6&lOne&6&mTwo&6&lThree` | 拒绝 | 命中 |
+| `ignore-color: true` 匹配 `OneTwoThree` | 命中 | 命中 |
+| 从 `custom_data` 和 `custom_model_data` 读取原始数值 | 命中 | 命中 |
+| 对未知 `food` 组件要求 `exists: false` | 拒绝 | 拒绝 |
+
+应在服务端规则和客户端提示框分别验证相同结果。更多检查见[测试与排障](testing-and-troubleshooting.md)。

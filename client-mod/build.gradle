@@ -1,0 +1,110 @@
+plugins {
+    id 'java-library'
+}
+
+repositories {
+    mavenCentral()
+}
+
+group = project.mod_group_id
+
+base {
+    archivesName = project.mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+sourceSets.main.java.srcDir rootProject.file('minecraft-shared/src/main/java')
+
+def clientLibraries = new File(modern_root, 'client/.minecraft/libraries')
+def patchedMinecraft = new File(clientLibraries, "net/neoforged/minecraft-client-patched/${neo_version}/minecraft-client-patched-${neo_version}.jar")
+def neoForge = new File(clientLibraries, "net/neoforged/neoforge/${neo_version}/neoforge-${neo_version}-universal.jar")
+def relocatedNashorn = file('libs/relocated-nashorn-15.4.jar')
+def supportingLibraries = fileTree(clientLibraries) {
+    include '**/*.jar'
+    exclude '**/net/minecraft/**'
+    exclude '**/net/minecraftforge/**'
+    exclude '**/net/neoforged/minecraft-client-patched/**'
+    exclude '**/net/neoforged/neoforge/**'
+}
+def gsonRuntime = new File(clientLibraries, 'com/google/code/gson/gson/2.14.0/gson-2.14.0.jar')
+
+dependencies {
+    implementation project(':common')
+    compileOnly 'org.projectlombok:lombok:1.18.42'
+    annotationProcessor 'org.projectlombok:lombok:1.18.42'
+    testCompileOnly 'org.projectlombok:lombok:1.18.42'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.42'
+    compileOnly 'org.jetbrains:annotations:24.1.0'
+    // Pure-Java MP4/H.264 decoder; bundled into the client mod jar below.
+    implementation 'org.jcodec:jcodec:0.2.5'
+    // Match the 26.3 runtime before the launcher cache and installer fat jars supply older Gson classes.
+    compileOnly files(gsonRuntime)
+    compileOnly files(supportingLibraries.files)
+    compileOnly files(patchedMinecraft, neoForge)
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.12.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.12.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+    testImplementation files(gsonRuntime)
+    testImplementation fileTree(clientLibraries) { include '**/joml-1.10.9.jar' }
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property('version', project.version)
+    def mediaFixtureOutput = file("$buildDir/generated/media-fixtures")
+    dependsOn tasks.register('decodeMediaFixtures') {
+        inputs.files(fileTree('src/main/resources/media') { include '*.b64' })
+        outputs.dir(mediaFixtureOutput)
+        doLast {
+            mediaFixtureOutput.mkdirs()
+            fileTree('src/main/resources/media').matching { include '*.b64' }.each { source ->
+                def targetName = source.name.substring(0, source.name.length() - '.b64'.length())
+                new File(mediaFixtureOutput, targetName).bytes = source.text.replaceAll(/\s+/, '').decodeBase64()
+            }
+        }
+    }
+    exclude('media/*.b64')
+    from(mediaFixtureOutput) {
+        into('assets/neigeengine/media')
+    }
+    from(relocatedNashorn) {
+        into('neigeengine-runtime')
+    }
+    from('src/main/templates') {
+        expand(
+            minecraft_version: minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version: neo_version,
+            neo_version_range: neo_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: project.version,
+            mod_authors: mod_authors,
+            mod_description: mod_description
+        )
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    doFirst {
+        if (!gsonRuntime.isFile()) throw new GradleException("Missing Minecraft 26.3 Gson library: ${gsonRuntime}")
+    }
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    dependsOn project(':common').tasks.named('jar')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({ configurations.runtimeClasspath.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/*.SF'
+        exclude 'META-INF/*.RSA'
+        exclude 'META-INF/*.DSA'
+    }
+}

@@ -1,0 +1,40 @@
+plugins {
+    id 'base'
+}
+
+def platforms = file(platform_root)
+ext.legacy_root = new File(platforms, '1.20.1')
+ext.modern_root = new File(platforms, minecraft_version)
+
+subprojects {
+    repositories {
+        maven {
+            url = 'https://r.irepo.space/maven/'
+            content { includeGroup 'pers.neige.colonel' }
+        }
+    }
+    tasks.withType(Jar).configureEach {
+        if (project.name != 'common') from(rootProject.file('LICENSE')) { into 'META-INF' }
+    }
+}
+
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Build the Paper/Folia engine plugin, Velocity bridge and NeoForge client mod.'
+    dependsOn(':common:build', ':server-plugin:build', ':proxy-plugin:build', ':client-mod:build')
+}
+
+tasks.register('cleanAll') {
+    group = 'build'
+    dependsOn(':common:clean', ':server-plugin:clean', ':proxy-plugin:clean', ':client-mod:clean', ':server-1201:clean', ':client-1201:clean')
+}
+
+tasks.register('build1201') {
+    group = 'build'
+    dependsOn(':common:test', ':server-1201:build', ':client-1201:build')
+}
+
+tasks.register('buildBoth') {
+    group = 'build'
+    dependsOn('buildAll', 'build1201')
+}

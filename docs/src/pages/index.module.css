@@ -1,0 +1,61 @@
+.hero {
+  background: radial-gradient(ellipse at 85% 0%, #1c4957, transparent 70%), #0b1c2a;
+  color: #fff;
+}
+.inner, .guide {
+  width: min(1180px, 91%);
+  margin-inline: auto;
+}
+.inner {
+  display: grid;
+  grid-template-columns: 0.94fr 1.06fr;
+  gap: 4%;
+  padding-block: clamp(3rem, 6vw, 6rem);
+  align-items: center;
+}
+.kicker { color: #7aeacc; font-size: .8rem; font-weight: 700; letter-spacing: .1em; }
+.copy h1 { font-size: clamp(2.75rem, 5.6vw, 4.8rem); letter-spacing: -.055em; margin: 1rem 0; }
+.copy p:not(.kicker) { color: #d6e7ee; line-height: 1.9; max-width: 24em; font-size: 1.13rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1.9rem 0 1.2rem; }
+.actions a {
+  color: white; border: 1px solid #607886; border-radius: 7px;
+  padding: .69rem 1.12rem; font-weight: 650;
+}
+.actions a:first-child { background: #7aeacc; color: #0a2531; border-color: transparent; }
+.actions a:hover { text-decoration: none; box-shadow: 0 0 0 2px #7aeacc; }
+.versions { color: #c1d6df; font-size: .9rem; }
+.versions:hover { color: #7aeacc; }
+.preview { border: 1px solid #445968; border-radius: 13px; overflow: hidden; background: #102636; box-shadow: 0 1.4rem 3rem #0004; }
+.choices { display: flex; }
+.choices button {
+  flex: 1; padding: .9rem 0; cursor: pointer;
+  background: none; color: #d3dfe7; font: inherit; font-size: .92rem;
+  border: 0; border-bottom: 3px solid transparent;
+}
+.choices button:hover { background: #213f50; }
+.choices button[aria-pressed=true] { color: #7aeacc; border-color: currentColor; font-weight: 700; }
+.preview img { display: block; width: 100%; height: auto; }
+.preview a:focus-visible { display: block; outline-offset: -4px; }
+.caption { color: #d3dfe7; font-size: .86rem; display: flex; gap: 1rem; padding: .8rem 1rem; }
+.caption span { color: #7aeacc; white-space: nowrap; }
+.community { margin-top: 1rem; color: #d3dfe7; font-size: .9rem; }
+.community strong { color: #fff; user-select: all; }
+.community a { color: #7aeacc; }
+.guide { padding-block: 3rem 4rem; }
+.guide h2 { font-size: 1.8rem; }
+.sections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem 3rem; margin-top: 1.5rem; }
+.sections section { border-top: 1px solid var(--ifm-color-emphasis-300); padding-top: 1.5rem; }
+.sections p { color: var(--ifm-color-emphasis-700); margin: .6rem 0; }
+.sections h3 { margin: 0; }
+.sections section div { display: flex; gap: .3rem 1rem; flex-wrap: wrap; font-size: .94rem; font-weight: 600; }
+@media (max-width: 960px) {
+  .inner { grid-template-columns: 1fr; max-width: 640px; gap: 2rem; }
+  .sections { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .sections { grid-template-columns: 1fr; }
+  .choices button, .caption, .versions { font-size: .8rem; }
+  .actions a { font-size: .89rem; padding: .6rem .8rem; }
+  .caption { gap: .64rem; padding-inline: .7rem; }
+  .copy p:not(.kicker) { font-size: 1rem; }
+}

@@ -1,0 +1,30 @@
+# 使用 <necalc::double_3> 计算两倍。启用前检查标识没有与其他插件冲突。
+necalc:
+  # 示例默认关闭。
+  enabled: false
+  # 不带参数时的结果。
+  value: "raw: 请输入操作"
+  # 未命中其他分支时的结果。
+  default-value: "raw: 未知操作"
+  # 第一级使用字面量匹配。
+  literals:
+    # 结果保存在 op。
+    - key: op
+      # 两个等效名称。
+      names: [double, d]
+      # 第二级使用整数参数。
+      argument:
+        # 数值参数名。
+        key: amount
+        # 使用整数解析。
+        type: integer
+        # 允许的下界。
+        min: 1
+        # 允许的上界。
+        max: 99
+        # 只写 double 时的缺省参数。
+        default: 1
+        # 解析失败时的求值器。
+        fail-value: "raw: 数量无效"
+        # 数值合法时的求值器。
+        value: "js: String(global.amount * 2)"

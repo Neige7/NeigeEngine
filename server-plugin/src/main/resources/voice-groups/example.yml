@@ -1,0 +1,8 @@
+# 同一后端内的小队频道，启用前请检查权限。
+raid:
+  # 需要同时打开 config.yml 中的 voice.enabled。
+  enabled: false
+  # 在玩家所属线程检查频道资格，加入期间每刻重查，可使用 player、voiceGroupId 和 perm 等函数。
+  condition: "perm('neigeengine.voice.raid')"
+  # 含发言人在内的成员数，最少两人，最多为 voice.max-receivers 加一。
+  max-members: 4

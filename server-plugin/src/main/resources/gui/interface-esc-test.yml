@@ -1,0 +1,51 @@
+# 原版 Esc 暂停界面覆盖回归测试 GUI。
+# 测试套件会临时复制此文件，不会把它作为默认运行配置。
+id: interface-esc-test
+# 指定需要被覆盖的原版界面。
+target:
+  # PauseScreen 的匹配类型。
+  type: esc
+  # 覆盖优先级。
+  priority: 20
+# 使用 tick 冷却刷新，验证非每帧刷新策略。
+refresh:
+  # 每两个 tick 允许一次刷新。
+  mode: tick-cooldown
+  # tick 刷新冷却。
+  tick-cooldown: 2
+  # 帧刷新冷却备用值。
+  frame-cooldown: 1
+# 覆盖界面标题。
+title: "Covered Esc"
+# 覆盖界面宽度。
+width: 320
+# 覆盖界面高度。
+height: 180
+# 覆盖界面背景颜色。
+background-color: -1440534528
+# 覆盖界面组件。
+components:
+  # 原版界面类型。
+  original-type:
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 12
+    # 读取原版界面类型。
+    text: "Type: <original-screen::type>"
+    # 标签颜色。
+    color: 16777215
+  # 原版界面标题。
+  original-title:
+    # 标签组件类型。
+    type: label
+    # 标签横坐标。
+    x: 12
+    # 标签纵坐标。
+    y: 30
+    # 读取原版界面标题。
+    text: "Title: <original-screen::title>"
+    # 标签颜色。
+    color: 16777215

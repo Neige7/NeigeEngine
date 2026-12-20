@@ -1,0 +1,26 @@
+# 公开的客户端示例，启用后可在客户端文本或动作内使用 <necalc::double_3>。
+necalc:
+  # 默认关闭，不会向玩家下发本示例。
+  enabled: false
+  # 首段参数不匹配时显示的内容。
+  default-value: "未知运算"
+  # 按第一个参数选择运算。
+  literals:
+    # 将命中的运算名保存到 global.op。
+    - key: op
+      # 允许的运算名称和缩写。
+      names: [double, d]
+      # 读取第二个参数。
+      argument:
+        # 求值时可通过 global.amount 或 <amount> 读取。
+        key: amount
+        # 只接受整数。
+        type: integer
+        # 允许的最小值。
+        min: 1
+        # 允许的最大值。
+        max: 99
+        # 参数不合法时显示的内容。
+        fail-value: "需填 1 到 99 的整数"
+        # 以整数文本返回结果，可作为其他节点的整数参数。
+        value: "js: String(global.amount * 2)"

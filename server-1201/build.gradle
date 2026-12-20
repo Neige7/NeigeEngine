@@ -1,0 +1,21 @@
+plugins { id 'java' }
+
+apply from: rootProject.file('legacy-shared/java17.gradle')
+sourceSets.main.java.srcDir rootProject.file('server-plugin/src/main/java')
+sourceSets.main.resources.srcDir rootProject.file('server-plugin/src/main/resources')
+
+apply from: rootProject.file('gradle/server-dependencies.gradle')
+def paper = new File(legacy_root, 'paper')
+dependencies {
+    compileOnly files(new File(paper, 'versions/1.20.1/paper-1.20.1.jar'))
+    compileOnly fileTree(dir: new File(paper, 'libraries'), include: '**/*.jar')
+    testImplementation fileTree(dir: new File(paper, 'libraries'), include: '**/gson-*.jar')
+}
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('plugin.yml') {
+        expand(version: project.version)
+        filter { it.replace("api-version: '26.3'", "api-version: '1.20'").replace('26.3 Paper/Folia', '1.20.1 Paper') }
+    }
+}
+jar { archiveBaseName = 'NeigeEngine-paper-1.20.1' }

@@ -1,0 +1,7 @@
+{
+  "id": "neigeengine-proxy",
+  "name": "NeigeEngine Proxy",
+  "version": "${version}",
+  "main": "pers.neige.engine.proxy.NeigeEngineProxyPlugin",
+  "authors": ["Neige"]
+}

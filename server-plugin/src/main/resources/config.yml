@@ -1,0 +1,28 @@
+# 本机测试控制接口，负数关闭，0 使用游戏端口加 1100，正数指定回环端口。
+control-port: -1
+# MySQLSaferModified 为本插件创建的表名前缀。
+prefix: neigeengine
+# 按键和场景功能的客户端要求。
+client:
+  # 最低 Mod 版本，使用三段数字。
+  minimum-version: "1.0.0"
+  # 客户端已加载资源包的最低整数版本，0 表示不限制。
+  minimum-resource-version: 0
+  # 同一代理下使用相同名称的子服共享玩家改键，限英文字母、数字、下划线与短横线。
+  key-profile: default
+# 客户端资源同步与限流。
+resources:
+  # 自动同步服务端资源。关闭后仍允许插件通过 API 主动下发。
+  auto-sync: true
+  # 同一玩家自动请求资源的统计窗口。
+  auto-window-ms: 60000
+  # 同一窗口允许自动下发的最大字节数；插件主动 API 不受此限制。
+  auto-max-bytes: 8388608
+# 附近语音，仅在同一后端、同一世界内转发。
+voice:
+  # 默认关闭，开启仅允许客户端申请加入，不能替代玩家授权。
+  enabled: false
+  # 可听半径，单位方块，范围 1 至 128。
+  nearby-distance: 32
+  # 每个说话人每帧最多转发给多少人，范围 1 至 16。
+  max-receivers: 8

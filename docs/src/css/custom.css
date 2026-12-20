@@ -1,0 +1,40 @@
+:root {
+  --ifm-color-primary: #006e66;
+  --ifm-color-primary-dark: #00635c;
+  --ifm-color-primary-darker: #005e57;
+  --ifm-color-primary-darkest: #004d47;
+  --ifm-color-primary-light: #007970;
+  --ifm-color-primary-lighter: #007f75;
+  --ifm-color-primary-lightest: #008f85;
+  --ifm-font-family-base: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ifm-code-font-size: 90%;
+  --ifm-line-height-base: 1.78;
+  --ifm-heading-line-height: 1.35;
+  --ifm-navbar-shadow: 0 1px 0 var(--ifm-color-emphasis-200);
+  --doc-sidebar-width: 286px;
+}
+[data-theme='dark'] {
+  --ifm-color-primary: #71e4cb;
+  --search-local-hit-active-color: #0e1922;
+  --ifm-color-primary-dark: #55dfc0;
+  --ifm-color-primary-darker: #46dcba;
+  --ifm-color-primary-darkest: #26cba5;
+  --ifm-color-primary-light: #8de9d5;
+  --ifm-color-primary-lighter: #9becdb;
+  --ifm-color-primary-lightest: #c5f4ea;
+  --ifm-background-color: #0e1922;
+  --ifm-navbar-background-color: #132430;
+}
+.markdown h1:first-child { font-size: clamp(1.8rem, 3.5vw, 2.35rem); }
+.markdown h2 { font-size: 1.52rem; padding-top: .4rem; }
+.markdown h3 { font-size: 1.22rem; }
+.markdown img { display: block; margin: 1em auto; border-radius: 8px; height: auto; }
+.markdown table { font-size: .94rem; }
+.markdown td, .markdown th { padding: .55rem .8rem; }
+.markdown td { vertical-align: top; }
+.markdown code { overflow-wrap: anywhere; }
+.markdown pre code { overflow-wrap: normal; }
+.markdown a { text-underline-offset: .16em; }
+.menu__link { line-height: 1.55; }
+.table-of-contents { font-size: .84rem; }
+.footer { --ifm-footer-background-color: var(--ifm-color-emphasis-100); font-size: .9rem; }

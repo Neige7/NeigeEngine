@@ -1,0 +1,16 @@
+# 启用后自动替换名为“守卫”的敌对生物外观，条目 ID 可自定。
+guardian-demo:
+  # 默认关闭，启用前请确认已安装 guardian 模型预设。
+  enabled: false
+  # 数值越大越优先，同级按条目 ID 升序选择。
+  priority: 10
+  # 引用 models/ 中的模型预设 ID。
+  model: guardian
+  # 当前条目的内联实体条件，在表达式里用 this 引用。
+  entity-condition:
+    # 完整名称须为“守卫”。
+    name: "equals: 守卫"
+    # 只比较名称正文，忽略颜色。
+    ignore-color: true
+  # 同时要求命中 entity-conditions/ 中与头顶血条共用的敌对生物条件。
+  rule: "this && hostile-mob"

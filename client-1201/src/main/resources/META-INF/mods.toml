@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="GPL-3.0-only"
+[[mods]]
+modId="neigeengine"
+version="${version}"
+displayName="Neige Engine"
+authors="Neige"
+displayTest="IGNORE_SERVER_VERSION"
+description="Neige Engine client for Forge 1.20.1."
+[[dependencies.neigeengine]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="CLIENT"

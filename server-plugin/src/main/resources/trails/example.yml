@@ -1,0 +1,34 @@
+# 在移动实体身后绘制渐隐带状轨迹。
+demo-comet:
+  # 实例最长保留十秒。
+  duration-ticks: 200
+  # 每两个游戏刻采样一次。
+  sample-ticks: 2
+  # 每个采样点保留两秒。
+  lifetime-ticks: 40
+  # 位移超过八格时断开旧轨迹。
+  break-distance: 8
+  # 轨迹宽度，单位为格。
+  width: 0.25
+  # 相对实体脚底抬升一格。
+  offset-y: 1
+  # 轨迹的 ARGB 整数颜色。
+  color: -1
+  # 采样纹理，省略时使用原版白色混凝土。
+  texture: minecraft:textures/block/white_concrete.png
+# 通过动作播放的刀光，适用于 guardian 的主手定位器。
+demo-blade:
+  # 跟随模型中名为 tip 的定位器，省略此项则跟随实体脚底。
+  locator: tip
+  # 最多播放十秒。
+  duration-ticks: 200
+  # 每个游戏刻记录一次挥动位置。
+  sample-ticks: 1
+  # 刀光在八刻内逐渐消失。
+  lifetime-ticks: 8
+  # 实体或刀尖一次移动超过四格时断开轨迹。
+  break-distance: 4
+  # 刀光宽度，单位为格。
+  width: 0.12
+  # 使用不透明的白色作为起始颜色。
+  color: -1

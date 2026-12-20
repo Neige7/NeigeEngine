@@ -1,0 +1,29 @@
+name: NeigeEngine
+version: '${version}'
+main: pers.neige.engine.NeigeEnginePlugin
+description: NeigeEngine for 26.3 Paper/Folia.
+author: Neige
+api-version: '26.3'
+folia-supported: true
+load: POSTWORLD
+depend:
+  - NeigeItems
+  - MySQLSaferModified
+# 可选的 NPC、技能与变量接口，未安装时仍可启动。
+softdepend:
+  # 仅用于注册 papi 目录中的变量。
+  - PlaceholderAPI
+  # 为指定玩家替换已生成 NPC 的外观。
+  - Citizens
+  # 在服务端施放技能。
+  - MythicMobs
+commands:
+  neigeengine:
+    description: Open interfaces and manage NeigeEngine.
+    usage: /neigeengine <open|reload|resources reload|map align> [id]
+# 地图管理权限。
+permissions:
+  # 允许校准当前地图的图片位置。
+  neigeengine.map.align:
+    # 默认仅管理员拥有。
+    default: op

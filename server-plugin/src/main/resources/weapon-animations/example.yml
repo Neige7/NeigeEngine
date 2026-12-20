@@ -1,0 +1,20 @@
+# 指定 guardian 模型手持名称含“练习”的物品时使用的动作，标识可自定义。
+practice:
+  # 示例默认关闭，开启后为使用此模型的生物和玩家生效。
+  enabled: false
+  # 同一模型的同一层优先选择数值大的规则，同值按配置顺序。
+  priority: 10
+  # 引用 models/ 中的模型预设，省略 bone 时控制主动作。
+  model: guardian
+  # 匹配实际挥动或使用的手，可选 main-hand、off-hand 或 any。
+  hand: any
+  # 使用内联物品条件，也可用 rule 引用 item-conditions/ 内的条件。
+  item-condition:
+    # 忽略名称中的颜色。
+    ignore-color: true
+    # 匹配铁剑、盾牌等物品的自定义名称。
+    name: "contains: 练习"
+  # 挥动时播放模型动画文件中的 slash。
+  attack: slash
+  # 持续使用物品时播放 pulse，例如举起盾牌时。
+  use: pulse

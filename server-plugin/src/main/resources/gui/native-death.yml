@@ -1,0 +1,50 @@
+# 按需将本文件放入 gui/ 目录。
+id: native-death
+# 接管原版绘制。
+target:
+  # 目标类型。
+  type: death
+  # 明确启用交互替换。
+  replace: true
+  # 高于只读示例的优先级。
+  priority: 60
+# 原版状态变化时更新。
+refresh: frame
+# 面板标题。
+title: "重新出发"
+# 面板宽度。
+width: 182
+# 面板高度。
+height: 77
+# 深色面板。
+background-color: -15721685
+# 组件与原版功能的映射。
+components:
+  # 转交给原版重生按钮。
+  native-respawn:
+    # 组件类型。
+    type: button
+    # 横向偏移。
+    x: 11
+    # 纵向偏移。
+    y: 19
+    # 区域宽度。
+    width: 160
+    # 区域高度。
+    height: 20
+    # 显示文字。
+    text: "重生"
+  # 转交给原版返回标题按钮。
+  native-quit:
+    # 组件类型。
+    type: button
+    # 横向偏移。
+    x: 11
+    # 纵向偏移。
+    y: 45
+    # 区域宽度。
+    width: 160
+    # 区域高度。
+    height: 20
+    # 显示文字。
+    text: "返回标题画面"

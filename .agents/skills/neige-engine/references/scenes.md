@@ -1,0 +1,17 @@
+# 场景与渲染
+
+从[预设与播放](../../../../docs/effects.md)选目录。查 `server-plugin:config.ConfigFolder#loadPresets`、`server-plugin:effect.EffectManager#prepareReload`、`server-plugin:effect.EffectManager#sync`、`client-mod:client.effect.ClientEffects#receive` 和 `client-mod:client.effect.ClientEffects#control`。内置类型从目录推断，ID 全局唯一。世界坐标、跟随 UUID 和定位器的语义不同，先读 `common:common.network.EffectAnchor#parse`。改一处公共渲染逻辑时，先检查两个平台的同路径覆盖。
+
+## 选择子系统
+
+- [相机](../../../../docs/camera.md)与[镜头草稿](../../../../docs/camera-drafts.md)。查 `cameras/`、`common:common.network.CameraCommand`、`client-mod:client.effect.camera.CameraDirector#command`、`client-mod:client.effect.camera.CameraPath` 和 `client-mod:client.effect.camera.CameraTrack`。位置、朝向、视场和时间分别验证。导出与载入查 `client-mod:client.effect.camera.CameraDraftFiles#export`、`client-mod:client.effect.camera.CameraDraftFiles#load`、`client-mod:client.effect.camera.CameraDirector#confirm`。覆盖测试不要碰玩家正式草稿。
+- [骨骼和动作](../../../../docs/living-models.md)。`models/` 只定义模型预设。查 `client-mod:client.effect.world.BedrockModel`、`client-mod:client.effect.AnimationClip`、`client-mod:client.effect.world.ModelPose#at` 和 `client-mod:client.effect.world.AnimationLayer`。检查动作名、坐标系、骨骼父链、混合过渡、定位器、手持物与乘客。状态选择看 `client-mod:client.effect.world.ActorStates`，局部层看 `client-mod:client.effect.world.LivingModel#setLayer`。乘客看 `client-mod:client.effect.world.LivingModel#seat`。
+- [粒子](../../../../docs/particles.md)。查 `particles/`、`client-mod:client.effect.particle.BedrockParticles#read`、`client-mod:client.effect.particle.ParticleEmitter`、`client-mod:client.effect.particle.ParticleAppearance`、`client-mod:client.effect.particle.ParticleCollision` 和 `client-mod:client.effect.particle.ParticleTexture`。按解析器核实实际支持的基岩数值子集，别承诺任意 MoLang。内置文件从 `client-mod/src/main/resources/assets/neigeengine/` 读取。对照粒子发射、纹理、碰撞和撤销。
+- [声音和面片](../../../../docs/world-media.md)。查 `sounds/`、`sprites/`、`client-mod:client.effect.world.SceneSound#follow`、`client-1201:client.effect.world.SceneSound#follow` 和 `client-mod:client.effect.world.WorldSprite`。声音事件与贴图 ID 分开核对。定位器子效果从 `client-mod:client.effect.world.WorldEffects#attach` 检查。
+- [轨迹、震波和世界动图](../../../../docs/trails.md)。`trails/`、`shockwaves/`、`gifs/` 分开。查 `client-mod:client.effect.world.WorldMotion`、`client-mod:client.effect.world.TrailPath#sampleLocator`、`client-mod:client.effect.world.BlockWave`、`client-mod:client.effect.world.WorldGif` 和 `common:common.network.GifFacing`。核对瞬移断带、已加载地形、固定与朝相机两类方向、世界切换。
+- [环境](../../../../docs/environment.md)、[屏幕效果](../../../../docs/screenfx.md)与[天空和后处理](../../../../docs/sky-render.md)。`environments/` 和 `screen-effects/` 的资格判断查 `server-plugin:effect.catalog.EnvironmentAccess`。协议看 `common:common.network.EnvironmentPreset` 和 `common:common.network.ScreenShader`。对照 `client-mod:client.effect.screen` 与 `client-1201:client.effect.screen` 中 ClientEnvironment、ClientSkybox、ScreenEffects、ScreenPost 和 WorldShader。检查时间、天气、雾、纹理有效性、色缓冲格式和上限。用原始帧、绘制中、停止后的像素和调用记录核对。
+
+## 扩展与释放
+
+- [自定义世界特效](../../../../docs/extension-guide.md)。第三方预设使用 `effect-extensions/`。入口 `client-mod:client.NeigeEngineMod#registerEffectType`、`client-mod:client.effect.EffectAsset`。派发与注销看 `client-mod:client.effect.world.EffectFactories#isCurrent`、`client-mod:client.effect.world.EffectAssets#retire` 和 `client-mod:client.effect.world.EffectAssets#afterFrame`。区分缓存、在播和已提交帧。旧句柄不能注销同名新注册，释放回调不能替代 GPU 同步。
+- [渲染实测](../../../../docs/render-load.md)。对比 `client-mod:client.effect.SceneHooks` 与 `client-1201:client.effect.SceneHooks`、两个端的 Vertices 和快照类型。既看实际顶点和位置，也看停止后的原版恢复、资源换包、两名观察者、F1 和换世界。多个实体共用资源时验证身份与释放，避免在帧循环重读文件。

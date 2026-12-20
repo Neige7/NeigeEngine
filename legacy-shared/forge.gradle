@@ -1,0 +1,18 @@
+// Build against the official names, then map references to the names used by a packaged Forge client.
+def sourceJar = tasks.named('jar', Jar)
+def release = layout.buildDirectory.file("libs/${sourceJar.get().archiveBaseName.get()}-${project.version}.jar")
+def tools = new File(legacy_root, 'compile')
+tasks.register('reobfJar', JavaExec) {
+    dependsOn sourceJar
+    def input = sourceJar.flatMap { it.archiveFile }
+    def mapping = new File(tools, 'srg_to_official.tsrg')
+    def mapped = new File(tools, 'forge-mapped.jar')
+    inputs.files(input, mapping, mapped)
+    outputs.file(release)
+    classpath = files(new File(tools, 'renamer.jar'))
+    mainClass = 'net.minecraftforge.fart.Main'
+    args '--input', input.get().asFile, '--output', release.get().asFile,
+        '--map', mapping, '--reverse', '--lib', mapped, '--threads', '2',
+        '--log', layout.buildDirectory.file('renamer.log').get().asFile
+}
+assemble.dependsOn tasks.named('reobfJar')

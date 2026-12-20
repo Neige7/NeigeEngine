@@ -1,0 +1,56 @@
+package pers.neige.engine.client.action;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.NonNull;
+import lombok.val;
+import org.jetbrains.annotations.Nullable;
+
+/** Map/list readers shared by the client Action implementations. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class ActionConfig {
+
+    @Nullable
+    public static Map<String, Object> map(@Nullable Object value) {
+        if (!(value instanceof Map<?, ?> raw)) return null;
+        val result = new LinkedHashMap<String, Object>();
+        for (Map.Entry<?, ?> entry : raw.entrySet()) result.put(String.valueOf(entry.getKey()), entry.getValue());
+        return result;
+    }
+
+    @NonNull
+    public static List<?> list(@Nullable Object value) {
+        if (!(value instanceof Iterable<?> iterable)) return List.of();
+        val result = new ArrayList<Object>();
+        for (Object entry : iterable) result.add(entry);
+        return result;
+    }
+
+    @Nullable
+    public static String string(@NonNull Map<String, Object> config, @NonNull String key,
+                                @Nullable String fallback) {
+        val value = config.get(key);
+        return value == null ? fallback : String.valueOf(value);
+    }
+
+    public static int integer(@Nullable Object value, int fallback) {
+        if (value instanceof Number number) return number.intValue();
+        if (value == null) return fallback;
+        try { return Integer.parseInt(String.valueOf(value)); }
+        catch (NumberFormatException ignored) {
+            try { return (int) Double.parseDouble(String.valueOf(value)); }
+            catch (NumberFormatException ignoredAgain) { return fallback; }
+        }
+    }
+
+    public static double decimal(@Nullable Object value, double fallback) {
+        if (value instanceof Number number) return number.doubleValue();
+        if (value == null) return fallback;
+        try { return Double.parseDouble(String.valueOf(value)); }
+        catch (NumberFormatException ignored) { return fallback; }
+    }
+}

@@ -1,0 +1,42 @@
+# 组件模板存放在 GUI 目录外，不单独注册成界面。
+neige-choice:
+  # 实例可以覆盖以下参数。
+  props:
+    # 按钮名称。
+    caption: "选择"
+    # 点击时记录的本地事件。
+    event: "client-record: choice"
+  # 展开为普通按钮。
+  root:
+    # 交互组件类型。
+    type: button
+    # 按钮宽度。
+    width: 92
+    # 按钮高度。
+    height: 22
+    # 使用实例名称。
+    text: "<prop::caption>"
+    # 默认绘制圆角渐变。
+    fill:
+      # 背景形状。
+      shape: rounded
+      # 圆角半径。
+      radius: 5
+      # 顶端颜色。
+      color: "#FF295079"
+      # 底端颜色。
+      end-color: "#FF163658"
+    # 悬停时显示亮蓝色。
+    hover-fill:
+      # 维持相同形状。
+      shape: rounded
+      # 圆角半径。
+      radius: 5
+      # 悬停颜色。
+      color: "#FF197F95"
+    # 客户端点击反馈。
+    actions:
+      # 本地执行的动作。
+      client:
+        # 用参数替换完整动作。
+        click: "<prop::event>"

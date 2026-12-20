@@ -1,0 +1,26 @@
+# 条目 ID 只区分配置。按文件路径和条目顺序选取第一个命中项。
+gems:
+  # 悬停时绘制的界面。
+  gui: item-tooltip
+  # 引用命名条件，钻石和绿宝石共用同一条规则。
+  rule: diamond
+# 内联条件可以直接判断名称和描述，不限制材质。
+named-item:
+  # 复用同一套提示界面。
+  gui: item-tooltip
+  # 这是当前条目私有的完整物品条件。
+  item-condition:
+    # 名称包含指定文本。
+    name: "contains: Agent 基础测试物品"
+    # 描述中也须包含指定文本。
+    lore: "contains: 用于验证基础物品"
+# 内联条件配合命名条件，区分普通和稀有的紫水晶碎片。
+rare-shard:
+  # 命中后绘制的界面。
+  gui: item-tooltip
+  # 当前物品条件在表达式中用 this 引用。
+  item-condition:
+    # 此规则只接受紫水晶碎片。
+    material: "equals: AMETHYST_SHARD"
+  # 最终按表达式判断，支持 &&、||、! 和括号。
+  rule: "this && rare-tag && !stone-custom"

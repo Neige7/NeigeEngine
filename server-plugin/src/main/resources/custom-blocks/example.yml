@@ -1,0 +1,45 @@
+# 同一放置物品命中多个定义时，按顶层 ID 的字典升序选第一条，玩家条件未通过时取消放置。
+# 启用晶矿前请确认 item-conditions/ 中有 stone-custom 和 rare-tag，models/ 中有 crystal。
+crystal-ore:
+  # 改为 true 启用晶矿，省略本字段也会启用。
+  enabled: false
+  # 实际放到世界里的方块，当前仅支持石头。
+  carrier: STONE
+  # 引用 models/ 中的晶体模型，沿用该预设的默认动作 spin。
+  model: crystal
+  # 在支持自动显示的客户端隐藏石头网格。省略或填 false 时保留石头并叠加模型。
+  replace: true
+  # 放置时先识别物品，再检查玩家资格。
+  place:
+    # 引用命名条件，仅匹配名称含 Agent 且描述符合要求的石头。
+    rule: stone-custom
+    # 只允许拥有放置权限的玩家放置晶矿。
+    condition: "perm('mine.crystal.place')"
+  # 开采时检查手中工具和玩家当时的资格。
+  break:
+    # 生存模式按原版速度的倍数采集，0.5 为半速，省略或填 1 为原速，填 0 连创造模式也不能挖。
+    speed-multiplier: 0.5
+    # 在此直接编写工具匹配条件。
+    item-condition:
+      # 要求使用钻石镐。
+      material: "equals: DIAMOND_PICKAXE"
+    # this 指上面的钻石镐条件，工具还须具有 rare-tag 指定的数据。
+    rule: "this && rare-tag"
+    # 玩家须有开采权限，且不能处于潜行状态。
+    condition: "perm('mine.crystal.break') && !player.isSneaking()"
+# 庭院石示例仅用内联条件识别物品，省略 model、replace 和 break，保留原版外观和挖掘规则。
+garden-stone:
+  # 改为 true 后，名为庭院石的石头可登记为此方块。
+  enabled: false
+  # 世界中的承载方块为石头。
+  carrier: STONE
+  # 放置庭院石不额外限制玩家资格。
+  place:
+    # 以下物品条件须同时符合。
+    item-condition:
+      # 识别名称时忽略颜色和样式。
+      ignore-color: true
+      # 只匹配石头物品。
+      material: "equals: STONE"
+      # 物品的自定义名称必须为庭院石。
+      name: "equals: 庭院石"

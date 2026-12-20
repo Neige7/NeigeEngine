@@ -1,0 +1,35 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "pers.neige.engine.client.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "FontAccess",
+    "ContainerScreenAccess",
+    "ProgressScreenAccess",
+    "LevelLoadingAccess",
+    "ChatScreenMixin",
+    "ClientLevelAccess",
+    "MinecraftMixin",
+    "ConnectionFilterMixin",
+    "LivingSwingMixin",
+    "LivingRendererMixin",
+    "ItemRendererMixin",
+    "HumanoidArmorMixin",
+    "CustomHeadMixin",
+    "ElytraMixin",
+    "CameraAccess",
+    "CameraMixin",
+    "GameRendererMixin",
+    "WeatherRendererMixin",
+    "LevelVisualsMixin",
+    "RenderChunkMixin",
+    "MultilineAccess",
+    "LightmapMixin",
+    "ReceivingLevelAccess",
+    "ClientDayTimeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

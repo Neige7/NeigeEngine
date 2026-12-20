@@ -1,0 +1,134 @@
+# 按需将本文件放入 gui/ 目录。
+id: native-furnace
+# 接管原版绘制。
+target:
+  # 目标类型。
+  type: furnace
+  # 明确启用交互替换。
+  replace: true
+  # 高于只读示例的优先级。
+  priority: 60
+# 原版状态变化时更新。
+refresh: frame
+# 面板标题。
+title: "熔炉"
+# 面板宽度。
+width: 184
+# 面板高度。
+height: 154
+# 深色面板。
+background-color: -15721685
+# 组件与原版功能的映射。
+components:
+  # 原料槽。
+  native-input:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 12
+    # 纵向偏移。
+    y: 19
+    # 区域宽度。
+    width: 20
+    # 区域高度。
+    height: 20
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF315169"
+  # 燃料槽。
+  native-fuel:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 12
+    # 纵向偏移。
+    y: 43
+    # 区域宽度。
+    width: 20
+    # 区域高度。
+    height: 20
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF675035"
+  # 产物槽。
+  native-output:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 150
+    # 纵向偏移。
+    y: 25
+    # 区域宽度。
+    width: 24
+    # 区域高度。
+    height: 24
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF366157"
+  # 三行背包和一行快捷栏。
+  native-inventory:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 11
+    # 纵向偏移。
+    y: 74
+    # 区域宽度。
+    width: 162
+    # 区域高度。
+    height: 72
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF1A2B40"
+  # 显示原料数量。
+  detail:
+    # 组件类型。
+    type: label
+    # 横向偏移。
+    x: 38
+    # 纵向偏移。
+    y: 22
+    # 区域宽度。
+    width: 108
+    # 区域高度。
+    height: 10
+    # 显示文字。
+    text: "原料 × <original-screen::slot-count_0>"
+    # 浅蓝色文字。
+    color: 11854847
+  # 显示烹饪进度。
+  progress:
+    # 组件类型。
+    type: label
+    # 横向偏移。
+    x: 38
+    # 纵向偏移。
+    y: 39
+    # 区域宽度。
+    width: 108
+    # 区域高度。
+    height: 10
+    # 显示文字。
+    text: "进度  <original-screen::cook-percent>%"
+    # 浅绿色文字。
+    color: 9236674
+  # 显示燃料剩余比例。
+  fuel:
+    # 组件类型。
+    type: label
+    # 横向偏移。
+    x: 38
+    # 纵向偏移。
+    y: 51
+    # 区域宽度。
+    width: 108
+    # 区域高度。
+    height: 10
+    # 显示文字。
+    text: "燃料  <original-screen::fuel-percent>%"
+    # 琥珀色文字。
+    color: 16765043

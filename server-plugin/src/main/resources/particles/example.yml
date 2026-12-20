@@ -1,0 +1,14 @@
+# 晶体周围的粒子。
+sparks:
+  # 效果总寿命上限，单位为游戏刻。
+  duration-ticks: 120
+  # 沿观察方向的初始距离。
+  distance: 3
+  # 基岩粒子文件的资源标识。
+  particle: neigeengine:particles/sparks.particle.json
+# 沿定位器朝向喷出粒子。
+tip-trail:
+  # 下一轮开始前结束。
+  duration-ticks: 40
+  # 指向带有定向速度的点发射器。
+  particle: neigeengine:particles/tip.particle.json

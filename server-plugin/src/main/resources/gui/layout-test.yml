@@ -1,0 +1,150 @@
+# 可用此 ID 打开示例。
+id: layout-test
+# 顶部标题。
+title: "外观设置"
+# 界面宽度。
+width: 224
+# 界面高度。
+height: 160
+# 深色背景。
+background-color: -15392729
+# 界面组件。
+components:
+  # 选择外观的滚动网格。
+  choices:
+    # 按视口裁剪子项。
+    type: scroll
+    # 蓝黑色列表底板。
+    color: -14667976
+    # 靠左放置。
+    x: 10
+    # 标题下方开始。
+    y: 20
+    # 视口宽度。
+    width: 204
+    # 只显示两行。
+    height: 56
+    # 每次滚动一行。
+    scroll-step: 26
+    # 按配置顺序排列。
+    layout:
+      # 根据宽度判断每行数量。
+      mode: grid
+      # 单元格宽度。
+      cell-width: 92
+      # 单元格高度。
+      cell-height: 22
+      # 列间距。
+      gap-x: 6
+      # 行间距。
+      gap-y: 4
+      # 四周预留距离。
+      padding: 4
+    # 实例复用公共模板。
+    scrollable-parts:
+      # 第一项。
+      sky:
+        # 公共按钮。
+        template: neige-choice
+        # 独立参数。
+        props:
+          # 文本。
+          caption: "晴空"
+          # 点击标记。
+          event: "client-record: sky"
+      # 同一行的第二项。
+      sea:
+        # 公共按钮。
+        template: neige-choice
+        # 独立参数。
+        props:
+          # 文本。
+          caption: "海岸"
+          # 点击标记。
+          event: "client-record: sea"
+      # 第二行第一项。
+      forest:
+        # 公共按钮。
+        template: neige-choice
+        # 独立参数。
+        props:
+          # 文本。
+          caption: "森林"
+      # 第二行第二项。
+      snow:
+        # 公共按钮。
+        template: neige-choice
+        # 独立参数。
+        props:
+          # 文本。
+          caption: "雪山"
+      # 初始位于裁剪区外的第三行。
+      night:
+        # 公共按钮。
+        template: neige-choice
+        # 独立参数。
+        props:
+          # 文本。
+          caption: "夜色"
+          # 点击标记。
+          event: "client-record: night"
+  # 展示复选框状态。
+  glow:
+    # 单个独立开关。
+    type: checkbox
+    # 左侧对齐。
+    x: 14
+    # 与列表留出间隔。
+    y: 102
+    # 标签区宽度。
+    width: 100
+    # 边长。
+    height: 14
+    # 标签。
+    text: "启用光效"
+    # 默认画空心圆。
+    fill:
+      # 圆形轮廓。
+      shape: circle
+      # 轮廓粗细。
+      border: 2
+      # 轮廓颜色。
+      color: "#FF739ABB"
+    # 选中时画实心圆。
+    checked-fill:
+      # 与未选中状态对齐。
+      shape: circle
+      # 选中颜色。
+      color: "#FF19BCA0"
+  # 动态颜色预览。
+  preview:
+    # 无交互的色块。
+    type: color
+    # 对齐右端。
+    x: 184
+    # 对齐开关。
+    y: 99
+    # 宽度。
+    width: 20
+    # 高度。
+    height: 20
+    # 循环颜色时间轴。
+    fill:
+      # 菱形装饰。
+      shape: diamond
+      # 逐段平滑过渡。
+      colors: ["#FF40E0C0", "#FFB584FD", "#FFFEC97B"]
+      # 每段持续的游戏刻数。
+      frame-ticks: 12
+  # 输入自定义名称。
+  name:
+    # 客户端输入框。
+    type: textbox
+    # 左侧对齐。
+    x: 14
+    # 保留底部边距。
+    y: 130
+    # 输入区域宽度。
+    width: 190
+    # 输入区域高度。
+    height: 18

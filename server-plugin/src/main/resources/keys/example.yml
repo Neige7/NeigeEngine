@@ -1,0 +1,101 @@
+# 按下和松开 K 的示例，默认不占用玩家按键。
+crystal-preview:
+  # 设为 true 后重载生效。
+  enabled: false
+  # 使用客户端键盘标识。
+  key: key.keyboard.k
+  # 允许玩家使用客户端命令修改主键，省略时固定。
+  remappable: true
+  # 在改键列表中显示的名称。
+  display-name: 晶体预览
+  # 在改键列表中显示的分组。
+  category: 场景演示
+  # 服务端两次按下之间的最短间隔，单位为刻。
+  cooldown-ticks: 10
+  # 服务端校验条件。
+  condition: "player.isOnline()"
+  # 双端分别执行的动作。
+  actions:
+    # 服务端动作与条件只在插件侧执行。
+    server:
+      # 按下后播放晶体。
+      press:
+        - "play-effect: crystal"
+      # 松开后移除晶体。
+      release:
+        - "stop-effect: crystal"
+    # 客户端负责本地视觉反馈。
+    client:
+      # 按下时拉近镜头并生成粒子。
+      press:
+        - "play-effect: focus"
+        - "play-effect: sparks"
+      # 松开后复原。
+      release:
+        - "stop-effect: focus"
+        - "stop-effect: sparks"
+
+# 鼠标侧键按住预览，松开后关闭。
+mouse-preview:
+  # 演示默认关闭。
+  enabled: false
+  # 鼠标左、右、中键分别为 left、right、middle，额外按键为 4 到 8。
+  key: key.mouse.4
+  # 允许在本机改为其他鼠标键或键盘键。
+  remappable: true
+  # 改键列表中的功能名称。
+  display-name: 侧键预览
+  # 改键页中的分类名称。
+  category: 场景演示
+  # 按下与松开时要执行的动作。
+  actions:
+    # 仅在本机控制视觉效果。
+    client:
+      # 按下时启用镜头。
+      press: "play-effect: focus"
+      # 松开时停止镜头。
+      release: "stop-effect: focus"
+
+# 先按住 G，再按鼠标中键，任一键松开即结束。
+chord-preview:
+  # 演示默认关闭。
+  enabled: false
+  # 最后按下的主键。
+  key: key.mouse.middle
+  # 主键按下前需要一直按住的键，顺序不限。
+  chord: [key.keyboard.g]
+  # 只允许改主键，保持前置键不变。
+  remappable: true
+  # 改键列表中的功能名称。
+  display-name: 组合键预览
+  # 改键页中的分类名称。
+  category: 组合演示
+  # 双端动作配置。
+  actions:
+    # 交给服务端按原有条件和冷却机制处理。
+    server:
+      # 按下时播放模型。
+      press: "play-effect: crystal"
+      # 任一键松开时停止模型。
+      release: "stop-effect: crystal"
+
+# 双击 R，第二次按下触发，第二次松开释放。
+double-preview:
+  # 演示默认关闭。
+  enabled: false
+  # 完整的按下顺序，支持 2 到 16 步，不能与 key 或 chord 混用。
+  sequence: [key.keyboard.r, key.keyboard.r]
+  # 第一个键到最后一个键的总时限，单位为客户端刻，默认 12。
+  sequence-ticks: 8
+  # 允许玩家重新录入同样步数的序列。
+  remappable: true
+  # 改键列表中的功能名称。
+  display-name: 双击粒子
+  # 改键页中的分类名称。
+  category: 组合演示
+  # 完成序列之后的动作。
+  actions:
+    # 仅在本机显示。
+    client:
+      # 在最后一次按下时生成粒子。
+      press: "play-effect: sparks"

@@ -1,0 +1,62 @@
+# 原版界面覆盖回归测试 GUI；该文件默认不自动释放到运行目录。
+id: interface-test
+# 覆盖玩家背包 Screen。
+target:
+  # 原版玩家背包类型。
+  type: inventory
+  # 覆盖优先级。
+  priority: 20
+# 使用每帧刷新，方便观察原界面变化。
+refresh:
+  # 每帧清理 Evaluator 缓存。
+  mode: frame
+  # tick 冷却占位值。
+  tick-cooldown: 1
+  # 帧冷却占位值。
+  frame-cooldown: 1
+# 测试界面标题。
+title: "Covered Inventory"
+# 测试界面宽度。
+width: 320
+# 测试界面高度。
+height: 180
+# 测试界面背景。
+background-color: -1440534528
+# 只读读取原版界面快照。
+components:
+  # 原版界面类型。
+  original-type:
+    # 文本类型。
+    type: label
+    # 文本横坐标。
+    x: 12
+    # 文本纵坐标。
+    y: 12
+    # 查询原版界面类型。
+    text: "Type: <original-screen::type>"
+    # 文本颜色。
+    color: 16777215
+  # 原版界面标题。
+  original-title:
+    # 文本类型。
+    type: label
+    # 文本横坐标。
+    x: 12
+    # 文本纵坐标。
+    y: 30
+    # 查询原版标题。
+    text: "Title: <original-screen::title>"
+    # 文本颜色。
+    color: 16777215
+  # 原版容器槽位数量。
+  original-slots:
+    # 文本类型。
+    type: label
+    # 文本横坐标。
+    x: 12
+    # 文本纵坐标。
+    y: 48
+    # 查询原版槽位数。
+    text: "Slots: <original-screen::slot-count>"
+    # 文本颜色。
+    color: 16777215

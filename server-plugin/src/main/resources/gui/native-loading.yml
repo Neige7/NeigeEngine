@@ -1,0 +1,70 @@
+# 按需将本文件放入 gui/ 目录。
+id: native-loading
+# 接管原版绘制。
+target:
+  # 目标类型。
+  type: loading
+  # 明确启用交互替换。
+  replace: true
+  # 高于只读示例的优先级。
+  priority: 60
+# 原版状态变化时更新。
+refresh: frame
+# 面板标题。
+title: "正在载入"
+# 面板宽度。
+width: 182
+# 面板高度。
+height: 54
+# 深色面板。
+background-color: -15721685
+# 本地帮助默认留空。
+variables:
+  # 点击后显示的提示。
+  help: ""
+# 组件与原版功能的映射。
+components:
+  # 原生加载进度。
+  native-progress:
+    # 组件类型。
+    type: label
+    # 横向偏移。
+    x: 12
+    # 纵向偏移。
+    y: 22
+    # 区域宽度。
+    width: 70
+    # 区域高度。
+    height: 12
+    # 显示文字。
+    text: "<original-screen::progress>%"
+  # 点击查看本地提示。
+  hint:
+    # 组件类型。
+    type: button
+    # 横向偏移。
+    x: 92
+    # 纵向偏移。
+    y: 20
+    # 区域宽度。
+    width: 76
+    # 区域高度。
+    height: 20
+    # 显示文字。
+    text: "操作提示"
+    # 自定义本地行为。
+    actions:
+      # 只在客户端执行。
+      client:
+        # 本地提示不影响加载进度。
+        click: "client-set-variable: help 加载完成后自动进入游戏"
+  # 显示本地帮助。
+  detail:
+    # 文本标签。
+    type: label
+    # 面板边距。
+    x: 12
+    # 按钮下方。
+    y: 42
+    # 动态内容。
+    text: "<help>"

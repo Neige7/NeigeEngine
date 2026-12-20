@@ -1,0 +1,342 @@
+# 周围敌对生物的头顶血条。
+mob:
+  # 关闭后跳过此规则。
+  enabled: true
+  # 同一目标取最高优先级，首领同级时选最近的一只。
+  priority: 0
+  # 世界投影绑定生物头顶，HUD 固定在屏幕上方。
+  type: world
+  # 引用 entity-conditions 目录中的敌对生物条件。
+  rule: hostile-mob
+  # 最大距离，单位为格。
+  range: 18
+  # 满血时的管数，可改用 health-per-bar 指定每管生命值。
+  bars: 1
+  # 变化动画的基础刻数，跨多管时自动延长。
+  animation-ticks: 6
+  # 生命槽宽度，决定 fill-width 的最大值。
+  bar-width: 40
+  # 前景与下一管按此 RGB 调色板轮换。
+  colors: ["F56960"]
+  # 内联普通 GUI 模板，也可以填写 gui 目录中的界面 ID。
+  gui:
+    # 界面宽度。
+    width: 44
+    # 界面高度。
+    height: 8
+    # 半透明深色底板。
+    background-color: -636414171
+    # 绘制顺序由下到上。
+    components:
+      # 下一管底色，最后一管只显示暗槽。
+      under:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 2
+        # 距顶部的像素数。
+        y: 2
+        # 组件宽度。
+        width: "<bar-width>"
+        # 组件高度。
+        height: 4
+        # 绘制颜色。
+        color: "<next-color>"
+      # 当前管长度随实际生命值平滑变化。
+      fill:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 2
+        # 距顶部的像素数。
+        y: 2
+        # 组件宽度。
+        width: "<fill-width>"
+        # 组件高度。
+        height: 4
+        # 绘制颜色。
+        color: "<bar-color>"
+
+# 普通首领，单条 HUD。
+boss:
+  # 关闭后跳过此规则。
+  enabled: true
+  # 同一目标取最高优先级，首领同级时选最近的一只。
+  priority: 10
+  # 世界投影绑定生物头顶，HUD 固定在屏幕上方。
+  type: hud
+  # 此条血条独用的实体条件。
+  entity-condition:
+    # 按去除格式后的完整名称匹配。
+    names: ["试炼首领"]
+  # this 指上方内联条件，满足名称或命名的首领类型条件之一即可。
+  rule: "this || boss-types"
+  # 最大距离，单位为格。
+  range: 48
+  # 距屏幕顶部的逻辑像素数。
+  hud-y: 32
+  # 满血时的管数，可改用 health-per-bar 指定每管生命值。
+  bars: 1
+  # 变化动画的基础刻数，跨多管时自动延长。
+  animation-ticks: 12
+  # 生命槽宽度，决定 fill-width 的最大值。
+  bar-width: 188
+  # 前景与下一管按此 RGB 调色板轮换。
+  colors: ["E85366"]
+  # 内联普通 GUI 模板，也可以填写 gui 目录中的界面 ID。
+  gui:
+    # 界面宽度。
+    width: 200
+    # 界面高度。
+    height: 28
+    # 半透明深色底板。
+    background-color: -636414171
+    # 绘制顺序由下到上。
+    components:
+      # 金色上边线。
+      trim:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 0
+        # 距顶部的像素数。
+        y: 0
+        # 组件宽度。
+        width: 200
+        # 组件高度。
+        height: 1
+        # 绘制颜色。
+        color: -2311815
+      # 首领名称。
+      name:
+        # 组件种类。
+        type: label
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 5
+        # 组件宽度。
+        width: 120
+        # 组件高度。
+        height: 11
+        # 绘制颜色。
+        color: -5426
+        # 文本内容。
+        text: "<target-name>"
+        # 文本对齐。
+        align: left
+        # 裁剪超长文本。
+        clip: true
+      # 当前和最大生命值。
+      amount:
+        # 组件种类。
+        type: label
+        # 距左边缘的像素数。
+        x: 125
+        # 距顶部的像素数。
+        y: 5
+        # 组件宽度。
+        width: 69
+        # 组件高度。
+        height: 11
+        # 绘制颜色。
+        color: -1
+        # 文本内容。
+        text: "<health> / <max-health>"
+        # 文本对齐。
+        align: right
+        # 裁剪超长文本。
+        clip: true
+      # 下一管底色，最后一管只显示暗槽。
+      under:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<bar-width>"
+        # 组件高度。
+        height: 6
+        # 绘制颜色。
+        color: "<next-color>"
+      # 当前管长度随实际生命值平滑变化。
+      fill:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<fill-width>"
+        # 组件高度。
+        height: 6
+        # 绘制颜色。
+        color: "<bar-color>"
+      # 高光。
+      glint:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<bar-width>"
+        # 组件高度。
+        height: 1
+        # 绘制颜色。
+        color: 1090519039
+
+# 多管首领，名称可替换为副本中的生物名。
+layered:
+  # 关闭后跳过此规则。
+  enabled: true
+  # 同一目标取最高优先级，首领同级时选最近的一只。
+  priority: 20
+  # 世界投影绑定生物头顶，HUD 固定在屏幕上方。
+  type: hud
+  # 可单独使用内联实体条件，省略 rule。
+  entity-condition:
+    # 去除格式后的名称匹配列表中任意一项即可。
+    names: ["百管首领", "测试僵尸"]
+  # 最大距离，单位为格。
+  range: 48
+  # 距屏幕顶部的逻辑像素数。
+  hud-y: 12
+  # 满血时的管数，可改用 health-per-bar 指定每管生命值。
+  bars: 100
+  # 变化动画的基础刻数，跨多管时自动延长。
+  animation-ticks: 12
+  # 生命槽宽度，决定 fill-width 的最大值。
+  bar-width: 198
+  # 前景与下一管按此 RGB 调色板轮换。
+  colors: ["EE5364","E99837","F4C94B","52D3A2","499FEA","B87FF5"]
+  # 内联普通 GUI 模板，也可以填写 gui 目录中的界面 ID。
+  gui:
+    # 界面宽度。
+    width: 210
+    # 界面高度。
+    height: 28
+    # 半透明深色底板。
+    background-color: -636414171
+    # 绘制顺序由下到上。
+    components:
+      # 金色上边线。
+      trim:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 0
+        # 距顶部的像素数。
+        y: 0
+        # 组件宽度。
+        width: 210
+        # 组件高度。
+        height: 1
+        # 绘制颜色。
+        color: -2311815
+      # 首领名称。
+      name:
+        # 组件种类。
+        type: label
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 5
+        # 组件宽度。
+        width: 98
+        # 组件高度。
+        height: 11
+        # 绘制颜色。
+        color: -5426
+        # 文本内容。
+        text: "<target-name>"
+        # 文本对齐。
+        align: left
+        # 裁剪超长文本。
+        clip: true
+      # 当前和最大生命值。
+      amount:
+        # 组件种类。
+        type: label
+        # 距左边缘的像素数。
+        x: 105
+        # 距顶部的像素数。
+        y: 5
+        # 组件宽度。
+        width: 63
+        # 组件高度。
+        height: 11
+        # 绘制颜色。
+        color: -1
+        # 文本内容。
+        text: "<health> / <max-health>"
+        # 文本对齐。
+        align: right
+        # 裁剪超长文本。
+        clip: true
+      # 剩余管数。
+      remaining:
+        # 组件种类。
+        type: label
+        # 距左边缘的像素数。
+        x: 170
+        # 距顶部的像素数。
+        y: 5
+        # 组件宽度。
+        width: 34
+        # 组件高度。
+        height: 11
+        # 绘制颜色。
+        color: -10107
+        # 文本内容。
+        text: "x<bars>"
+        # 文本对齐。
+        align: right
+        # 裁剪超长文本。
+        clip: true
+      # 下一管底色，最后一管只显示暗槽。
+      under:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<bar-width>"
+        # 组件高度。
+        height: 6
+        # 绘制颜色。
+        color: "<next-color>"
+      # 当前管长度随实际生命值平滑变化。
+      fill:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<fill-width>"
+        # 组件高度。
+        height: 6
+        # 绘制颜色。
+        color: "<bar-color>"
+      # 高光。
+      glint:
+        # 组件种类。
+        type: color
+        # 距左边缘的像素数。
+        x: 6
+        # 距顶部的像素数。
+        y: 17
+        # 组件宽度。
+        width: "<bar-width>"
+        # 组件高度。
+        height: 1
+        # 绘制颜色。
+        color: 1090519039

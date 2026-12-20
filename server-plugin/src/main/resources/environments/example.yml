@@ -1,0 +1,22 @@
+# 在主世界按方向显示不同颜色的天空。
+demo-compass-sky:
+  # 同步和服务端播放时检查玩家条件，可使用 effectId 或 perm('neigeengine.sky')。
+  condition: "player.isOnline()"
+  # 隐藏云层便于核对方向。
+  hide-clouds: true
+  # 六个方向须同时填写。
+  skybox:
+    # 东面，X 正方向。
+    east: minecraft:textures/block/yellow_concrete.png
+    # 西面，X 负方向。
+    west: minecraft:textures/block/magenta_concrete.png
+    # 顶部，Y 正方向。
+    up: minecraft:textures/block/red_concrete.png
+    # 底部，Y 负方向。
+    down: minecraft:textures/block/cyan_concrete.png
+    # 南面，Z 正方向。
+    south: minecraft:textures/block/lime_concrete.png
+    # 北面，Z 负方向。
+    north: minecraft:textures/block/blue_concrete.png
+  # 20 秒后恢复。
+  duration-ticks: 400

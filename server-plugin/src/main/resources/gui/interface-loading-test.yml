@@ -1,0 +1,32 @@
+# 加载只读装饰示例，按需从 JAR 复制到 gui 目录。
+id: interface-loading-test
+# 保留原生交互，在原界面上绘制。
+target:
+  # 匹配加载界面。
+  type: loading
+  # 优先于通用目标。
+  priority: 50
+# 每帧允许更新展示内容。
+refresh: frame
+# 顶部提示标题。
+title: "加载"
+# 提示宽度。
+width: 186
+# 提示高度。
+height: 32
+# 半透明背景。
+background-color: -1440534528
+# 原界面信息。
+components:
+  # 原版数据节点。
+  detail:
+    # 文本。
+    type: label
+    # 标题左边距。
+    x: 8
+    # 标题下方。
+    y: 17
+    # 读取当前加载状态。
+    text: "<original-screen::simple-class>"
+    # 浅蓝文字。
+    color: 12250879

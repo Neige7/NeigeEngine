@@ -1,0 +1,84 @@
+# 敌对生物，供头顶血条复用。
+hostile-mob:
+  # hostile 匹配怪物分类，也可以填写原版或模组实体的完整 ID。
+  entity-types: ["hostile"]
+
+# 在单管首领血条中与内联名称条件二选一。
+boss-types:
+  # 列表中任一实体类型匹配即通过。
+  entity-types: ["minecraft:wither", "minecraft:ender_dragon", "minecraft:warden"]
+
+# 红名试炼首领示例，在血条中写 rule: trial-captain 即可使用。
+trial-captain:
+  # 名称中保留颜色代码，例如红色的「试炼首领」。
+  name:
+    # 同时检查开头、结尾和排除词。
+    all:
+      # 必须以红色的「试炼」开头。
+      - "starts: &c试炼"
+      # 必须以「首领」结尾。
+      - "ends: 首领"
+      # 排除包含「幻影」的名称。
+      - not: "contains: 幻影"
+  # 默认保留颜色，改成 true 时也要去掉上面开头的 &c。
+  ignore-color: false
+  # 对实体的完整注册名进行判断。
+  entity-type:
+    # 接受尸壳或僵尸。
+    any:
+      # 完整 ID 可以直接写。
+      - "minecraft:husk"
+      # 也可以显式要求完整相等。
+      - "equals: minecraft:zombie"
+  # 怪物分类的标准名称为 monster。
+  category: monster
+  # 当前生命值至少为 100 点且不足 200 点。
+  health:
+    # 同时满足两项比较。
+    all: [">=: 100", "<: 200"]
+  # 生命上限恰好为 200 点。
+  max-health: "equals: 200"
+
+# 忽略颜色的巡逻兵示例，只匹配低血量或高血量的巡逻兵。
+patrol:
+  # 名称示例为「巡逻兵 A&B」。
+  name:
+    # 同时检查正则、字面量和正文长度。
+    all:
+      # 正则要求以「巡逻」开头。
+      - "regex: ^巡逻"
+      # 原样匹配 & 字符，不把 &B 解释为颜色。
+      - "contains-raw: A&B"
+      # 去色后的名称最多 12 个字符。
+      - "length<=: 12"
+    # 两个词都不能出现。
+    none: ["contains: 幻影", "contains: 训练"]
+  # 只匹配名称正文。
+  ignore-color: true
+  # 只接受僵尸。
+  entity-type: "minecraft:zombie"
+  # 当前生命值满足任一比较即可。
+  health:
+    # 剩余至多 10 点或超过 90 点。
+    any: ["<=: 10", ">: 90"]
+  # 区分普通巡逻兵和精英巡逻兵。
+  max-health:
+    # 至少一项不满足，即上限至多 20 点或至少 100 点。
+    any-not: [">: 20", "<: 100"]
+
+# 名单与闭区间示例，四个字段需同时满足。
+injured-guard:
+  # 去掉颜色和格式后，完整名称须命中其中一项。
+  names: ["前门守卫", "后门守卫"]
+  # 匹配怪物分类或铁傀儡。
+  entity-types: ["hostile", "minecraft:iron_golem"]
+  # 当前生命值包含上下边界。
+  health:
+    # 当前生命值至少为半点。
+    min: 0.5
+    # 当前生命值至多为 10 点。
+    max: 10
+  # 上限也可以只指定一个边界。
+  max-health:
+    # 生命上限至少为 20 点。
+    min: 20

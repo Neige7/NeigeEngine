@@ -1,0 +1,54 @@
+# 按需将本文件放入 gui/ 目录。
+id: native-hotbar
+# 接管原版绘制。
+target:
+  # 目标类型。
+  type: hotbar
+  # 明确启用交互替换。
+  replace: true
+  # 高于只读示例的优先级。
+  priority: 60
+# 原版状态变化时更新。
+refresh: frame
+# 面板标题。
+title: ""
+# 面板宽度。
+width: 192
+# 面板高度。
+height: 22
+# 深色面板。
+background-color: -15721685
+# 组件与原版功能的映射。
+components:
+  # 九个原版快捷栏格子。
+  native-hotbar:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 26
+    # 纵向偏移。
+    y: 2
+    # 区域宽度。
+    width: 162
+    # 区域高度。
+    height: 18
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF203C50"
+  # 副手物品。
+  native-offhand:
+    # 组件类型。
+    type: color
+    # 横向偏移。
+    x: 3
+    # 纵向偏移。
+    y: 2
+    # 区域宽度。
+    width: 18
+    # 区域高度。
+    height: 18
+    # 底色填充。
+    fill:
+      # 区域颜色。
+      color: "#FF37505E"

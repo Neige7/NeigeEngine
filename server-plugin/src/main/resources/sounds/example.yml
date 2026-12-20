@@ -1,0 +1,12 @@
+# 定位器空间音效。
+chime:
+  # 声音事件标识。
+  sound: minecraft:block.amethyst_block.chime
+  # 最长播放时间。
+  duration-ticks: 36
+  # 声音强度。
+  volume: 0.6
+  # 音高。
+  pitch: 1
+  # 单次播放。
+  loop: false
