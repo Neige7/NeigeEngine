@@ -17,5 +17,6 @@
 
 ## 升级与附属
 
+- [bStats](../../../../docs/server-configuration.md#bstats) 查 `server-plugin:NeigeEnginePlugin#onEnable`、`server-plugin:EngineMetrics#start`、`server-plugin:EngineMetrics#startFolia` 和 `server-plugin:NeigeEnginePlugin#onDisable`。项目 ID 为 `36170`。两个后端模块共用 NeigeItems 运行时的 bStats，Maven API 包不带该库。Paper 使用 Bukkit 入口，Folia 通过全局区域调度器执行采集。检查后端共享开关、重载不重复注册及停服释放。测试使用本地接收端，不向线上项目提交测试数据。
 - [升级指导](../../../../docs/upgrades.md)。看 `server-plugin:migration.UpgradeCheck#prepare`、`server-plugin:migration.UpgradeCheck#report`、`server-plugin:migration.UpgradeCheck#createDirectory`、`server-plugin:migration.MigrationGuide` 与 `server-plugin:NeigeEnginePlugin#onServerLoad`。核对 `migrations/` 内索引、版本指导、受影响内容探测、提示严重度和提取结果。首装、无须处理、同名目录、跨过多版各看一次。不要覆盖已有迁移资料。
 - [服务端 API](../../../../docs/server-api.md)、[线程](../../../../docs/paper-folia.md)、[附属开发](../../../../docs/extension-guide.md)。优先查 `server-plugin:api.NeigeEngineApi#player` 与 `server-plugin:api.EnginePlayer#check`。重连重取玩家视图。玩家数据回所属调度器，区块操作在所属区域，异步回调检查原会话。分析公开签名时区分重新编译、冻结旧调用方的加载、实际行为和资源释放。内部实现包与本机测试接口不作为稳定 API。

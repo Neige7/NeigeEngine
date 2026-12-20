@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.2
+# NeigeEngine 1.0.3
 
 **免费开源的 Minecraft 双端引擎，支持 26.3 和 1.20.1。** 在服务端用 YAML、NeigeItems 动作与条件定义玩法，在客户端显示界面、模型、粒子与导航，并响应玩家操作。
 
@@ -16,6 +16,8 @@
 | 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 |
 
 后端安装 NeigeItems、[MySQLSaferModified 1.2.7](libs/MySQLSaferModified-1.2.7.jar) 和对应的 NeigeEngine 插件。配置好数据库后，将同版 Mod 放进玩家的游戏实例。使用 Velocity 时还要在代理上安装代理插件，代理运行 Java 25。详见[双版本对照](docs/compatibility-1201.md)。
+
+后端通过 NeigeItems 内置的 bStats 上报基础使用统计（项目 ID `36170`）。如需关闭，在后端 `plugins/bStats/config.yml` 中设置 `enabled: false` 并重启。此开关由多个插件共用，详见[统计说明](docs/server-configuration.md#bstats)。
 
 ## 使用问题请问自己的 Agent
 

@@ -111,6 +111,7 @@ public final class NeigeEnginePlugin extends JavaPlugin implements Listener, Plu
     @Nullable private HttpServer httpServer;
     @Nullable private java.util.concurrent.ExecutorService httpExecutor;
     private @Nullable Runnable upgradeNotice;
+    private @Nullable AutoCloseable metrics;
     private int controlPort;
 
     @Override
@@ -158,6 +159,7 @@ public final class NeigeEnginePlugin extends JavaPlugin implements Listener, Plu
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        metrics = EngineMetrics.start(this);
         recordEvent("engine-ready");
         if (httpServer != null) getLogger().info("NeigeEngine listening on " + LOOPBACK + ":" + controlPort);
     }
@@ -174,6 +176,14 @@ public final class NeigeEnginePlugin extends JavaPlugin implements Listener, Plu
 
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            try {
+                metrics.close();
+            } catch (Exception error) {
+                getLogger().log(Level.WARNING, "关闭 NeigeEngine bStats 统计失败", error);
+            }
+            metrics = null;
+        }
         if (customBlocks != null) {
             customBlocks.close();
             customBlocks = null;

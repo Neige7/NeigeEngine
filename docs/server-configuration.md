@@ -4,6 +4,14 @@
 
 安装时需要 NeigeItems 和 MySQLSaferModified。前者提供动作、条件、Nashorn 与线程标记，后者管理玩家槽位的持久化。插件主类是 `pers.neige.engine.NeigeEnginePlugin`。PlaceholderAPI、Citizens 和 MythicMobs 按需接入。先按[快速开始](getting-started.md)选择双端构件。
 
+### bStats
+
+从 1.0.3 起，26.3 Paper、Folia 和 1.20.1 Paper 后端复用 NeigeItems 内置的 bStats，项目 ID 为 `36170`。每个后端在插件启用时注册一次，重载引擎配置不会重复注册。客户端 Mod 和 Velocity 插件不注册统计。
+
+启用时，bStats 定期发送服务器的 bStats 随机标识、在线人数、在线模式、服务端名称和版本、引擎版本、Java 版本、操作系统及处理器核心数。NeigeEngine 不添加自定义图表，不上报玩家姓名、玩家 UUID、物品或聊天内容。
+
+如需关闭，在对应后端的 `plugins/bStats/config.yml` 中将 `enabled` 设为 `false` 并重启后端。该文件由使用同一配置的插件共用。保留其他字段，不要把这项写入 NeigeEngine 的 `config.yml`。统计初始化失败时，引擎仍可正常启用。
+
 ## 2. 目录结构
 
 ```text
