@@ -4,16 +4,18 @@
 
 | 运行环境 | 发布文件名 | 安装目录 |
 | --- | --- | --- |
-| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.8.jar` | 后端 `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.8.jar` | 客户端 `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.8.jar` | 后端 `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.8.jar` | 客户端 `mods/` |
-| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.8.jar` | 代理 `plugins/` |
+| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.9.jar` | 后端 `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.9.jar` | 客户端 `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.9.jar` | 后端 `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.9.jar` | 客户端 `mods/` |
+| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.9.jar` | 代理 `plugins/` |
 | 两个版本共用 · 后端前置 | `MySQLSaferModified-1.2.7.jar` | 每个后端的 `plugins/`，只放一份 |
 
 26.3 的后端和客户端使用 Java 25，1.20.1 使用 Java 17。Velocity 统一使用 Java 25。两个版本共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
 
 ## 1.20.1 的支持范围
+
+Forge 47.4.1 是构建基线。使用 47.3.0 时，如果启动日志在 `WorldEffects` 初始化处报 `ResourceLocation.fromNamespaceAndPath` 的 `NoSuchMethodError`，请把客户端 Mod 更新到 1.0.9 或更高版本。无需修改服务端配置。两个客户端都支持在本机调整[基岩模型上限](effects.md#基岩模型的复杂度上限)。
 
 - 插件复用主线服务端、配置加载、NeigeItems 动作和条件，单独适配 Paper v1_20_R1 的物品、实体、区块和挖掘接口。连接时等客户端注册消息通道，再下发资源和会话信息。
 - Paper 1.20.1 的插件消息上限为 32766 字节。超过上限的下行消息以 24 KiB 分片，按连接、序号和偏移重组。单条完整引擎消息仍以 1 MiB 为上限。资源文件由资源协议先分块，允许大于单条消息。

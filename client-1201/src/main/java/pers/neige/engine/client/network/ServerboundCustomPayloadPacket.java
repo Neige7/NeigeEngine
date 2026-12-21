@@ -4,7 +4,7 @@ import io.netty.buffer.Unpooled;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import pers.neige.engine.client.platform.ResourceLocations;
 
 /** Forge uses a channel id followed by the three fields of the engine payload. */
 public final class ServerboundCustomPayloadPacket {
@@ -12,7 +12,7 @@ public final class ServerboundCustomPayloadPacket {
 
     public static net.minecraft.network.protocol.game.@NonNull ServerboundCustomPayloadPacket of(@NonNull GuiActionPayload payload) {
         return new net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket(
-            new ResourceLocation("neigeengine", "action"), encode(payload));
+            ResourceLocations.fromNamespaceAndPath("neigeengine", "action"), encode(payload));
     }
 
     private static @NonNull FriendlyByteBuf encode(@NonNull GuiActionPayload payload) {

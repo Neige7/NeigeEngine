@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.0.9](../../../../../server-plugin/src/main/resources/migrations/1.0.9.md)** lets both clients adjust [Bedrock model limits](effects.md#bedrock-model-complexity-limits) with unchanged defaults. It also fixes a startup failure caused by missing `ResourceLocation` methods on some Forge 47.x builds. Update the client mod and restart the game. No manual migration is required.
+
 **[1.0.8](../../../../../server-plugin/src/main/resources/migrations/1.0.8.md)** adds `MySQLSaferModified-1.2.7.jar` to [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases). Keep your existing copy if you already have this version. No manual migration is required.
 
 **[1.0.7](../../../../../server-plugin/src/main/resources/migrations/1.0.7.md)** improves [walking navigation](navigation.md) on updated clients. Searches avoid duplicate work and may find an equally short route with fewer turns. No manual migration is required.

@@ -44,6 +44,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.12.2'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.12.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+    testRuntimeOnly fileTree(clientLibraries) { include 'org/slf4j/slf4j-api/*/*.jar' }
     testImplementation files(gsonRuntime)
     testImplementation fileTree(clientLibraries) { include '**/joml-1.10.9.jar' }
 }

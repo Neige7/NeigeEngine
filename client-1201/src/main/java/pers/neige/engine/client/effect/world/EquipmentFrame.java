@@ -10,11 +10,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.client.platform.WorldFrame.ContextKey;
 
 public record EquipmentFrame(@NonNull List<ModelView> pieces, float time) {
-    static final @NonNull ContextKey<EquipmentFrame> KEY = new ContextKey<>(new ResourceLocation("neigeengine", "equipment"));
+    static final @NonNull ContextKey<EquipmentFrame> KEY = new ContextKey<>(
+        ResourceLocations.fromNamespaceAndPath("neigeengine", "equipment"));
 
     static void extract(@NonNull ItemModels items, @NonNull LivingEntity entity, @NonNull LivingSnapshot state) {
         if (state.humanoid) items.equipment(entity, state);

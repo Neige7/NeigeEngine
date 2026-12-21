@@ -210,7 +210,20 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 
 See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Numeric motion and animation values run no MoLang, JEXL or Aria. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
 
-Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Limits are 256 particles per emitter and 256 bones, 64 levels, 2048 cubes and 512 locators per model. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+
+### Bedrock model complexity limits
+
+On both 26.3 and 1.20.1, each model supports up to 256 bones and 2048 cubes by default. The cube count includes all bones and must be at least one. To load larger models, add either or both options to the **client JVM arguments** in the launcher and restart the client.
+
+| Example argument | Accepted integers | Default |
+| --- | --- | --- |
+| `-Dneigeengine.bedrock.maxBones=512` | 1–1024 | 256 |
+| `-Dneigeengine.bedrock.maxCubes=4096` | 1–8192 | 2048 |
+
+Removing an option or setting an invalid value restores its default independently. Server presets and resource packs cannot raise these local limits. Larger models can increase memory use and rendering cost. The maximum depth stays at 64 levels, with up to 512 locators.
+
+Search the game instance’s `logs/latest.log` for `Bedrock geometry` and the model's resource path. The message `bones=257, limit=256` means the model has one bone too many. The message `cubes=0, minimum=1` means there are no cubes. For `duplicate bone`, check the named bone and its references. Raising the limit cannot fix duplicate names.
 
 ## World changes
 

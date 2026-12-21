@@ -10,8 +10,8 @@ import lombok.val;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.resources.ResourceLocation;
 import pers.neige.engine.client.platform.PngInfo;
+import pers.neige.engine.client.platform.ResourceLocations;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -29,7 +29,7 @@ final class ClientSkybox {
         fallback = "";
         val resources = Minecraft.getInstance().getResourceManager();
         for (val path : paths) {
-            try (val stream = resources.open(ResourceLocation.parse(path))) {
+            try (val stream = resources.open(ResourceLocations.parse(path))) {
                 val bytes = stream.readNBytes(MAX_BYTES + 1);
                 if (bytes.length > MAX_BYTES) {
                     fallback = "oversized-face";

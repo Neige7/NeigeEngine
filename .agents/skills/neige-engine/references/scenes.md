@@ -4,6 +4,8 @@
 
 ## 选择子系统
 
+排查基岩模型加载时，先在客户端日志查 `Bedrock geometry` 和资源路径。两版共用 `client-mod:client.effect.world.BedrockModelLimits#read` 和 `client-mod:client.effect.world.BedrockModelLimits#validate`。默认每个模型 256 根骨骼、所有骨骼合计 2048 个立方体。按需设置客户端 JVM 的 `-Dneigeengine.bedrock.maxBones`（1–1024）和 `-Dneigeengine.bedrock.maxCubes`（1–8192），重启验证。单项无效只回退该项。重名、零立方体、循环或深度超过 64 层、定位器超过 512 个需修正资源。检查时用边界值和多一项的样本核对实际绘制及拒绝原因。
+
 - [相机](../../../../docs/camera.md)与[镜头草稿](../../../../docs/camera-drafts.md)。查 `cameras/`、`common:common.network.CameraCommand`、`client-mod:client.effect.camera.CameraDirector#command`、`client-mod:client.effect.camera.CameraPath` 和 `client-mod:client.effect.camera.CameraTrack`。位置、朝向、视场和时间分别验证。导出与载入查 `client-mod:client.effect.camera.CameraDraftFiles#export`、`client-mod:client.effect.camera.CameraDraftFiles#load`、`client-mod:client.effect.camera.CameraDirector#confirm`。覆盖测试不要碰玩家正式草稿。
 - [骨骼和动作](../../../../docs/living-models.md)。`models/` 只定义模型预设。查 `client-mod:client.effect.world.BedrockModel`、`client-mod:client.effect.AnimationClip`、`client-mod:client.effect.world.ModelPose#at` 和 `client-mod:client.effect.world.AnimationLayer`。检查动作名、坐标系、骨骼父链、混合过渡、定位器、手持物与乘客。状态选择看 `client-mod:client.effect.world.ActorStates`，局部层看 `client-mod:client.effect.world.LivingModel#setLayer`。乘客看 `client-mod:client.effect.world.LivingModel#seat`。
 - [粒子](../../../../docs/particles.md)。查 `particles/`、`client-mod:client.effect.particle.BedrockParticles#read`、`client-mod:client.effect.particle.ParticleEmitter`、`client-mod:client.effect.particle.ParticleAppearance`、`client-mod:client.effect.particle.ParticleCollision` 和 `client-mod:client.effect.particle.ParticleTexture`。按解析器核实实际支持的基岩数值子集，别承诺任意 MoLang。内置文件从 `client-mod/src/main/resources/assets/neigeengine/` 读取。对照粒子发射、纹理、碰撞和撤销。

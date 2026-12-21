@@ -78,3 +78,12 @@ release-mysql-safer:
   summary: "GitHub Release 新增 MySQLSaferModified 1.2.7 独立下载。已安装同版的后端无需重复安装，无需手动迁移。"
   # 配置和数据库不变。
   critical: false
+
+# 两版客户端的模型上限和 Forge 资源标识兼容修复。
+client-models-and-forge:
+  # 本条提示对应的发布版本。
+  version: "1.0.9"
+  # 提醒玩家更新客户端，模型限制默认保持不变。
+  summary: "两版客户端均可按需调整基岩模型上限，修复部分 Forge 47.x 客户端启动失败。更新客户端 Mod 即可生效，无需手动迁移。"
+  # 协议和配置未变，无需生成迁移目录。
+  critical: false

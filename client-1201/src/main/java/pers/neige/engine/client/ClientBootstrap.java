@@ -4,7 +4,6 @@ import java.io.IOException;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -12,6 +11,7 @@ import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
+import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.client.resource.ClientResourceManager;
 import pers.neige.engine.common.network.GuiPacket;
 import pers.neige.engine.legacy.PluginFrames;
@@ -27,7 +27,7 @@ final class ClientBootstrap {
         bus.addListener(resources::registerPackFinder);
         bus.addListener(overlays::registerLayer);
         bus.addListener(interfaces::registerLayer);
-        val channel = NetworkRegistry.ChannelBuilder.named(new ResourceLocation("neigeengine", "main"))
+        val channel = NetworkRegistry.ChannelBuilder.named(ResourceLocations.fromNamespaceAndPath("neigeengine", "main"))
             .networkProtocolVersion(() -> "1").clientAcceptedVersions(v -> true).serverAcceptedVersions(v -> true)
             .eventNetworkChannel();
         channel.addListener(ClientBootstrap::receive);

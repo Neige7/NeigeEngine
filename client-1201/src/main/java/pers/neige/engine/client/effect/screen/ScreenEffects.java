@@ -12,6 +12,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import pers.neige.engine.client.platform.PngInfo;
+import pers.neige.engine.client.platform.ResourceLocations;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
@@ -22,8 +23,8 @@ import pers.neige.engine.common.network.ScreenShader;
 /** A single pre-HUD layer. No global shader, camera or settings are replaced. */
 public final class ScreenEffects {
     private @Nullable ScreenPost blurPass;
-    private static final @NonNull ResourceLocation MASK = ResourceLocation.fromNamespaceAndPath("neigeengine", "runtime/vignette");
-    private static final @NonNull ResourceLocation OVERLAY = ResourceLocation.fromNamespaceAndPath("neigeengine", "runtime/screen-overlay");
+    private static final @NonNull ResourceLocation MASK = ResourceLocations.fromNamespaceAndPath("neigeengine", "runtime/vignette");
+    private static final @NonNull ResourceLocation OVERLAY = ResourceLocations.fromNamespaceAndPath("neigeengine", "runtime/screen-overlay");
     private static final int MAX_PNG_BYTES = 4 * 1024 * 1024;
     private static final int SIZE = 64;
     private @Nullable ScreenPreset active;

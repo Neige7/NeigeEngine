@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.resources.ResourceLocation;
+import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.client.platform.WorldFrame.ContextKey;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -18,8 +18,10 @@ import org.joml.Quaternionf;
 
 public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, @NonNull Vec3 offset,
                           @Nullable Hand main, @Nullable Hand off, @NonNull WorldEffects.Metrics metrics) {
-    static final @NonNull ContextKey<LivingFrame> MODEL = new ContextKey<>(new ResourceLocation("neigeengine", "living_model"));
-    static final @NonNull ContextKey<Quaternionf> SEAT = new ContextKey<>(new ResourceLocation("neigeengine", "seat"));
+    static final @NonNull ContextKey<LivingFrame> MODEL = new ContextKey<>(
+        ResourceLocations.fromNamespaceAndPath("neigeengine", "living_model"));
+    static final @NonNull ContextKey<Quaternionf> SEAT = new ContextKey<>(
+        ResourceLocations.fromNamespaceAndPath("neigeengine", "seat"));
 
     record Hand(@NonNull LivingEntity owner, @NonNull ItemStack stack, @NonNull ItemDisplayContext display,
                 @NonNull Matrix4f transform) {}

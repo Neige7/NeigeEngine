@@ -147,6 +147,9 @@ def aliases = [
     '.setScreenAndShow(': '.setScreen(',
     '.getPlainTextName()': '.getName().getString()',
     'Math.clamp(': 'pers.neige.engine.client.platform.Numbers.clamp(',
+    'Identifier.fromNamespaceAndPath(': 'pers.neige.engine.client.platform.ResourceLocations.fromNamespaceAndPath(',
+    'Identifier.parse(': 'pers.neige.engine.client.platform.ResourceLocations.parse(',
+    'Identifier.withDefaultNamespace(': 'pers.neige.engine.client.platform.ResourceLocations.withDefaultNamespace(',
 ]
 def shared = tasks.register('sharedClient', Sync) {
     inputs.file(file('shared-client.gradle'))

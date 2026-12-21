@@ -7,6 +7,7 @@
 - 阅读[快速开始](../../../../docs/getting-started.md)、[版本对照](../../../../docs/compatibility-1201.md)和[源码导航](../../../../docs/source-guide.md)。先查仓库根 `build.gradle` 的 `buildAll`、`build1201`、`buildBoth`。Windows 用 `gradlew.bat`，以 JDK 25 驱动。Java 17 是 1.20.1 游戏和后端的运行目标。Velocity 插件使用 Java 25。
 - 看[架构](../../../../docs/architecture.md)。服务端入口 `server-plugin:NeigeEnginePlugin#onEnable`、`server-plugin:NeigeEnginePlugin#onDisable`。两个版本共享 `server-plugin/src/main`，平台实现分别在 `server-plugin:platform.ServerAccess` 的 `src/modern` 与 `server-1201:platform.ServerAccess`。Paper/Folia 26.3 共享安装包。1.20.1 的验证范围是 Paper。
 - 客户端从 `client-mod:client.NeigeEngineMod` 追到 `client-mod:client.ClientBootstrap#register` 和 `client-1201:client.ClientBootstrap#register`。读 `client-1201/shared-client.gradle` 的排除、同路径覆盖和名称转换。Forge 的事件、Mixin、世界快照和顶点绑定需要核对本地覆盖。`legacy-shared/java17.gradle` 控制字节码，`legacy-shared/forge.gradle` 控制发行映射。
+- Forge 47.3.0 缺少 `ResourceLocation` 的 `fromNamespaceAndPath`、`parse` 和 `withDefaultNamespace`。Forge 覆盖类用 `client-1201:client.platform.ResourceLocations`，共享源码中的 `Identifier` 调用由 `client-1201/shared-client.gradle` 转换。检查最终 Forge JAR 对这些方法的引用归属，再用旧版和构建基线验证启动、握手和纹理加载。
 - 配置和管理命令查[服务端配置](../../../../docs/server-configuration.md)，读 `server-plugin:NeigeEnginePlugin#onCommand`、`server-plugin:NeigeEnginePlugin#reloadResources`、`server-plugin:config.ConfigFolder#installAll` 和 `server-plugin:config.ConfigFolder#loadPresets`。区分 `config.yml`、`gui/` 第一层和递归多文件目录。各专属目录补全预设类型，只有 `effect-extensions/` 使用自定义类型。区分目录不存在和目录存在但为空，重载失败核对原有定义是否仍可用。
 
 ## 握手、连接与资源
