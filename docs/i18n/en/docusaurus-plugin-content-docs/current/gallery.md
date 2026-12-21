@@ -4,6 +4,28 @@ These 854 × 480 captures come from clients connected to an isolated test server
 
 For a one-file project, try the [before and after menu example](first-menu.md#check-both-sides).
 
+## Sunfall · The Amber Gate
+
+![A pixel knight and the Amber Gate on the NeigeEngine title screen](../../../../images/sunfall-banner-en.png)
+
+We captured this sequence on **Paper 26.3 with NeoForge 26.3**. The banner is a crop of the title menu. The four scenes below are full client screenshots. We made the artwork and layouts for this demo. A fresh install uses the default examples.
+
+![Four armor slots beside Kael's inventory and hotbar](../../../../images/sunfall-inventory-en.png)
+
+**Pack for the journey.** The four slots on the left show the player's equipped armor. The first three rows on the right use `player_9` through `player_35`. The bottom row uses `player_0` through `player_8`. Items and stack counts come from [live inventory slots](gui-schema.md#slot-mapping-and-interaction). The currency, stats and capacity label use sample values.
+
+![An illustrated island map with the Amber Gate selected and a Track route button](../../../../images/sunfall-atlas-en.png)
+
+**Choose a destination.** The island and dotted trail are a [menu texture](gui-schema.md#layout-colors-textures-and-media). Clicking **Track route** runs `navigate-style: guide 0.5 164 -11.5 1`. Replace the first three numbers with a destination in your world.
+
+![A cyan path, an orange arrow and a heading indicator 28 blocks from the gate](../../../../images/sunfall-route-en.png)
+
+**Follow the road.** Close the map to see the cyan line trace walkable ground. The orange arrow points along the next segment. [Navigation](navigation.md) stops on arrival. The [restyled hotbar](native-gui.md) still shows the player's items and current selection.
+
+![The Amber Warden with seven health bars left, the combat HUD and the hotbar](../../../../images/sunfall-warden-en.png)
+
+**Face the warden.** The boss starts with 200 HP split across ten bars. At 133 HP, the counter reads `x7` and the current bar holds 13 HP. The skill keys illustrate a [HUD layout](overlays.md). The [boss bar](health-bars.md) tracks the entity's health.
+
 ## Two navigation cues
 
 ![Forge 1.20.1 route, direction arrow and remaining distance](../../../../images/forge-navigation.png)

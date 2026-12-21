@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.0.6](../server-plugin/src/main/resources/migrations/1.0.6.md)** [实机图鉴](gallery.md)新增余晖王庭的中英文界面。默认资源不变，无需手动迁移。
+
 **[1.0.5](../server-plugin/src/main/resources/migrations/1.0.5.md)** 点击导航栏或首页的 GitHub 即可打开项目仓库。无需手动迁移。
 
 **[1.0.4](../server-plugin/src/main/resources/migrations/1.0.4.md)** 新增英文手册和 README，中文仍是默认语言。自建文档站请一起发布根目录和 `en/`，游戏配置与数据无需迁移。

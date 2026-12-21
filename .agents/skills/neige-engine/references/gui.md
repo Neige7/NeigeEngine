@@ -15,6 +15,7 @@
 
 ## 槽位与原版界面
 
+- [余晖王庭实机图](../../../../docs/gallery.md#余晖王庭--琥珀之门)可对照背包、任务地图、导航和首领 HUD。复刻时分开核对底图、槽位映射、导航动作与实体血量。截图里的金币、属性、容量文字和技能键是演示内容，需接入自己的数据和动作。
 - [存储和事件](../../../../docs/storage.md)。`server-plugin:storage.SlotStorage#loadUser`、`server-plugin:storage.SlotStorage#saveUser`、`server-plugin:storage.SlotContainer#applyBatch` 管理命名容器。查 `server-plugin:manager.GuiSlots#interact`、`server-plugin:manager.GuiSlots#drag`、`server-plugin:manager.GuiSlots#commit`。复核光标、玩家槽和命名槽总量、锁、取消、回滚和持久化。
 - 自定义点击监听 `server-plugin:event.SlotClickEvent`、`server-plugin:event.SlotClickedEvent`，涉及多个目标看 `server-plugin:event.SlotInteractionEvent`、`server-plugin:event.SlotSnapshot`。写入前后另有 `server-plugin:event.SlotChangeEvent`、`server-plugin:event.SlotChangedEvent`。拖拽检查全部目标。附属从 `server-plugin:api.EnginePlayer#slotsReady` 开始。切勿只依赖原版背包点击事件。
 - [原版覆盖](../../../../docs/native-gui.md)。`common:common.gui.GuiTargetData`、`client-mod:client.gui.interfaceview.InterfaceManager#findTarget`、`client-mod:client.gui.interfaceview.NativeLayout`、`client-mod:client.gui.interfaceview.NativeSurface`。检查 target 类型与优先级、replace、原版槽号、原版操作包和菜单有效性。聊天、快捷栏、加载、复活另看两端对应 Mixin。覆盖原版容器不改变后端菜单所有权。

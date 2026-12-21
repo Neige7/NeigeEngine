@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.0.6](../../../../../server-plugin/src/main/resources/migrations/1.0.6.md)** adds the Sunfall sequence to the [in-game gallery](gallery.md) in both languages. Default resources are unchanged. No migration is required.
+
 **[1.0.5](../../../../../server-plugin/src/main/resources/migrations/1.0.5.md)** adds a GitHub link to the navigation bar and homepage. No migration is required.
 
 **[1.0.4](../../../../../server-plugin/src/main/resources/migrations/1.0.4.md)** adds an English manual and README. Simplified Chinese remains the default. Publish the root and `en/` together. No game configuration or data migration is required.

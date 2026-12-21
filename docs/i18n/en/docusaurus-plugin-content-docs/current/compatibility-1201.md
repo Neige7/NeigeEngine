@@ -8,11 +8,11 @@ Choose one backend plugin and one mod for the same Minecraft version from [GitHu
 
 | Platform | Release asset | Directory |
 | --- | --- | --- |
-| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.5.jar` | Backend `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.5.jar` | Client `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.5.jar` | Backend `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.5.jar` | Client `mods/` |
-| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.5.jar` | Proxy `plugins/` |
+| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.6.jar` | Backend `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.6.jar` | Client `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.6.jar` | Backend `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.6.jar` | Client `mods/` |
+| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.6.jar` | Proxy `plugins/` |
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
 
