@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
+import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 final class SceneSound extends AbstractTickableSoundInstance {
@@ -19,7 +20,7 @@ final class SceneSound extends AbstractTickableSoundInstance {
     int updates;
 
     SceneSound(@NonNull NbtCompound config) {
-        super(SoundEvent.createVariableRangeEvent(ResourceLocation.parse(config.getString("sound", ""))),
+        super(SoundEvent.createVariableRangeEvent(ResourceLocations.parse(config.getString("sound", ""))),
             SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
         volume = (float) pers.neige.engine.client.platform.Numbers.clamp(config.getDouble("volume", 1), 0, 4);
         pitch = (float) pers.neige.engine.client.platform.Numbers.clamp(config.getDouble("pitch", 1), 0.5, 2);
