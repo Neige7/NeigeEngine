@@ -213,6 +213,52 @@ class NavigationRouteOracleTest {
     }
 
     @Test
+    void shorterApproachesToTheSameLandingDoNotUseUpTheBudget() {
+        val rows = new String[13];
+        for (int z = 0; z < rows.length; z++) {
+            val row = ".".repeat(31).toCharArray();
+            if (z >= 3 && z <= 9) row[5] = '#';
+            if (z >= 1 && z <= 11) row[27] = '#';
+            rows[z] = new String(row);
+        }
+        val grid = new Grid(rows);
+        val start = new Cell(2, 1, 6);
+        val goal = new Cell(29, 1, 6);
+        val route = new NavigationRoute();
+        route.update(start, goal, 27, 0.25, grid);
+        assertEquals(39, check(route, grid, start, goal));
+        assertTrue(route.visits <= 384);
+    }
+
+    @Test
+    void aLevelDetourCanTurnBeforeTheWallWithoutAddingSteps() {
+        val grid = new Grid(".....", "..#..", "..#..", "..#..", ".....");
+        val start = new Cell(0, 1, 2);
+        val goal = new Cell(4, 1, 2);
+        val route = new NavigationRoute();
+        route.update(start, goal, 4, 0.25, grid);
+        assertEquals(8, check(route, grid, start, goal));
+        int turns = 0;
+        for (int i = 2; i < route.points.size(); i++) {
+            val a = route.points.get(i - 2);
+            val b = route.points.get(i);
+            if (a.x() != b.x() && a.z() != b.z()) turns++;
+        }
+        assertEquals(2, turns);
+    }
+
+    @Test
+    void removingATurnMustNotAddAClimbEarlierOnTheRoute() {
+        val grid = new Grid(".....", "..#..", "..#..", "1.#..", ".....");
+        val start = new Cell(0, 1, 2);
+        val goal = new Cell(4, 1, 2);
+        val route = new NavigationRoute();
+        route.update(start, goal, 4, 0.25, grid);
+        assertEquals(8, check(route, grid, start, goal));
+        assertTrue(route.points.stream().allMatch(point -> point.y() == 1));
+    }
+
+    @Test
     void theGoalItselfMustFitTheDequeueBudget() {
         val rows = new String[19];
         Arrays.fill(rows, ".".repeat(27) + "#....");

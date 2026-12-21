@@ -71,6 +71,7 @@ public final class Navigation {
     }
 
     private final @NonNull BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private @Nullable LevelChunk readChunk;
     private final @NonNull List<LevelChunk> chunks = new ArrayList<>();
     private @Nullable NavigationCommand destination;
     private @Nullable ClientLevel level;
@@ -177,7 +178,12 @@ public final class Navigation {
                 break;
             }
         }
-        route.update(start, goal, distance, dest.radius(), (x, y, z) -> inspect(world, x, y, z));
+        try {
+            route.update(start, goal, distance, dest.radius(), (x, y, z) -> inspect(world, x, y, z));
+        } finally {
+            // A chunk at the same coordinates can be replaced between ticks.
+            readChunk = null;
+        }
         if (route.status.equals("arrived")) {
             deactivate();
             return;
@@ -222,9 +228,12 @@ public final class Navigation {
     private @NonNull Block inspect(@NonNull ClientLevel level, int x, int y, int z) {
         cursor.set(x, y, z);
         if (!level.isInWorldBounds(cursor)) return Block.BLOCKED;
-        // Query the non-loading chunk cache directly to distinguish missing chunks.
-        val chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        if (chunk == null) return Block.UNKNOWN;
+        var chunk = readChunk;
+        if (chunk == null || chunk.getPos().x() != (x >> 4) || chunk.getPos().z() != (z >> 4)) {
+            chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            if (chunk == null) return Block.UNKNOWN;
+            readChunk = chunk;
+        }
         val state = chunk.getBlockState(cursor);
         // Powder snow looks empty without entity context, but leather boots can support a player on top.
         if (!state.getFluidState().isEmpty() || state.is(Blocks.POWDER_SNOW)) return Block.BLOCKED;

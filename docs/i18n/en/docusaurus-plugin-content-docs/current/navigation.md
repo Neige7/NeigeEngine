@@ -63,7 +63,8 @@ Arrival changes the client display only. Verify distance and quest state on the 
 
 ## Pathfinding limits
 
-- Four-direction client A* plans up to 160 steps including detours, with at most 384 dequeues including the destination. Straight routes check footholds ahead first. Obstacles reuse inspected segments and remaining budget to detour through available exits. Complex terrain can exhaust the budget before 160 steps.
+- The client uses four-way A* for up to 160 steps including detours. Each search processes at most 384 nodes, counting the start, the straight stretch and the destination. When a straight route is blocked, exits along that stretch remain available. A shorter approach to a queued foothold updates its entry, leaving more room to explore other branches. Complex terrain can still exhaust the budget.
+- Once it finds a shortest path, the client tries to reduce turns by joining adjacent footholds at the same height that it verified during this search. It accepts an alternative only if the step count stays the same, turns decrease and climbs do not increase. For instance, the line may lead sideways from the start to go around a wall. Routes never cut diagonally across corners. The fewest possible turns are not guaranteed.
 - Only loaded terrain is used. No chunk requests are sent. Distance, moving targets and route chunks are checked each tick. Withdrawal or replacement triggers replanning next tick. Failed routes retry every 20 ticks and can recover as players approach or chunks load.
 - Every 5 ticks check the current foothold and next 4 steps, rotating through 4–11 distant steps based on initial length. At the start a change near the end may take up to 75 ticks to detect. Deviation, lost support, target cell changes and obstructions trigger replanning.
 - One full-block step up or down is allowed after checking support, body, headroom and stride clearance. Dry vanilla upper slabs work at the level of adjacent full block tops only. No height changes on upper slabs. Waterlogged slabs, lower slabs and stairs are excluded. Overhead blockage hides the line until recalculation.
@@ -74,15 +75,15 @@ Arrival changes the client display only. Verify distance and quest state on the 
 
 On both backends test 65 loaded blocks, withdrawal and recovery, unloaded destination chunks at 160, excessive distance at 161, hazards and actual arrival after walking around a corner. Verify a full 160-step route offline with fixed terrain.
 
-Run `buildAll` with the project Wrapper. Compare small-map shortest distances with independent breadth-first search. Check dequeue limits, target movement, deviation and chunk recovery. Both backend courses send temporary terrain to one player without changing server blocks.
+Run `buildAll` with the project Wrapper. Compare small-map shortest distances with independent breadth-first search. Check the node budget, a two-wall detour, turns and climbs, target movement, deviation and chunk recovery. Both backend courses send temporary terrain to one player without changing server blocks.
 
 Inspect `neige-effects.navigation` and start and stop from both sides. Set a target 8 blocks away on flat ground, add a two-block-high wall and check the detour. Walk 3 blocks sideways to trigger replanning, then reach the target. Follow a local entity, move and unload it and switch servers. Verify cleanup.
 
 | Field | Expected |
 | --- | --- |
 | `status` | `idle` on start or server switch, `active` with route, `unreachable` on fallback, `arrived` on arrival, `stopped` after stop, `target-missing` on target loss |
-| `reason` | `too-far` for excessive minimum distance, `budget` for step or dequeue cap, `unknown` for unloaded terrain, `no-path` for known terrain without a route, otherwise `none` |
-| `visits` | Actual dequeues in the last search. Reuse adds none. Zero for excessive distance or invalid endpoints |
+| `reason` | `too-far` for excessive minimum distance, `budget` for step or node cap, `unknown` for unloaded terrain, `no-path` for known terrain without a route, otherwise `none` |
+| `visits` | Nodes processed in the last search, including straight stretches. Reuse adds none. Zero for excessive distance or invalid endpoints |
 | `target-x`, `target-y`, `target-z`, `distance` | Current target and distance from player |
 | `path-points`, `replans` | Node count and replans excluding the initial search |
 | `path`, `drawn-path` | Planned and last submitted cells including both endpoints. May differ briefly after replanning |

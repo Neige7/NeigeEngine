@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.0.7](../server-plugin/src/main/resources/migrations/1.0.7.md)** 更新客户端 Mod 后，[步行导航](navigation.md)会减少重复搜索，并尝试减少等长路线中的转弯。无需手动迁移。
+
 **[1.0.6](../server-plugin/src/main/resources/migrations/1.0.6.md)** [实机图鉴](gallery.md)新增余晖王庭的中英文界面。默认资源不变，无需手动迁移。
 
 **[1.0.5](../server-plugin/src/main/resources/migrations/1.0.5.md)** 点击导航栏或首页的 GitHub 即可打开项目仓库。无需手动迁移。

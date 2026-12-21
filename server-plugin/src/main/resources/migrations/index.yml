@@ -60,3 +60,12 @@ sunfall-gallery:
   summary: "手册新增余晖王庭的双语实机图，默认资源不变，无需手动迁移。"
   # 仅更新图鉴，无需生成迁移目录。
   critical: false
+
+# 客户端步行寻路优化。
+walking-navigation:
+  # 优化同时适用于两种客户端。
+  version: "1.0.7"
+  # 同样的目标可能出现不同的等长路线。
+  summary: "步行导航减少重复搜索，绕路时尝试减少转弯。更新客户端 Mod 即可生效，无需手动迁移。"
+  # 导航预设与存档不变。
+  critical: false

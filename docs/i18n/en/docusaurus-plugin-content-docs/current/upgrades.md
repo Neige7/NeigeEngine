@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.0.7](../../../../../server-plugin/src/main/resources/migrations/1.0.7.md)** improves [walking navigation](navigation.md) on updated clients. Searches avoid duplicate work and may find an equally short route with fewer turns. No manual migration is required.
+
 **[1.0.6](../../../../../server-plugin/src/main/resources/migrations/1.0.6.md)** adds the Sunfall sequence to the [in-game gallery](gallery.md) in both languages. Default resources are unchanged. No migration is required.
 
 **[1.0.5](../../../../../server-plugin/src/main/resources/migrations/1.0.5.md)** adds a GitHub link to the navigation bar and homepage. No migration is required.
