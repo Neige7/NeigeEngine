@@ -25,6 +25,7 @@ import static pers.neige.engine.client.effect.AnimationClip.vector;
 
 /** Box and per-face UVs. Coordinates are baked once in model pixels. */
 public final class BedrockModel implements EffectAsset {
+    private static final BedrockModelLimits LIMITS = BedrockModelLimits.read(System.getProperties());
     private static final float RAD = (float) (Math.PI / 180);
     private record Bone(@NonNull String name, @NonNull Vector3f pivot, @NonNull Vector3f rotation,
                         @NonNull List<float[]> cubes, @NonNull List<Bone> children) {}
@@ -42,28 +43,27 @@ public final class BedrockModel implements EffectAsset {
     BedrockModel(@NonNull NbtCompound config) throws IOException {
         texture = Identifier.parse(config.getString("texture", ""));
         scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
-        val geometry = EffectAsset.read(config.getString("geometry", "")).getAsJsonArray("minecraft:geometry")
+        val resource = config.getString("geometry", "");
+        val geometry = EffectAsset.read(resource).getAsJsonArray("minecraft:geometry")
             .get(0).getAsJsonObject();
         val desc = geometry.getAsJsonObject("description");
         float width = number(desc.get("texture_width")), height = number(desc.get("texture_height"));
         if (width <= 0 || height <= 0) throw new IllegalArgumentException("Texture size");
+        val entries = geometry.getAsJsonArray("bones");
+        names = LIMITS.validate(resource, entries);
         val bones = new LinkedHashMap<String, Bone>();
-        int count = 0;
-        for (val item : geometry.getAsJsonArray("bones")) {
+        for (val item : entries) {
             val json = item.getAsJsonObject();
             val name = json.get("name").getAsString();
             val bone = new Bone(name, vector(json.get("pivot"), 0), vector(json.get("rotation"), 0),
                 new ArrayList<>(), new ArrayList<>());
-            if (bones.put(name, bone) != null || bones.size() > 256) throw new IllegalArgumentException("Bone count or name");
+            bones.put(name, bone);
             if (json.has("parent")) parents.put(name, json.get("parent").getAsString());
             if (!json.has("cubes")) continue;
             for (val cube : json.getAsJsonArray("cubes")) {
-                if (++count > 2048) throw new IllegalArgumentException("Cube limit");
                 bone.cubes.add(bake(cube.getAsJsonObject(), width, height));
             }
         }
-        if (count == 0) throw new IllegalArgumentException("No cubes");
-        names = Set.copyOf(bones.keySet());
         for (val bone : bones.values()) {
             val parent = parents.get(bone.name);
             if (parent == null) roots.add(bone);
@@ -74,7 +74,7 @@ public final class BedrockModel implements EffectAsset {
                 if (++n > 64) throw new IllegalArgumentException("Cyclic or deep skeleton");
             }
         }
-        for (val item : geometry.getAsJsonArray("bones")) {
+        for (val item : entries) {
             val json = item.getAsJsonObject();
             if (!json.has("locators")) continue;
             val chain = new ArrayList<Bone>();
