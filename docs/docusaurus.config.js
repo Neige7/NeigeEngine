@@ -6,6 +6,7 @@ const {version} = require('./scripts/version');
 generate();
 const include = manual.flatMap(group => group.items.map(item => (item.id || item) + '.md'));
 const siteIcon = 'img/neige-engine.jpg';
+const repositoryUrl = 'https://github.com/Neige7/NeigeEngine';
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
@@ -26,7 +27,7 @@ module.exports = {
       en: {label: 'English'},
     },
   },
-  customFields: {version},
+  customFields: {version, repositoryUrl},
   presets: [['classic', {
     blog: false,
     docs: {
@@ -55,6 +56,7 @@ module.exports = {
         {type: 'doc', docId: 'gallery', label: '实机图鉴'},
         {type: 'doc', docId: 'server-api', label: '开发接口'},
         {type: 'doc', docId: 'upgrades', label: 'v' + version, position: 'right'},
+        {href: repositoryUrl, label: 'GitHub', position: 'right'},
         {type: 'localeDropdown', position: 'right'},
         {type: 'search', position: 'right'},
       ],

@@ -71,6 +71,7 @@ export default function Home() {
               <div className={styles.actions}>
                 <Link to="/getting-started/">{translate({message: '安装与启动'})} <span aria-hidden="true">→</span></Link>
                 <Link to="/first-menu/">{translate({message: '制作第一个菜单'})}</Link>
+                <Link href={siteConfig.customFields.repositoryUrl}>GitHub <span aria-hidden="true">↗</span></Link>
               </div>
               <Link className={styles.versions} to="/compatibility-1201/">{translate({message: '26.3 NeoForge　/　1.20.1 Forge 功能对照 ↗'})}</Link>
               <div className={styles.community}>{translate({message: '交流 QQ 群'})} <strong>1136761585</strong>　·　<Link to="/source-guide/">{translate({message: '向自己的 Agent 提问'})}</Link></div>
