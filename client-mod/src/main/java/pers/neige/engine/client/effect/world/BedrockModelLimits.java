@@ -19,7 +19,7 @@ record BedrockModelLimits(int bones, int cubes) {
             limit(properties, "neigeengine.bedrock.maxCubes", 2048, 8192));
     }
 
-    private static int limit(@NonNull Properties properties, @NonNull String key, int fallback, int maximum) {
+    static int limit(@NonNull Properties properties, @NonNull String key, int fallback, int maximum) {
         val value = properties.getProperty(key);
         if (value == null) return fallback;
         try {

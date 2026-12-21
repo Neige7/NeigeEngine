@@ -826,11 +826,14 @@ public final class WorldEffects {
 
     private @Nullable Instance attachment(@NonNull Instance value, @NonNull AnimationClip.Cue cue, int attached) {
         val data = catalog.getCompound(cue.effect());
-        if (data == null || !cue.type().equals(data.getString("type", "")) || attached >= 16) return null;
+        if (data == null || !cue.type().equals(data.getString("type", ""))) return null;
+        val limits = BedrockEventLimits.CLIENT;
+        if (attached >= limits.perModel()) return null;
         try {
             if (!cue.locator().isEmpty() && !(value.asset instanceof BedrockModel)) return null;
-            for (val root : instances.values()) if (root != value) attached += root.children.size();
-            if (attached >= 32) return null;
+            int active = attached;
+            for (val root : instances.values()) if (root != value) active += root.children.size();
+            if (!limits.accepts(cue.type(), attached, active)) return null;
             if (!cue.type().equals("sound") && factories.get(cue.type()) == null) return null;
             return instance(cue.effect(), data, new NbtCompound(),
                 Math.clamp(data.getInt("duration-ticks", 60), 1, 72000), cue.locator());

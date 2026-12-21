@@ -196,7 +196,7 @@ Bone `locators` accept three-value offsets or objects with `offset` and `rotatio
 }
 ```
 
-`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle position and orientation use the same bone transform per frame. Event clips last 0.05–3600 seconds and support up to 128 events. Damage and item decisions stay on the server.
+`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle position and orientation use the same bone transform per frame. Event clips last 0.05–3600 seconds and support up to 128 events by default. Damage and item decisions stay on the server.
 
 ## Asset formats and limits
 
@@ -210,7 +210,19 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 
 See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Numeric motion and animation values run no MoLang, JEXL or Aria. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
 
-Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+Each client supports 128 primary instances, including up to 16 additional scene instances. By default, animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+
+### Bedrock animation event limits
+
+Set any of these **client JVM arguments** in the launcher and restart. Invalid values fall back to the corresponding default. Presets and resource packs cannot raise these limits.
+
+| Example argument | Scope | Accepted integers | Default |
+| --- | --- | --- | --- |
+| `-Dneigeengine.bedrock.maxAnimationEvents=256` | Particle and sound events per clip | 1–512 | 128 |
+| `-Dneigeengine.bedrock.maxParticleChildrenPerModel=32` | Simultaneous children per parent | 1–512 | 16 |
+| `-Dneigeengine.bedrock.maxParticleChildren=64` | Simultaneous animation children across the client | 1–1024 | 32 |
+
+Clips above the event limit fail to parse. Each array element at a timestamp counts separately. During playback both active limits apply. Particles and sounds share the counts, and only particles can use the extra slots. Higher limits can increase simulation and rendering costs, especially with many models or long-lived emitters.
 
 ### Bedrock model complexity limits
 

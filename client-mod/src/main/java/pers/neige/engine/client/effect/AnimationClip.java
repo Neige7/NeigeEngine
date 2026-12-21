@@ -13,6 +13,7 @@ import lombok.NonNull;
 import lombok.val;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import pers.neige.engine.client.effect.world.BedrockEventLimits;
 
 /** Numeric Bedrock channels, compiled once. Sampling never parses JSON or expressions. */
 public record AnimationClip(float duration, boolean loop, @NonNull Map<String, Channels> bones,
@@ -43,7 +44,7 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
     }
 
     private static void readCues(@NonNull JsonObject data, @NonNull String type, float duration,
-                                 @NonNull List<Cue> cues) {
+                                 @NonNull List<Cue> cues, int maximum) {
         val events = data.getAsJsonObject(type + "_effects");
         if (events == null) return;
         for (val entry : events.entrySet()) {
@@ -56,7 +57,8 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
             for (val row : rows) {
                 val event = row.getAsJsonObject();
                 val id = event.get("effect").getAsString();
-                if (id.isBlank() || cues.size() >= 128) throw new IllegalArgumentException("Invalid animation event");
+                if (id.isBlank()) throw new IllegalArgumentException("Invalid animation event");
+                if (cues.size() >= maximum) throw new IllegalArgumentException("Animation event limit=" + maximum);
                 cues.add(new Cue(Math.round(time * 1000000d), type, id,
                     event.has("locator") ? event.get("locator").getAsString() : ""));
             }
@@ -120,6 +122,10 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
     }
 
     public static @NonNull AnimationClip parse(@NonNull JsonObject data) {
+        return parse(data, BedrockEventLimits.CLIENT.events());
+    }
+
+    static @NonNull AnimationClip parse(@NonNull JsonObject data, int maximum) {
         float duration = number(data.get("animation_length"));
         if (duration <= 0) throw new IllegalArgumentException("Invalid animation length");
         val channels = new HashMap<String, Channels>();
@@ -130,8 +136,8 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
                 track(node.get("position"), 0), track(node.get("scale"), 1)));
         }
         val cues = new ArrayList<Cue>();
-        readCues(data, "particle", duration, cues);
-        readCues(data, "sound", duration, cues);
+        readCues(data, "particle", duration, cues, maximum);
+        readCues(data, "sound", duration, cues, maximum);
         cues.sort(Comparator.comparingLong(Cue::micros));
         return new AnimationClip(duration, data.has("loop") && data.get("loop").getAsBoolean(),
             Map.copyOf(channels), List.copyOf(cues));
