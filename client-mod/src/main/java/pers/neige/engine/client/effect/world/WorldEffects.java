@@ -283,6 +283,8 @@ public final class WorldEffects {
     }
 
     public void describeAssets(@NonNull JsonObject data) {
+        data.addProperty("blockbench-atlases", BlockbenchAtlas.count());
+        data.addProperty("blockbench-pixels", BlockbenchAtlas.pixels());
         data.addProperty("entity-models", entityModels.size());
         data.addProperty("scene-sounds", SceneSound.managed);
         BedrockParticles.describeTextures(data);
@@ -393,10 +395,11 @@ public final class WorldEffects {
         val preset = presets.getCompound(id);
         if (preset == null || selected != null && !"model".equals(preset.getString("type", ""))
             || !(resolve(id, preset) instanceof BedrockModel model)
-            || Minecraft.getInstance().getResourceManager().getResource(model.texture()).isEmpty()
+            || !model.available()
             || (selected == null ? !makeRoom() : instances.size() >= BlockModelIndex.MAX_INSTANCES)) return false;
         catalog = presets;
         val instance = new BlockInstance(id, model, preset, pos, chunk, replace);
+        instance.owner = assets.retain(model);
         instance.selected = selected;
         start(instance);
         if (instance.mask != null) instance.mask.publish(true);
@@ -532,6 +535,7 @@ public final class WorldEffects {
             if (!makeRoom()) throw new IllegalStateException("Model limit");
             catalog = presets;
             val actor = new LivingModel(parts[1], model, preset, request, entity);
+            actor.owner = assets.retain(model);
             start(actor);
             instances.put(target, actor);
             return true;
@@ -625,6 +629,7 @@ public final class WorldEffects {
                 val actor = new LivingModel(id, model, preset, request, mob);
                 actor.selected = match;
                 if (!makeRoom()) break;
+                actor.owner = assets.retain(model);
                 start(actor);
                 instances.put(match.target(), actor);
             } catch (IOException | RuntimeException failure) {
@@ -657,7 +662,9 @@ public final class WorldEffects {
             if (asset instanceof BedrockParticles) {
                 assets.removeIf(old -> old instanceof BedrockParticles particles && !particles.used());
             }
-            assets.put(id, registration, asset, registration.onRelease());
+            if (asset instanceof BedrockModel model && model.atlas() != null) {
+                assets.put(id, registration, asset, ignored -> model.atlas().release());
+            } else assets.put(id, registration, asset, registration.onRelease());
         }
         return asset;
     }
@@ -755,8 +762,7 @@ public final class WorldEffects {
         if (instance.owner != null && instance.owner.retired()) throw new IllegalStateException("Effect factory retired");
         val asset = resolve(instance.id, instance.preset);
         if (instance.owner != null && instance.owner.retired()) throw new IllegalStateException("Effect factory retired");
-        if (instance instanceof BlockInstance && (!(asset instanceof BedrockModel model)
-            || Minecraft.getInstance().getResourceManager().getResource(model.texture()).isEmpty())) {
+        if (instance instanceof BlockInstance && (!(asset instanceof BedrockModel model) || !model.available())) {
             throw new IllegalArgumentException("Missing block model");
         }
         val clip = asset.clip(instance.clipName);
@@ -1035,6 +1041,9 @@ public final class WorldEffects {
     private static @NonNull JsonObject describe(@NonNull Instance value) {
         val item = new JsonObject();
         item.addProperty("id", value.id);
+        if (value.asset instanceof BedrockModel model) {
+            item.addProperty("model-format", model.atlas() == null ? "bedrock" : "blockbench");
+        }
         item.addProperty("locator", value.locator);
         item.addProperty("age", value.age);
         if (value.actorStates != null) value.actorStates.describe(item);

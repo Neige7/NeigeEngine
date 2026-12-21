@@ -1,3 +1,15 @@
+# Blockbench 自由模型，含三角网格、立方体、两张贴图和内嵌动画。
+prism:
+  # 指向自由模型工程，使用工程内嵌的 PNG。
+  geometry: neigeengine:models/prism.bbmodel
+  # 内嵌动作名，另有 pulse 和 slash。
+  clip: spin
+  # 持续时间，单位为游戏刻。
+  duration-ticks: 120
+  # 与观察者的距离，单位为方块。
+  distance: 3
+  # 将模型中心对齐视线。
+  offset-y: -0.25
 # 两层骨骼的悬浮晶体。
 crystal:
   # 持续时间，单位为游戏刻。

@@ -4,6 +4,10 @@
 
 ## 选择子系统
 
+两端的 [Blockbench 自由模型](../../../../docs/effects.md#blockbench) 由 `client-mod:client.effect.world.BedrockModel` 按 `geometry` 的 `.bbmodel` 后缀分派。先核对 `meta.model_format=free` 和 4.x/5.x 版本，再查 `client-mod:client.effect.world.blockbench.BlockbenchProject` 的层级、`client-mod:client.effect.world.blockbench.Geometry` 的网格与 UV、`client-mod:client.effect.world.blockbench.TextureSheet` 的贴图资源、`client-mod:client.effect.world.blockbench.Animations` 的 UUID 与关键帧。4.x 的动画位移 X、旋转 X/Y 需换向，5.x 的组定义与层级分离。不要执行工程表达式或读取作者电脑路径。
+
+样本见 `client-mod/src/main/resources/assets/neigeengine/models/prism.bbmodel`。使用内嵌 PNG 时省略 `texture`，外部 `animations` 覆盖同名动作。追踪 `client-mod:client.effect.world.BlockbenchAtlas` 和 `client-mod:client.effect.world.WorldEffects#resolve`，用多实体、隐藏组、物品图标、方块、切服、坏资源和连续换包验证。核对 `model-format`、实际像素和动画进度，移除缓存与在播实例后检查 `blockbench-atlases`、`blockbench-pixels` 归还。
+
 排查基岩模型加载时，先在客户端日志查 `Bedrock geometry` 和资源路径。两版共用 `client-mod:client.effect.world.BedrockModelLimits#read` 和 `client-mod:client.effect.world.BedrockModelLimits#validate`。默认每个模型 256 根骨骼、所有骨骼合计 2048 个立方体。按需设置客户端 JVM 的 `-Dneigeengine.bedrock.maxBones`（1–1024）和 `-Dneigeengine.bedrock.maxCubes`（1–8192），重启验证。单项无效只回退该项。重名、零立方体、循环或深度超过 64 层、定位器超过 512 个需修正资源。检查时用边界值和多一项的样本核对实际绘制及拒绝原因。
 
 - [相机](../../../../docs/camera.md)与[镜头草稿](../../../../docs/camera-drafts.md)。查 `cameras/`、`common:common.network.CameraCommand`、`client-mod:client.effect.camera.CameraDirector#command`、`client-mod:client.effect.camera.CameraPath` 和 `client-mod:client.effect.camera.CameraTrack`。位置、朝向、视场和时间分别验证。导出与载入查 `client-mod:client.effect.camera.CameraDraftFiles#export`、`client-mod:client.effect.camera.CameraDraftFiles#load`、`client-mod:client.effect.camera.CameraDirector#confirm`。覆盖测试不要碰玩家正式草稿。

@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.9
+# NeigeEngine 1.1.0
 
 **简体中文** · [English](README.en.md)
 
@@ -7,6 +7,8 @@
 [中文手册](docs/README.md) · [快速安装](docs/getting-started.md) · [第一个菜单](docs/first-menu.md) · [实机图鉴](docs/gallery.md) · [Codex Skill](.agents/skills/neige-engine/SKILL.md) · [GPLv3](LICENSE)
 
 ![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
+
+两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 
 ## 安装
 

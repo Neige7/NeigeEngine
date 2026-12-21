@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.1.0](../../../../../server-plugin/src/main/resources/migrations/1.1.0.md)** adds [Blockbench Generic Models](effects.md#blockbench). Existing Bedrock assets need no manual migration. Update player clients before enabling the new format. On existing servers, add a separate preset using the example.
+
 **[1.0.9](../../../../../server-plugin/src/main/resources/migrations/1.0.9.md)** lets both clients adjust [Bedrock model limits](effects.md#bedrock-model-complexity-limits) with unchanged defaults. It also fixes a startup failure caused by missing `ResourceLocation` methods on some Forge 47.x builds. Update the client mod and restart the game. No manual migration is required.
 
 **[1.0.8](../../../../../server-plugin/src/main/resources/migrations/1.0.8.md)** adds `MySQLSaferModified-1.2.7.jar` to [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases). Keep your existing copy if you already have this version. No manual migration is required.

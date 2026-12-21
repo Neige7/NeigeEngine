@@ -57,7 +57,7 @@ final class LivingModel extends WorldEffects.Instance {
     }
 
     void validate(@NonNull BedrockModel model) {
-        if (Minecraft.getInstance().getResourceManager().getResource(model.texture()).isEmpty()) {
+        if (!model.available()) {
             throw new IllegalArgumentException("Missing model texture");
         }
         model.checkLocator(mainHand);

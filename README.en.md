@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.9
+# NeigeEngine 1.1.0
 
 [简体中文](README.md) · **English**
 
@@ -7,6 +7,8 @@
 [English manual](https://neige7.github.io/NeigeEngine/en/) · [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [First menu](docs/i18n/en/docusaurus-plugin-content-docs/current/first-menu.md) · [Gallery](docs/i18n/en/docusaurus-plugin-content-docs/current/gallery.md) · [Codex skill](.agents/skills/neige-engine/SKILL.md#english) · [GPLv3](LICENSE)
 
 ![A navigation arrow and ground route on Forge 1.20.1](docs/images/forge-navigation.png)
+
+Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 
 ## Installation
 

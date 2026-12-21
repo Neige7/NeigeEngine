@@ -23,7 +23,8 @@ function sources(id) {
   }
   if (id === 'geometry' || id === 'emitters') {
     const dirs = id === 'geometry' ? ['models', 'animations'] : ['particles'];
-    return dirs.flatMap(dir => files(client + dir, '.json').map(name => client + dir + '/' + name));
+    return dirs.flatMap(dir => [...files(client + dir, '.json'), ...files(client + dir, '.bbmodel')]
+      .map(name => client + dir + '/' + name));
   }
   return files(server + id, '.yml').map(name => server + id + '/' + name);
 }
@@ -70,7 +71,7 @@ function writePage(id, title, guide, list, en) {
     if (migration) {
       text.push(data.replace(/^(#+) /gm, '##$1 '));
     } else {
-      const language = file.endsWith('.json') ? 'json' : 'yaml';
+      const language = file.endsWith('.yml') ? 'yaml' : 'json';
       if (language === 'json') JSON.parse(data);
       text.push('`' + name + '`', '```' + language + '\n' + data + '\n```');
     }

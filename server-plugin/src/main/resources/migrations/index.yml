@@ -87,3 +87,12 @@ client-models-and-forge:
   summary: "两版客户端均可按需调整基岩模型上限，修复部分 Forge 47.x 客户端启动失败。更新客户端 Mod 即可生效，无需手动迁移。"
   # 协议和配置未变，无需生成迁移目录。
   critical: false
+
+# 两个客户端均可直接加载 Blockbench 自由模型。
+blockbench-projects:
+  # 对应的发布版本。
+  version: "1.1.0"
+  # 启用新格式前提醒管理员更新客户端。
+  summary: "新增 Blockbench 4.x、5.x 自由模型支持。使用 .bbmodel 前请更新玩家的客户端 Mod，已有基岩模型无需手动迁移。"
+  # 仅增加可选资源格式，无需生成迁移目录。
+  critical: false

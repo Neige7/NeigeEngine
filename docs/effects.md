@@ -155,7 +155,7 @@ change-animation:
 所有类型使用 `duration-ticks`，范围为 1 到 72000，默认 60。世界特效通过 `distance` 设置初始前向距离，默认 3。可用 `offset-x`、`offset-y`、`offset-z` 设置世界坐标偏移。
 
 - **camera** 使用 `fov-scale`、`yaw`、`pitch`、`roll`、`shake`、`fade-ticks` 和第三人称 `distance`。角度相对当前相机，淡入淡出使用平滑插值。主动停止立即复原，不改玩家朝向或选项。
-- **model** 使用 `geometry`、`texture`、可选的 `animations`、`clip` 和 `scale`。按每方块 16 个模型像素计算，附加模型不改变碰撞箱，也不隐藏原实体。
+- **model** 使用 `geometry`、`texture`、可选的 `animations`、`clip` 和 `scale`。[自由模型](#blockbench)可内嵌贴图和动作。按每方块 16 个模型像素计算，附加模型不改变碰撞箱，也不隐藏原实体。
 - **particle** 的 `particle` 指向粒子 JSON。发射器使用自己的材质，面片始终朝向玩家相机。
 - **sprite** 使用 `texture` 显示单张图，也可用 `frames` 指定 1 到 256 张有序贴图。`frame-ticks` 默认为 2，`loop` 默认为 true，关闭循环就停在最后一帧。面片朝向镜头，`width`、`height` 以方块计，`roll` 以度计。
 - **sound** 的 `sound` 填声音事件标识，例如 `minecraft:block.amethyst_block.chime`。走游戏的玩家声音分类，音量 `volume` 取 0 到 4，音高 `pitch` 取 0.5 到 2。默认播放一次，设 `loop: true` 后可循环到实例停止。声音随实体或骨骼定位器更新位置。
@@ -207,6 +207,41 @@ change-animation:
 定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。资源中的运动和动画数值不执行 MoLang、JEXL 或 Aria。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
 
 每个客户端同时最多 128 个主实例，其中附加场景最多 16 个。合计 32 个动画子效果，每个主实例最多 16 个子效果。超出子效果额度会跳过新事件。每个发射器最多 256 个粒子。距离相机超过 128 方块的附加实例跳过绘制。[替换生物外观](living-models.md)使用原版生物的可见范围，资源失效时恢复原版外观。
+
+### Blockbench
+
+1.1.0 起，26.3 和 1.20.1 均可直接读取 Blockbench 4.x、5.x 的**自由模型（Generic Model）**。在 Blockbench 里新建自由模型，给需要做动作的组命名，导入 PNG，在动画面板创建动作。启用嵌入贴图后将工程保存为普通、未压缩的 `.bbmodel`。请先确认工程类型是 `free`，其他工程也用同一扩展名。版本区别见 [Blockbench 的格式说明](https://blockbench.net/wiki/docs/bbmodel/)。
+
+**先试内置样例**。新装服务器有 [prism 预设](../server-plugin/src/main/resources/models/example.yml)和 [prism.bbmodel 工程](../client-mod/src/main/resources/assets/neigeengine/models/prism.bbmodel)。在现有客户端按键动作中写 `play-effect: prism`，再用 `animate-model: prism pulse` 切换动作，`stop-effect: prism` 停止。升级时如果没有此预设，复制示例中的 `prism` 段到独立文件即可。
+
+![1.20.1 中蓝色三角网格与环绕的金色晶体](./images/blockbench-prism.png)
+
+在 Forge 1.20.1 中，测试服下发了同一模型的 4.10 工程。蓝色晶体使用内嵌贴图，金色环绕部件使用工程旁的 `amber.png`。如果只看到一种颜色，先检查每个面的贴图索引和外置 PNG 路径。
+
+![26.3 中盔甲架、手持物品和快捷栏使用同一自由模型](./images/blockbench-equipment.png)
+
+在 NeoForge 26.3 中，内置 5.x 工程通过[物品模型规则](item-models.md)同时显示在盔甲架、玩家手中和快捷栏上。可以为各视角单独调整缩放和偏移。
+
+**使用自己的工程**。把 `wings.bbmodel` 放在 `plugins/NeigeEngine/resources/assets/neigeengine/models/`，再新建 `plugins/NeigeEngine/models/wings.yml`。如果工程没有动作，删去 `clip`。
+
+```yaml
+# 可供场景、生物、物品或方块引用的预设名称。
+wings:
+  # 从资源包读取完整工程，推荐将 PNG 嵌入工程。
+  geometry: neigeengine:models/wings.bbmodel
+  # 填写工程中的动画名，大小写要一致。
+  clip: idle
+  # 每方块默认对应 16 个模型像素。
+  scale: 1.0
+```
+
+执行 `neigeengine resources reload` 和 `neigeengine reload`，等资源包应用后再触发。资源会分发到玩家电脑，发布前检查工程里的路径、备注、脚本和贴图授权。保留原件，在用于发布的副本上清理不希望公开的内容。
+
+- **贴图**。省略 `texture` 使用内嵌 PNG。未嵌入时按工程的 `relative_path` 查找同命名空间资源，缺少该字段时按贴图文件名查找。4.10 之前的相对路径按老格式计算。只使用小写资源路径，不读取电脑绝对路径或远程链接。显式设置 `texture` 会用指定 PNG 覆盖所有材质。未指定材质的面默认显示白色，空面不绘制。
+- **几何**。支持立方体、逐面 UV 与 90° 倍数旋转、盒式 UV、三角形和四边形网格。网格按面计算法线。多张 PNG 在加载时合成一张图集，各面的 UV 需落在所属贴图内。按每张贴图的 UV 尺寸计算，旧工程回退到全局分辨率。隐藏或关闭导出的组和元素不参与绘制。
+- **骨骼和动作**。组名作为骨骼名，要求唯一，保留 `$root`。定位器也要单独命名。可使用 `main-hand`、`off-hand`、`sit0` 等定位器约定和[动作层](living-models.md)。支持局部欧拉旋转、位移、缩放、双值关键帧、循环、线性和阶梯插值。Catmull-Rom 和贝塞尔曲线在加载时每段分成 64 份近似采样。非循环动作停在最后一帧。显式提供 `animations` 会合入外部基岩动作，同名时外部动作优先。声音和粒子事件按 `effect` 引用对应的引擎预设。
+- **使用范围**。把同一预设用于世界特效、[实体和挂件](living-models.md)、[物品 GUI 图标、装备、手持和方块](item-models.md)以及[导航箭头](navigation.md)。没有独立的自由模型 GUI 组件。请使用普通组骨骼、数值关键帧与静态 PNG。暂不支持骨骼蒙皮权重、全局旋转、四元数插值、PBR 和动画贴图。不执行工程脚本、时间线指令、MoLang 或外部音频路径。
+- **排错**。客户端日志搜索 `Blockbench model` 和工程路径。组和立方体沿用下方限制，三角面和四边面各计一个面，包含立方体在内总面数上限为立方体上限的 6 倍。每个工程不超过 16 MiB、64 层、512 个定位器、512 个动作、32,768 个关键帧及 131,072 个编译采样点。每个预设最多 32 张 PNG，合计不超过 16 MiB，图集单边最多 4096 像素、面积最多 8,388,608 像素。同时存活的图集合计最多 512 张、33,554,432 像素。另需满足[服务器资源限制](resources.md)。
 
 ### 基岩模型的复杂度上限
 

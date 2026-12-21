@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.1.0](../server-plugin/src/main/resources/migrations/1.1.0.md)** 新增 [Blockbench 自由模型](effects.md#blockbench)。无需手动迁移。已有基岩模型照常使用。启用新格式前先更新玩家客户端，已有配置可以按示例另建预设。
+
 **[1.0.9](../server-plugin/src/main/resources/migrations/1.0.9.md)** 两版客户端均可调整[基岩模型上限](effects.md#基岩模型的复杂度上限)，默认值不变。修复部分 Forge 47.x 客户端启动时找不到 `ResourceLocation` 方法的问题。更新客户端 Mod 后重启游戏，无需手动迁移。
 
 **[1.0.8](../server-plugin/src/main/resources/migrations/1.0.8.md)** 可直接从 [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases) 下载 `MySQLSaferModified-1.2.7.jar`。后端已安装同版时保留原文件，无需手动迁移。

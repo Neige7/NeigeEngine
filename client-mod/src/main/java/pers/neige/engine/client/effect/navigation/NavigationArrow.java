@@ -40,7 +40,7 @@ final class NavigationArrow {
         if (preset == null || !"model".equals(preset.getString("type", ""))) return BUILTIN;
         try {
             if (!(world.resolve(id, preset) instanceof BedrockModel model)
-                || Minecraft.getInstance().getResourceManager().getResource(model.texture()).isEmpty()) return BUILTIN;
+                || !model.available()) return BUILTIN;
             // Probe the actual bind pose once, including parent rotations, pivots and model scale.
             val shape = ModelProbe.measure(model);
             if (shape != null) return new NavigationArrow(id, model, shape);

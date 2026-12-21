@@ -91,7 +91,7 @@ Interrupting a transition preserves the current pose. Clearing a layer without a
 
 ## Model settings
 
-Use [numeric Bedrock geometry and animations](effects.md). The origin is at the feet and orientation follows the body. Add fields as needed.
+Use [numeric Bedrock geometry and animations](effects.md) or a [Blockbench Generic Model](effects.md#blockbench). Use group names for bones and locator names for held items and passengers. The origin is at the feet and orientation follows the body. Add fields as needed.
 
 ```yaml
 # Set true to hide the vanilla nameplate. Default follows game visibility.

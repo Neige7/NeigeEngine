@@ -159,7 +159,7 @@ These actions also work in GUI action lists on either side.
 All types use `duration-ticks` from 1 to 72000, default 60. World effects use `distance` for initial forward distance, default 3, with world offsets `offset-x`, `offset-y` and `offset-z`.
 
 - **camera** accepts `fov-scale`, `yaw`, `pitch`, `roll`, `shake`, `fade-ticks` and third-person `distance`. Angles are relative to the camera. Fades interpolate smoothly. Stopping restores immediately without changing player direction or options.
-- **model** uses `geometry`, `texture`, optional `animations`, `clip` and `scale`. One block equals 16 model pixels. Additional models preserve hitboxes and original entities.
+- **model** uses `geometry`, `texture`, optional `animations`, `clip` and `scale`. [Generic Models](#blockbench) can embed textures and clips. One block equals 16 model pixels. Additional models preserve hitboxes and original entities.
 - **particle** references particle JSON in `particle`. The emitter uses its own texture. Quads face the camera.
 - **sprite** uses one `texture` or 1–256 ordered `frames`. `frame-ticks` defaults to 2. `loop` defaults to true. Disabling it holds the last frame. Camera-facing quads use `width` and `height` in blocks and `roll` in degrees.
 - **sound** takes an event such as `minecraft:block.amethyst_block.chime` in `sound`. It uses the player audio category with `volume` 0–4 and `pitch` 0.5–2. It plays once by default or repeats with `loop: true` until stopped. Its position follows the entity or bone locator.
@@ -211,6 +211,41 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Numeric motion and animation values run no MoLang, JEXL or Aria. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
 
 Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+
+### Blockbench
+
+Since 1.1.0 both 26.3 and 1.20.1 can read **Generic Model** projects from Blockbench 4.x and 5.x. Start a Generic Model, name the groups that need animation, import PNGs and create an animation in the Animate tab. Embed the images and save a regular uncompressed `.bbmodel` project. Check that the model format is `free`. Other project types share the same file extension. See [Blockbench's format notes](https://blockbench.net/wiki/docs/bbmodel/).
+
+**Try the bundled model**. New installations have a [prism preset](../../../../../server-plugin/src/main/resources/models/example.yml) and [prism.bbmodel](../../../../../client-mod/src/main/resources/assets/neigeengine/models/prism.bbmodel). Use `play-effect: prism` in an existing client key action, switch with `animate-model: prism pulse` and stop with `stop-effect: prism`. On upgraded installations, copy just the `prism` section to its own file if the preset is missing.
+
+![Blue triangular mesh with orbiting amber shards on Forge 1.20.1](../../../../images/blockbench-prism.png)
+
+Here the test server sent a 4.10 version of the model to Forge 1.20.1. The blue crystal uses an embedded texture. The orbiting shards use `amber.png` next to the project. If you see only one color, check the face texture indices and the external PNG path.
+
+![The same model on an armor stand, in hand and in the hotbar on NeoForge 26.3](../../../../images/blockbench-equipment.png)
+
+On NeoForge 26.3, [item model rules](item-models.md) display the bundled 5.x project on an armor stand, in the player's hand and in the hotbar. Adjust scale and offsets separately for each view.
+
+**Load your project**. Put `wings.bbmodel` in `plugins/NeigeEngine/resources/assets/neigeengine/models/`. Create `plugins/NeigeEngine/models/wings.yml` as shown below. Omit `clip` for a static model.
+
+```yaml
+# Reusable scene, entity, item or block preset.
+wings:
+  # Load the project from the resource pack. Embed the PNGs if possible.
+  geometry: neigeengine:models/wings.bbmodel
+  # Case-sensitive name from the Animate tab.
+  clip: idle
+  # At scale 1, 16 model pixels equal one block.
+  scale: 1.0
+```
+
+Run `neigeengine resources reload` and `neigeengine reload`. Wait for the resource pack to apply before activating the preset. Players receive the actual project. Review local path metadata, notes, scripts and distribution rights. Prepare a separate distribution copy if necessary.
+
+- **Textures**. Omit `texture` to use embedded PNGs. Otherwise the loader resolves a missing image using `relative_path` inside the same resource namespace, falling back to the texture file name when the field is absent. It accounts for the path convention before 4.10. Use lowercase resource names. The client never opens absolute file paths or remote URLs. Setting `texture` explicitly replaces all materials with one PNG. Unassigned faces are white. Faces with a null texture are omitted.
+- **Geometry**. Use cubes, box UVs, individual face UVs rotated in 90° increments and meshes with triangular or quadrilateral faces. Mesh normals are flat. Multiple PNGs are packed into one atlas on load. Keep UVs inside each image for multi-texture projects. UV dimensions come from each texture or the project resolution in older projects. Hidden groups and elements and those excluded from export are skipped.
+- **Bones and animation**. Give each group a unique bone name. `$root` is reserved. Name locators separately. The usual `main-hand`, `off-hand`, `sit0` and [layer conventions](living-models.md) apply. Local Euler rotations, position, scale, two values per key, looping, linear and step interpolation are supported. Catmull-Rom and Bézier curves are approximated with 64 subdivisions per segment at load time. Non-looping clips hold the final frame. An external Bedrock `animations` file adds clips and overrides matching names. Sound and particle events use `effect` to reference engine presets.
+- **Scope**. Reuse a preset for world effects, [entities and attachments](living-models.md), [inventory icons, gear, held items and blocks](item-models.md) or [navigation arrows](navigation.md). There is no standalone Generic Model GUI widget. Use ordinary groups, numeric keys and static PNGs. Weighted skinning, global rotation, quaternion interpolation, PBR and animated textures are unsupported. Scripts, timeline instructions, MoLang and external audio paths are never executed.
+- **Troubleshooting**. Search the client log for `Blockbench model` and the resource path. The group and cube limits below apply. Each triangle or quad counts as one face. All faces including cubes share a cap of six times the cube limit. Each project allows up to 16 MiB, 64 levels, 512 locators, 512 clips, 32,768 keys and 131,072 compiled samples. Each preset uses up to 32 PNGs totaling 16 MiB, with an atlas up to 4096 pixels per side and 8,388,608 pixels in area. All live atlases together are capped at 512 textures and 33,554,432 pixels. [Server resource limits](resources.md) also apply.
 
 ### Bedrock model complexity limits
 

@@ -109,7 +109,7 @@ public final class ItemModels {
                     val asset = world.resolve(key, preset);
                     val manager = Minecraft.getInstance().getResourceManager();
                     if (asset instanceof WorldSprite sprite ? !sprite.available(texture -> manager.getResource(texture).isPresent())
-                        : !(asset instanceof BedrockModel) || manager.getResource(asset.texture()).isEmpty()) {
+                        : !(asset instanceof BedrockModel model) || !model.available()) {
                         throw new IllegalArgumentException("Invalid asset");
                     }
                     val value = new ModelView(id, name, asset, preset, view);

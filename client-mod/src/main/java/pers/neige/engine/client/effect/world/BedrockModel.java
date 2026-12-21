@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import lombok.NonNull;
 import lombok.val;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -18,12 +19,13 @@ import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import pers.neige.engine.client.effect.AnimationClip;
 import pers.neige.engine.client.effect.EffectAsset;
+import pers.neige.engine.client.effect.world.blockbench.BlockbenchProject;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 import static pers.neige.engine.client.effect.AnimationClip.number;
 import static pers.neige.engine.client.effect.AnimationClip.vector;
 
-/** Box and per-face UVs. Coordinates are baked once in model pixels. */
+/** Shared skeleton and quad renderer. Both formats bake coordinates once in model pixels. */
 public final class BedrockModel implements EffectAsset {
     private static final @NonNull BedrockModelLimits LIMITS = BedrockModelLimits.read(System.getProperties());
     private static final float RAD = (float) (Math.PI / 180);
@@ -37,13 +39,39 @@ public final class BedrockModel implements EffectAsset {
     private final @NonNull Set<String> names;
     private final @NonNull Map<String, String> parents = new HashMap<>();
     private final @NonNull Identifier texture;
+    private final @Nullable BlockbenchAtlas atlas;
     private final float scale;
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
-        texture = Identifier.parse(config.getString("texture", ""));
         scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
         val resource = config.getString("geometry", "");
+        if (resource.endsWith(".bbmodel")) {
+            try {
+                val project = new BlockbenchProject(bytes(resource), resource, config.getString("texture", ""),
+                    BedrockModel::bytes, LIMITS.bones(), LIMITS.cubes());
+                val bones = new LinkedHashMap<String, Bone>();
+                for (val joint : project.joints) {
+                    bones.put(joint.name(), new Bone(joint.name(), joint.pivot(), joint.rotation(),
+                        joint.faces().length == 0 ? List.of() : List.of(joint.faces()), new ArrayList<>()));
+                    if (joint.parent() != null) parents.put(joint.name(), joint.parent());
+                }
+                names = Set.copyOf(bones.keySet());
+                link(bones);
+                project.markers.forEach((id, point) -> locator(bones, point.joint(), id, point.position(), point.rotation()));
+                clips.putAll(project.clips);
+                animations(config);
+                atlas = new BlockbenchAtlas(project.sheet);
+                texture = atlas.id;
+            } catch (IOException | RuntimeException error) {
+                val reason = error.getClass() == IllegalArgumentException.class ? error.getMessage() : error.getClass().getSimpleName();
+                org.slf4j.LoggerFactory.getLogger("NeigeEngine").warn("Blockbench model {} - {}", resource, reason);
+                throw new IllegalArgumentException("Cannot load Blockbench model " + resource, error);
+            }
+            return;
+        }
+        atlas = null;
+        texture = Identifier.parse(config.getString("texture", ""));
         val geometry = EffectAsset.read(resource).getAsJsonArray("minecraft:geometry")
             .get(0).getAsJsonObject();
         val desc = geometry.getAsJsonObject("description");
@@ -64,6 +92,29 @@ public final class BedrockModel implements EffectAsset {
                 bone.cubes.add(bake(cube.getAsJsonObject(), width, height));
             }
         }
+        link(bones);
+        for (val item : entries) {
+            val json = item.getAsJsonObject();
+            if (!json.has("locators")) continue;
+            for (val entry : json.getAsJsonObject("locators").entrySet()) {
+                val value = entry.getValue();
+                val offset = value.isJsonArray() ? value : value.getAsJsonObject().get("offset");
+                val rotation = value.isJsonArray() ? null : value.getAsJsonObject().get("rotation");
+                locator(bones, json.get("name").getAsString(), entry.getKey(), vector(offset, 0), vector(rotation, 0));
+            }
+        }
+        animations(config);
+    }
+
+    private static byte @NonNull [] bytes(@NonNull String path) throws IOException {
+        try (val input = Minecraft.getInstance().getResourceManager().open(Identifier.parse(path))) {
+            val data = input.readNBytes(BlockbenchProject.MAX_BYTES + 1);
+            if (data.length > BlockbenchProject.MAX_BYTES) throw new IllegalArgumentException("resource exceeds 16 MiB");
+            return data;
+        }
+    }
+
+    private void link(@NonNull Map<String, Bone> bones) {
         for (val bone : bones.values()) {
             val parent = parents.get(bone.name);
             if (parent == null) roots.add(bone);
@@ -74,23 +125,18 @@ public final class BedrockModel implements EffectAsset {
                 if (++n > 64) throw new IllegalArgumentException("Cyclic or deep skeleton");
             }
         }
-        for (val item : entries) {
-            val json = item.getAsJsonObject();
-            if (!json.has("locators")) continue;
-            val chain = new ArrayList<Bone>();
-            for (var name = json.get("name").getAsString(); name != null; name = parents.get(name)) {
-                chain.add(0, bones.get(name));
-            }
-            for (val entry : json.getAsJsonObject("locators").entrySet()) {
-                val value = entry.getValue();
-                val offset = value.isJsonArray() ? value : value.getAsJsonObject().get("offset");
-                val rotation = value.isJsonArray() ? null : value.getAsJsonObject().get("rotation");
-                val locator = new Locator(chain, vector(offset, 0), vector(rotation, 0).mul(RAD));
-                if (locators.put(entry.getKey(), locator) != null || locators.size() > 512) {
-                    throw new IllegalArgumentException("Duplicate or excessive locators");
-                }
-            }
+    }
+
+    private void locator(@NonNull Map<String, Bone> bones, @NonNull String joint, @NonNull String id,
+                         @NonNull Vector3f offset, @NonNull Vector3f rotation) {
+        val chain = new ArrayList<Bone>();
+        for (var name = joint; name != null; name = parents.get(name)) chain.add(0, bones.get(name));
+        if (locators.put(id, new Locator(chain, offset, rotation.mul(RAD))) != null || locators.size() > 512) {
+            throw new IllegalArgumentException("Duplicate or excessive locators");
         }
+    }
+
+    private void animations(@NonNull NbtCompound config) throws IOException {
         if (config.contains("animations")) {
             val animations = EffectAsset.read(config.getString("animations", "")).getAsJsonObject("animations");
             animations.entrySet().forEach(e -> clips.put(e.getKey(), AnimationClip.parse(e.getValue().getAsJsonObject())));
@@ -98,6 +144,10 @@ public final class BedrockModel implements EffectAsset {
     }
 
     public @NonNull Identifier texture() { return texture; }
+    public boolean available() {
+        return atlas != null || Minecraft.getInstance().getResourceManager().getResource(texture).isPresent();
+    }
+    @Nullable BlockbenchAtlas atlas() { return atlas; }
     boolean hasBone(@NonNull String name) { return names.contains(name); }
     @Nullable String parent(@NonNull String name) { return parents.get(name); }
     boolean hasLocator(@NonNull String name) { return locators.containsKey(name); }
