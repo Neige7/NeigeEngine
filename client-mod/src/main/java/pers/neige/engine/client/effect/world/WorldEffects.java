@@ -703,6 +703,7 @@ public final class WorldEffects {
 
     public @NonNull String refresh() {
         retire();
+        BedrockParticles.invalidateTextures();
         assets.clear();
         entityModels.refresh();
         blockModels.refresh();
@@ -979,6 +980,7 @@ public final class WorldEffects {
         var asset = instance.asset;
         val time = instance.time(delta);
         if (asset instanceof BedrockParticles particles) {
+            if (locator != null && !instance.locator.isEmpty()) locator = particles.locator(locator);
             if (instance.target != null && particles.rotate()) {
                 val entity = pers.neige.engine.client.platform.ClientAccess.entity(event.getLevel(), instance.target);
                 if (entity != null) locator = new Matrix4f().rotateY((float) Math.toRadians(-entity.getYRot()));

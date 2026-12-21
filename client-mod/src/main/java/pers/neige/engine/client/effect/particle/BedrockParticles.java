@@ -34,8 +34,10 @@ public final class BedrockParticles implements EffectAsset {
     final @NonNull ParticleTexture material;
     final @NonNull ParticleEmitter emitter;
     final @NonNull ParticleAppearance appearance;
+    private final boolean blockUnits;
 
     public BedrockParticles(@NonNull NbtCompound config) throws IOException {
+        blockUnits = config.getBoolean("locator-block-units", false);
         val path = config.getString("particle", "");
         if (!path.endsWith(".json") || path.contains("..")) throw new IOException("Invalid particle resource");
         JsonObject effect;
@@ -69,9 +71,14 @@ public final class BedrockParticles implements EffectAsset {
 
     /** Local non-colliding emitters can be rendered analytically without allocating individual bodies. */
     public boolean rotate() { return emitter.rotate; }
+    public @NonNull Matrix4f locator(@NonNull Matrix4f transform) {
+        // The locator's translation is already in blocks. Undo only the model pixel conversion.
+        return blockUnits ? new Matrix4f(transform).scale(16) : transform;
+    }
     public void retain() { material.retain(); }
     public void release() { material.release(); }
     public boolean used() { return material.used(); }
+    public static void invalidateTextures() { ParticleTexture.invalidate(); }
 
     public static void describeTextures(@NonNull JsonObject data) {
         data.addProperty("particle-textures", ParticleTexture.textures);
@@ -97,46 +104,76 @@ public final class BedrockParticles implements EffectAsset {
         int end = emitter.end(time);
         int count = 0;
         val billboard = new Matrix4f();
+        val eye = appearance.facing.eye(pose, orientation);
         val position = new Vector3f();
         val velocity = new Vector3f();
         float elapsed = time - emitter.cycle(time) * emitter.period;
         for (int i = Math.max(0, end - emitter.limit); i < end; i++) {
             float age = time - emitter.birth(i);
-            if (age < 0 || age >= emitter.life) continue;
             val seed = emitter.seeds[i % emitter.limit];
+            if (age < 0 || age >= seed.life()) continue;
             position.set(seed.offset());
             velocity.set(seed.velocity());
-            if (locator != null) {
-                locator.transformDirection(position);
-                locator.transformDirection(velocity);
+            if (emitter.path != null) path(position, velocity, seed, age, elapsed, locator);
+            else {
+                if (locator != null) {
+                    locator.transformDirection(position);
+                    locator.transformDirection(velocity);
+                }
+                move(position, velocity, seed, age);
+                customDirection(velocity, seed, age, elapsed, locator);
             }
-            move(position, velocity, age);
-            billboard.set(pose).translate(position).rotate(orientation);
-            quad(billboard, out, age, elapsed, count == 0 ? metrics : null, position.x, position.y, position.z);
+            billboard.set(pose).translate(position);
+            appearance.facing.orient(billboard, eye, orientation, position.x, position.y, position.z,
+                velocity.x, velocity.y, velocity.z);
+            quad(billboard, out, age, elapsed, seed, count == 0 ? metrics : null, position.x, position.y, position.z);
             count += 4;
         }
         return count;
     }
 
-    private void move(@NonNull Vector3f position, @NonNull Vector3f velocity, float age) {
+    private void path(@NonNull Vector3f position, @NonNull Vector3f velocity, ParticleEmitter.@NonNull Seed seed,
+                      float age, float elapsed, @Nullable Matrix4f locator) {
+        val facing = appearance.facing;
+        emitter.path.sample(age, elapsed, seed, position, velocity, facing.directional && facing.custom == null);
+        if (locator != null) {
+            locator.transformDirection(position);
+            locator.transformDirection(velocity);
+        }
+        customDirection(velocity, seed, age, elapsed, locator);
+    }
+
+    private void customDirection(@NonNull Vector3f velocity, ParticleEmitter.@NonNull Seed seed,
+                                 float age, float elapsed, @Nullable Matrix4f locator) {
+        val direction = appearance.facing.custom;
+        if (direction == null) return;
+        direction.at(age, elapsed, seed.life(), seed.id(), velocity);
+        if (locator != null) locator.transformDirection(velocity);
+    }
+
+    private void move(@NonNull Vector3f position, @NonNull Vector3f velocity, ParticleEmitter.@NonNull Seed seed, float age) {
         float d = emitter.drag;
         float speedTime = d < 0.0001f ? age : (float) (-Math.expm1(-d * age) / d);
         float gravityTime = d < 0.0001f ? age * age * 0.5f : (age - speedTime) / d;
-        position.fma(speedTime, velocity).fma(gravityTime, emitter.acceleration);
+        position.fma(speedTime, velocity).fma(gravityTime, seed.acceleration());
+        if (appearance.facing.directional) velocity.mul(1 - d * speedTime).fma(speedTime, seed.acceleration());
     }
 
     private void quad(@NonNull Matrix4f billboard, @NonNull VertexConsumer out, float age, float elapsed,
-                      @Nullable WorldEffects.Metrics metrics, float x, float y, float z) {
+                      ParticleEmitter.@NonNull Seed seed, @Nullable WorldEffects.Metrics metrics, float x, float y, float z) {
         val uv = material.fallback.isEmpty() ? appearance.sheet : ParticleAppearance.Sheet.FULL;
-        int frame = uv.frame(age, emitter.life);
-        float u = uv.u() + uv.du() * frame, v = uv.v() + uv.dv() * frame;
-        float w = Math.clamp(appearance.width.at(age, elapsed), 0, 16);
-        float h = Math.clamp(appearance.height.at(age, elapsed), 0, 16);
-        int color = appearance.color(age, elapsed);
+        int frame = uv.frame(age, seed.life());
+        float u = uv.u(frame, age, elapsed, seed.life(), seed.id());
+        float v = uv.v(frame, age, elapsed, seed.life(), seed.id());
+        float w = Math.clamp(appearance.width.at(age, elapsed, seed.life(), seed.id()), 0, 16);
+        float h = Math.clamp(appearance.height.at(age, elapsed, seed.life(), seed.id()), 0, 16);
+        int color = appearance.color(age, elapsed, seed.life(), seed.id());
         if (metrics != null) {
             metrics.particle(frame, w, color, new Vec3(x, y, z));
         }
-        if (emitter.rotation != 0 || emitter.spin != 0) billboard.rotateZ((float) Math.toRadians(emitter.rotation + age * emitter.spin));
+        float rotation = emitter.path != null && emitter.path.rotation() != null
+            ? emitter.path.rotation().at(age, elapsed, seed.life(), seed.id()) : seed.rotation() + age * seed.spin();
+        if (rotation != 0) billboard.rotateZ((float) Math.toRadians(rotation % 360));
         EffectAsset.vertex(billboard, out, -w, -h, 0, u, v + uv.height(), color, 0, 1, 0);
         EffectAsset.vertex(billboard, out, w, -h, 0, u + uv.width(), v + uv.height(), color, 0, 1, 0);
         EffectAsset.vertex(billboard, out, w, h, 0, u + uv.width(), v, color, 0, 1, 0);
@@ -145,7 +182,6 @@ public final class BedrockParticles implements EffectAsset {
 
     public final class Simulation {
         private final @NonNull Body[] bodies = new Body[emitter.limit];
-        private final @NonNull Vec3 gravity = new Vec3(emitter.acceleration.x, emitter.acceleration.y, emitter.acceleration.z).scale(0.05);
         private @Nullable Vec3 previousOrigin;
         private float previousTime;
         private int contacts, expired, steps, dropped;
@@ -161,7 +197,8 @@ public final class BedrockParticles implements EffectAsset {
                                   int @NonNull [] budget, @NonNull WorldEffects.Metrics metrics) {
             int end = emitter.end(time);
             int start = Math.max(0, end - emitter.limit);
-            val positions = new float[(end - start) * 4];
+            val positions = new float[(end - start) * Snapshot.STRIDE];
+            float elapsed = time - emitter.cycle(time) * emitter.period;
             int count = 0;
             val inherited = previousOrigin != null && emitter.inherit && time > previousTime
                 ? origin.subtract(previousOrigin).scale(1 / (time - previousTime)) : Vec3.ZERO;
@@ -171,10 +208,10 @@ public final class BedrockParticles implements EffectAsset {
             val velocity = new Vector3f();
             for (int i = start; i < end; i++) {
                 float age = time - emitter.birth(i);
-                if (age < 0 || age >= emitter.life) continue;
                 int slot = i % emitter.limit;
                 var body = bodies[slot];
                 val seed = emitter.seeds[slot];
+                if (age < 0 || age >= seed.life()) continue;
                 if (body == null || body.index != i) {
                     offset.set(seed.offset());
                     velocity.set(seed.velocity());
@@ -185,6 +222,9 @@ public final class BedrockParticles implements EffectAsset {
                     val axis = new Vec3(velocity.x, velocity.y, velocity.z).add(inherited);
                     bodies[slot] = body = new Body(i, origin, new Vec3(offset.x, offset.y, offset.z),
                         axis.lengthSqr() > 6400 ? axis.normalize().scale(80) : axis);
+                    if (!emitter.rotate && locator != null && (emitter.path != null || appearance.facing.custom != null)) {
+                        body.orientation = new Matrix4f(locator);
+                    }
                 }
                 if (body.velocity == null) continue;
                 if (emitter.collision == null) {
@@ -194,7 +234,12 @@ public final class BedrockParticles implements EffectAsset {
                         locator.transformDirection(offset.set(seed.offset()));
                         if (!emitter.inherit) locator.transformDirection(velocity.set(seed.velocity()));
                     }
-                    move(offset, velocity, age);
+                    val basis = emitter.rotate ? locator : body.orientation;
+                    if (emitter.path != null) path(offset, velocity, seed, age, elapsed, basis);
+                    else {
+                        move(offset, velocity, seed, age);
+                        customDirection(velocity, seed, age, elapsed, basis);
+                    }
                     if (!emitter.local) offset.add((float) (body.origin.x - origin.x),
                         (float) (body.origin.y - origin.y), (float) (body.origin.z - origin.z));
                 } else {
@@ -216,11 +261,17 @@ public final class BedrockParticles implements EffectAsset {
                     if (body.velocity == null) continue;
                     val p = body.previous.lerp(body.position, Math.clamp(age * 20 - body.tick + 1, 0, 1)).subtract(origin);
                     offset.set((float) p.x, (float) p.y, (float) p.z);
+                    velocity.set((float) body.velocity.x, (float) body.velocity.y, (float) body.velocity.z);
+                    customDirection(velocity, seed, age, elapsed, emitter.rotate ? locator : body.orientation);
                 }
                 positions[count++] = offset.x;
                 positions[count++] = offset.y;
                 positions[count++] = offset.z;
                 positions[count++] = age;
+                positions[count++] = slot;
+                positions[count++] = velocity.x;
+                positions[count++] = velocity.y;
+                positions[count++] = velocity.z;
             }
             return new Snapshot(BedrockParticles.this, positions, count, metrics);
         }
@@ -228,6 +279,8 @@ public final class BedrockParticles implements EffectAsset {
         private void advance(@NonNull Body body, @NonNull Level level, @NonNull ParticleCollision collision) {
             body.tick++;
             steps++;
+            val force = emitter.seeds[body.index % emitter.limit].acceleration();
+            val gravity = new Vec3(force.x, force.y, force.z).scale(0.05);
             val step = body.velocity.add(gravity.scale(0.5)).scale(0.05);
             double size = collision.radius() * 2;
             val box = AABB.ofSize(body.position, size, size, size);
@@ -259,6 +312,7 @@ public final class BedrockParticles implements EffectAsset {
         int tick;
         @NonNull Vec3 origin, offset, previous, position;
         @Nullable Vec3 velocity;
+        @Nullable Matrix4f orientation;
 
         Body(int index, @NonNull Vec3 origin, @NonNull Vec3 offset, @NonNull Vec3 velocity) {
             this.index = index;
@@ -271,6 +325,8 @@ public final class BedrockParticles implements EffectAsset {
 
     private record Snapshot(@NonNull BedrockParticles source, float @NonNull [] positions, int size,
                             WorldEffects.@NonNull Metrics metrics) implements EffectAsset {
+        // XYZ, age, seed slot and the three components of the billboard direction.
+        private static final int STRIDE = 8;
         public @NonNull Identifier texture() { return source.texture(); }
         public @NonNull RenderType renderType() { return source.renderType(); }
 
@@ -278,12 +334,16 @@ public final class BedrockParticles implements EffectAsset {
                         @NonNull Quaternionfc orientation) {
             val billboard = new Matrix4f();
             float elapsed = time - source.emitter.cycle(time) * source.emitter.period;
-            for (int i = 0; i < size; i += 4) {
-                billboard.set(pose).translate(positions[i], positions[i + 1], positions[i + 2]).rotate(orientation);
-                source.quad(billboard, out, positions[i + 3], elapsed, i == 0 ? metrics : null,
+            val facing = source.appearance.facing;
+            val eye = facing.eye(pose, orientation);
+            for (int i = 0; i < size; i += STRIDE) {
+                billboard.set(pose).translate(positions[i], positions[i + 1], positions[i + 2]);
+                facing.orient(billboard, eye, orientation, positions[i], positions[i + 1], positions[i + 2],
+                    positions[i + 5], positions[i + 6], positions[i + 7]);
+                source.quad(billboard, out, positions[i + 3], elapsed, source.emitter.seeds[(int) positions[i + 4]], i == 0 ? metrics : null,
                     positions[i], positions[i + 1], positions[i + 2]);
             }
-            return size;
+            return size / STRIDE * 4;
         }
     }
 }
