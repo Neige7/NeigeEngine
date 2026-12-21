@@ -201,7 +201,7 @@ change-animation:
 | 格式 | 当前支持 | 示例 |
 | --- | --- | --- |
 | [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | 第一个几何体、父子骨骼、枢轴、旋转、定位器、立方体的 origin、size、inflate、盒式及逐面 UV。逐面可省略面或用负 uv_size 翻转 | [crystal.geo.json](../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
-| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的线性数值关键帧、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的数值关键帧（线性、阶跃、Catmull-Rom 和独立的 `pre` / `post`）、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | 瞬发与稳态、循环、点球盘盒、局部空间、运动和碰撞、尺寸与着色曲线、序列帧 | [sparks.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
 定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。资源中的运动和动画数值不执行 MoLang、JEXL 或 Aria。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。

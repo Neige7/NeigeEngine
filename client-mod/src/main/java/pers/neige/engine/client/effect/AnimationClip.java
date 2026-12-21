@@ -64,10 +64,26 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
     }
     public record Channels(@NonNull Track rotation, @NonNull Track position, @NonNull Track scale) {}
 
-    public record Track(float @NonNull [] times, @NonNull Vector3f[] values) {
+    public enum Interpolation { LINEAR, STEP, CATMULLROM }
+
+    // A plain numeric track needs neither a second vector array nor interpolation metadata.
+    public record Track(float @NonNull [] times, @NonNull Vector3f[] values,
+                        @Nullable Vector3f[] incoming, @Nullable Interpolation[] modes) {
+        public Track(float @NonNull [] times, @NonNull Vector3f[] values) {
+            this(times, values, null, null);
+        }
+
+        private boolean split(int index) {
+            return incoming != null && incoming[index] != null;
+        }
+
+        private @NonNull Vector3f before(int index) {
+            return split(index) ? incoming[index] : values[index];
+        }
+
         public void sample(float time, @NonNull Vector3f output) {
             int last = times.length - 1;
-            if (last == 0 || time <= times[0]) { output.set(values[0]); return; }
+            if (time < times[0]) { output.set(before(0)); return; }
             if (time >= times[last]) { output.set(values[last]); return; }
             int lo = 0, hi = last;
             while (hi - lo > 1) {
@@ -75,8 +91,24 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
                 if (times[mid] <= time) lo = mid;
                 else hi = mid;
             }
+            val start = values[lo];
+            if (time == times[lo] || modes != null && modes[lo] == Interpolation.STEP) {
+                output.set(start);
+                return;
+            }
             float blend = (time - times[lo]) / (times[hi] - times[lo]);
-            values[lo].lerp(values[hi], blend, output);
+            val end = before(hi);
+            if (modes != null && (modes[lo] == Interpolation.CATMULLROM || modes[hi] == Interpolation.CATMULLROM)) {
+                // Do not use a tangent across a jump or extrapolate beyond either endpoint.
+                val a = lo == 0 || split(lo) ? start : values[lo - 1];
+                val d = hi == last || split(hi) ? end : before(hi + 1);
+                output.set(cubic(a.x, start.x, end.x, d.x, blend),
+                    cubic(a.y, start.y, end.y, d.y, blend), cubic(a.z, start.z, end.z, d.z, blend));
+            } else start.lerp(end, blend, output);
+        }
+
+        private static float cubic(double a, double b, double c, double d, double t) {
+            return (float) (b + 0.5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*b - a - 3*c + d))));
         }
     }
 
@@ -101,22 +133,55 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
         return new Vector3f(number(array.get(0)), number(array.get(1)), number(array.get(2)));
     }
 
+    private record Key(@NonNull Vector3f post, @Nullable Vector3f pre, @NonNull Interpolation mode) {
+        static @NonNull Key read(@NonNull JsonElement value, float fallback) {
+            if (!value.isJsonObject()) return new Key(vector(value, fallback), null, Interpolation.LINEAR);
+            val frame = value.getAsJsonObject();
+            if (!frame.has("pre") && !frame.has("post")) throw new IllegalArgumentException("Missing keyframe value");
+            val mode = switch (frame.has("lerp_mode") ? frame.get("lerp_mode").getAsString() : "linear") {
+                case "linear" -> Interpolation.LINEAR;
+                case "step" -> Interpolation.STEP;
+                case "catmullrom" -> Interpolation.CATMULLROM;
+                default -> throw new IllegalArgumentException("Unknown keyframe interpolation");
+            };
+            val post = vector(frame.get(frame.has("post") ? "post" : "pre"), fallback);
+            val pre = frame.has("pre") && frame.has("post") ? vector(frame.get("pre"), fallback) : null;
+            return new Key(post, pre, mode);
+        }
+    }
+
     public static @NonNull Track track(@Nullable JsonElement element, float fallback) {
         if (element == null || !element.isJsonObject()) {
             return new Track(new float[]{0}, new Vector3f[]{vector(element, fallback)});
         }
-        val frames = new TreeMap<Float, Vector3f>();
+        val frames = new TreeMap<Float, Key>();
         for (val entry : element.getAsJsonObject().entrySet()) {
             float time = Float.parseFloat(entry.getKey());
-            if (!Float.isFinite(time) || time < 0 || frames.put(time, vector(entry.getValue(), fallback)) != null) {
+            if (!Float.isFinite(time) || time < 0 || frames.put(time == 0 ? 0f : time, Key.read(entry.getValue(), fallback)) != null) {
                 throw new IllegalArgumentException("Invalid keyframe time");
             }
         }
         if (frames.isEmpty()) throw new IllegalArgumentException("Empty track");
         val times = new float[frames.size()];
+        val values = new Vector3f[times.length];
+        Vector3f[] incoming = null;
+        Interpolation[] modes = null;
         int i = 0;
-        for (float time : frames.keySet()) times[i++] = time;
-        return new Track(times, frames.values().toArray(Vector3f[]::new));
+        for (val entry : frames.entrySet()) {
+            val key = entry.getValue();
+            times[i] = entry.getKey();
+            values[i] = key.post();
+            if (key.pre() != null) {
+                if (incoming == null) incoming = new Vector3f[times.length];
+                incoming[i] = key.pre();
+            }
+            if (key.mode() != Interpolation.LINEAR) {
+                if (modes == null) modes = new Interpolation[times.length];
+                modes[i] = key.mode();
+            }
+            i++;
+        }
+        return new Track(times, values, incoming, modes);
     }
 
     public static @NonNull AnimationClip parse(@NonNull JsonObject data) {
