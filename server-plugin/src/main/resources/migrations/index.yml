@@ -69,3 +69,12 @@ walking-navigation:
   summary: "步行导航减少重复搜索，绕路时尝试减少转弯。更新客户端 Mod 即可生效，无需手动迁移。"
   # 导航预设与存档不变。
   critical: false
+
+# GitHub Release 增加独立的后端依赖下载。
+release-mysql-safer:
+  # 开始提供该附件的引擎版本。
+  version: "1.0.8"
+  # 提醒已安装该前置的服主避免重复加载。
+  summary: "GitHub Release 新增 MySQLSaferModified 1.2.7 独立下载。已安装同版的后端无需重复安装，无需手动迁移。"
+  # 配置和数据库不变。
+  critical: false

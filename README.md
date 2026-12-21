@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.7
+# NeigeEngine 1.0.8
 
 **简体中文** · [English](README.en.md)
 
@@ -17,7 +17,7 @@
 | 26.3 | Paper 或 Folia | NeoForge 26.3.0.117 | 25 |
 | 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 |
 
-后端安装 NeigeItems、[MySQLSaferModified 1.2.7](libs/MySQLSaferModified-1.2.7.jar) 和对应的 NeigeEngine 插件。配置好数据库后，将同版 Mod 放进玩家的游戏实例。使用 Velocity 时还要在代理上安装代理插件，代理运行 Java 25。详见[双版本对照](docs/compatibility-1201.md)。
+从同一 Release 的 **Assets** 下载 `MySQLSaferModified-1.2.7.jar`，与[仓库中的文件](libs/MySQLSaferModified-1.2.7.jar)相同。每个后端的 `plugins/` 放一份，同时安装对应的 NeigeEngine 插件和另行下载的 NeigeItems。配置好数据库后，将同版 Mod 放进玩家的游戏实例。使用 Velocity 时还要在代理上安装代理插件，代理运行 Java 25。详见[双版本对照](docs/compatibility-1201.md)。
 
 后端通过 NeigeItems 内置的 bStats 上报基础使用统计（项目 ID `36170`）。如需关闭，在后端 `plugins/bStats/config.yml` 中设置 `enabled: false` 并重启。此开关由多个插件共用，详见[统计说明](docs/server-configuration.md#bstats)。
 
@@ -43,7 +43,7 @@
 
 ## GitHub 自动构建
 
-将提交推送到 `main` 后，[Release 工作流](.github/workflows/release.yml)会准备游戏编译库，用项目 Wrapper 执行 `buildBoth`。测试通过后，GitHub Release 提供两套插件和 Mod，以及共用的 Velocity 插件。对应关系见[安装包对照表](docs/compatibility-1201.md)。
+将提交推送到 `main` 后，[Release 工作流](.github/workflows/release.yml)会准备游戏编译库，用项目 Wrapper 执行 `buildBoth`。测试通过后，GitHub Release 提供两套插件和 Mod、共用的 Velocity 插件及独立的 MySQLSaferModified 前置。对应关系见[安装包对照表](docs/compatibility-1201.md)。
 
 正式发布前请更新 `gradle.properties` 的 `version`。每个版本首次发布使用版本号作为标签，例如 `1.0.0`。同一版本的其他提交以 `1.0.0-build.<提交号>` 预发布，不覆盖正式版。重复运行已发布的提交会跳过发布。
 

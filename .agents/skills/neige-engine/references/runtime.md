@@ -3,6 +3,7 @@
 ## 入口与构建
 
 - 先确认用户拿的是 GitHub Release 还是本地构建。自 1.0.2 起，`.github/scripts/package.sh` 把模块 `build/libs/` 中的原包复制到 `build/release/` 并改名。按 MC 版本和平台配对 `ServerPlugin`（后端 `plugins/`）与 `ClientMod`（游戏实例 `mods/`）。`Velocity-ProxyPlugin` 仅放代理 `plugins/`，两版共用。升级时检查旧名称的 JAR 是否仍在加载目录。
+- 从 1.0.8 起，`.github/scripts/publish.sh` 在五个引擎包之外直接附上本次提交的 `libs/MySQLSaferModified-1.2.7.jar`。发布前核对该文件与 `gradle/server-dependencies.gradle` 引用一致，保留依赖自己的版本号。每个后端的 `plugins/` 只安装一份，NeigeItems 另行安装。
 - 阅读[快速开始](../../../../docs/getting-started.md)、[版本对照](../../../../docs/compatibility-1201.md)和[源码导航](../../../../docs/source-guide.md)。先查仓库根 `build.gradle` 的 `buildAll`、`build1201`、`buildBoth`。Windows 用 `gradlew.bat`，以 JDK 25 驱动。Java 17 是 1.20.1 游戏和后端的运行目标。Velocity 插件使用 Java 25。
 - 看[架构](../../../../docs/architecture.md)。服务端入口 `server-plugin:NeigeEnginePlugin#onEnable`、`server-plugin:NeigeEnginePlugin#onDisable`。两个版本共享 `server-plugin/src/main`，平台实现分别在 `server-plugin:platform.ServerAccess` 的 `src/modern` 与 `server-1201:platform.ServerAccess`。Paper/Folia 26.3 共享安装包。1.20.1 的验证范围是 Paper。
 - 客户端从 `client-mod:client.NeigeEngineMod` 追到 `client-mod:client.ClientBootstrap#register` 和 `client-1201:client.ClientBootstrap#register`。读 `client-1201/shared-client.gradle` 的排除、同路径覆盖和名称转换。Forge 的事件、Mixin、世界快照和顶点绑定需要核对本地覆盖。`legacy-shared/java17.gradle` 控制字节码，`legacy-shared/forge.gradle` 控制发行映射。

@@ -4,15 +4,16 @@ pagination_label: "Installation and feature matrix"
 
 # Installation and feature matrix
 
-Choose one backend plugin and one mod for the same Minecraft version from [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases). Add the last row only for Velocity. Each backend also needs NeigeItems and MySQLSaferModified. Back up configuration and data, then move old JARs out before installation.
+Choose one backend plugin and one mod for the same Minecraft version from [GitHub Releases](https://github.com/Neige7/NeigeEngine/releases). Add the proxy plugin only if you use Velocity. Each backend also needs MySQLSaferModified from the same release and NeigeItems from a separate download. Back up configuration and data, then move old JARs out before installation.
 
 | Platform | Release asset | Directory |
 | --- | --- | --- |
-| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.7.jar` | Backend `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.7.jar` | Client `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.7.jar` | Backend `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.7.jar` | Client `mods/` |
-| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.7.jar` | Proxy `plugins/` |
+| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.0.8.jar` | Backend `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.0.8.jar` | Client `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.0.8.jar` | Backend `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.0.8.jar` | Client `mods/` |
+| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.0.8.jar` | Proxy `plugins/` |
+| Both versions · Backend dependency | `MySQLSaferModified-1.2.7.jar` | One copy in each backend's `plugins/` |
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
 

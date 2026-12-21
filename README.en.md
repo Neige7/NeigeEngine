@@ -1,4 +1,4 @@
-# NeigeEngine 1.0.7
+# NeigeEngine 1.0.8
 
 [简体中文](README.md) · **English**
 
@@ -17,7 +17,7 @@ Download a matching `ServerPlugin` and `ClientMod` from [GitHub Releases](https:
 | 26.3 | Paper or Folia | NeoForge 26.3.0.117 | 25 |
 | 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 |
 
-Install NeigeItems, [MySQLSaferModified 1.2.7](libs/MySQLSaferModified-1.2.7.jar) and the NeigeEngine plugin on each backend. Configure the database and install the matching mod in each player's game instance. Install the optional proxy plugin on Velocity running Java 25. See the [version guide](docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md).
+Download `MySQLSaferModified-1.2.7.jar` under **Assets** on the same release. It is identical to the [file in libs](libs/MySQLSaferModified-1.2.7.jar). Install one copy in each backend's `plugins/` directory alongside NeigeItems and the matching NeigeEngine plugin. Obtain NeigeItems separately. Configure the database and install the matching mod in each player's game instance. Install the optional proxy plugin on Velocity running Java 25. See the [version guide](docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md).
 
 Backends report [basic usage statistics](docs/i18n/en/docusaurus-plugin-content-docs/current/server-configuration.md#bstats) via the bStats library in NeigeItems (project `36170`). To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart the backend. Other plugins share this setting.
 
@@ -43,7 +43,7 @@ If the engine cannot support your use case, [open an issue](https://github.com/N
 
 ## GitHub Actions
 
-Pushing to `main` runs the [release workflow](.github/workflows/release.yml). It prepares game libraries and runs `buildBoth` with the Wrapper. After tests pass, GitHub Releases publishes both plugin and mod pairs and the common Velocity plugin.
+Pushing to `main` runs the [release workflow](.github/workflows/release.yml). It prepares game libraries and runs `buildBoth` with the Wrapper. After tests pass, the release includes both plugin and mod pairs, the shared Velocity plugin and a separate MySQLSaferModified JAR.
 
 Update `version` in `gradle.properties` before a release. The first build of a version uses the version as its tag, for example `1.0.0`. Later commits for that version get prerelease tags like `1.0.0-build.<commit>`. Rerunning an already published commit skips publication.
 

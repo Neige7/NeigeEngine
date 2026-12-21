@@ -9,7 +9,7 @@
 | 主线 26.3 | Paper 或 Folia 26.3 | NeoForge 26.3.0.117 | 25 | 直连或 Velocity |
 | 兼容版 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 | 直连或 Velocity |
 
-两个后端都需要 **NeigeItems** 和已接入数据库的 **MySQLSaferModified**（仓库提供 `libs/MySQLSaferModified-1.2.7.jar` 完整插件）。使用与目标游戏版本匹配的依赖。PlaceholderAPI、Citizens、MythicMobs 是可选接入。已有服务器先读[升级步骤](upgrades.md)。
+每个后端都需要 **NeigeItems** 和已接入数据库的 **MySQLSaferModified**。从引擎 1.0.8 起，在同一 Release 的 **Assets** 中下载 `MySQLSaferModified-1.2.7.jar`，两个游戏版本共用。NeigeItems 需另行下载与游戏版本匹配的完整插件。PlaceholderAPI、Citizens、MythicMobs 是可选接入。已有服务器先读[升级步骤](upgrades.md)。
 
 两个版本共用配置目录、动作、界面和场景功能。选择与游戏匹配的一行，参照[原版数据与渲染差异](compatibility-1201.md)检查物品、资源和附属。引擎不转换游戏协议。不同游戏版本请使用独立世界和数据库。
 

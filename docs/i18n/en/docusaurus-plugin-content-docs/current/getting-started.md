@@ -9,7 +9,7 @@ Start by opening a menu. When you click a button you should see a local change a
 | 26.3 | Paper or Folia 26.3 | NeoForge 26.3.0.117 | 25 | Direct or Velocity |
 | 1.20.1 | Paper build 117 | Forge 47.4.1 | 17 | Direct or Velocity |
 
-Install **NeigeItems** and connect **MySQLSaferModified** to a database on every backend. The repository includes the full `libs/MySQLSaferModified-1.2.7.jar`. Match dependencies to your game version. PlaceholderAPI, Citizens and MythicMobs are optional. For existing servers read [Upgrades](upgrades.md) first.
+Install **NeigeItems** and connect **MySQLSaferModified** to a database on every backend. Starting with NeigeEngine 1.0.8, download `MySQLSaferModified-1.2.7.jar` under **Assets** on the same release. Both game versions use that file. Download the full NeigeItems plugin for your game version separately. PlaceholderAPI, Citizens and MythicMobs are optional. For existing servers read [Upgrades](upgrades.md) first.
 
 Both versions share configuration directories, actions, screens and effects. Check [version differences](compatibility-1201.md) for item data, resources, rendering and add-ons. The engine provides no protocol translation. Keep separate worlds and databases for different game versions.
 

@@ -17,10 +17,16 @@ if git show-ref --verify --quiet "refs/tags/$tag"; then
 fi
 
 files=(build/release/NeigeEngine-*-v"$VERSION".jar)
-[[ ${#files[@]} == 5 ]] || { echo "Expected five release jars" >&2; exit 1; }
+[[ ${#files[@]} == 5 ]] || { echo "Expected five NeigeEngine jars" >&2; exit 1; }
+# 发布任务已检出同一提交，直接附上仓库中的后端前置，保留其原始文件名。
+mysql_jar=libs/MySQLSaferModified-1.2.7.jar
+unzip -tq "$mysql_jar"
+files+=("$mysql_jar")
+
 notes='按文件名中的 MC 版本下载一对安装包。升级时先移出旧 JAR，保留配置。
 
 - `ServerPlugin` 放入对应后端的 `plugins/`。
+- 两个游戏版本共用附件中的 `MySQLSaferModified`。每个后端的 `plugins/` 只放一份，另行安装 NeigeItems。
 - `ClientMod` 放入对应加载器的游戏实例 `mods/`。
 - `Velocity-ProxyPlugin` 放入 Velocity 的 `plugins/`。两个游戏版本共用，直连无需下载。'
 
