@@ -67,9 +67,11 @@ rain:
 例如在 `components` 中加入下列轨迹，粒子相对发射器每秒转一圈。参数运动与动态运动、碰撞互斥。
 
 ```json
-"minecraft:particle_motion_parametric": {
-  "relative_position": ["math.cos(360*v.particle_age)", 0, "math.sin(360*v.particle_age)"],
-  "rotation": "90*v.particle_age"
+{
+  "minecraft:particle_motion_parametric": {
+    "relative_position": ["math.cos(360*v.particle_age)", 0, "math.sin(360*v.particle_age)"],
+    "rotation": "90*v.particle_age"
+  }
 }
 ```
 

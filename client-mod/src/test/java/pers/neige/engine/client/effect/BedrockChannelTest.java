@@ -7,6 +7,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BedrockChannelTest {
+    @Test
+    void visibilityIsDiscreteAndLeavesTransformsUntouched() {
+        val clip = AnimationClip.parse(JsonParser.parseString("""
+            {"animation_length":1,"bones":{"a":{"visible":{"0.4":true,"0.2":false}},"b":{"visible":false}}}
+            """).getAsJsonObject());
+        assertTrue(clip.visible("a", Math.nextDown(0.2f)));
+        assertFalse(clip.visible("a", 0.2f));
+        assertFalse(clip.visible("a", Math.nextDown(0.4f)));
+        assertTrue(clip.visible("a", 0.4f));
+        assertFalse(clip.visible("b", 1));
+        assertTrue(clip.visible("c", 1));
+        assertEquals(new Vector3f(1), sample(clip.bones().get("a").scale(), 0.25f));
+        for (String bad : new String[]{"{}", "1", "{\"0\":1}", "{\"0\":false,\"0.0\":true}"}) {
+            assertThrows(IllegalArgumentException.class, () -> AnimationClip.Visibility.read(JsonParser.parseString(bad)));
+        }
+    }
+
     private static Vector3f sample(AnimationClip.Track track, float time) {
         val position = new Vector3f();
         track.sample(time, position);

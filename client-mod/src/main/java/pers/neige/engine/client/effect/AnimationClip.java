@@ -3,6 +3,7 @@ package pers.neige.engine.client.effect;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -62,7 +63,51 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
             }
         }
     }
-    public record Channels(@NonNull Track rotation, @NonNull Track position, @NonNull Track scale) {}
+    public record Channels(@NonNull Track rotation, @NonNull Track position, @NonNull Track scale,
+                           @Nullable Visibility visible) {
+        public Channels(@NonNull Track rotation, @NonNull Track position, @NonNull Track scale) {
+            this(rotation, position, scale, null);
+        }
+    }
+
+    /** Optional mesh visibility. A hidden mesh may still have an active locator for a particle or sound. */
+    public record Visibility(float @NonNull [] times, boolean @NonNull [] states) {
+        public boolean at(float time) {
+            int index = Arrays.binarySearch(times, time);
+            if (index < 0) index = -index - 2;
+            return index < 0 || states[index];
+        }
+
+        static @Nullable Visibility read(@Nullable JsonElement value) {
+            if (value == null) return null;
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
+                return new Visibility(new float[]{0}, new boolean[]{value.getAsBoolean()});
+            }
+            if (!value.isJsonObject() || value.getAsJsonObject().isEmpty()) throw new IllegalArgumentException("Expected visibility keys");
+            val points = new TreeMap<Float, Boolean>();
+            for (val entry : value.getAsJsonObject().entrySet()) {
+                float time = Float.parseFloat(entry.getKey());
+                val flag = entry.getValue();
+                if (!Float.isFinite(time) || time < 0 || !flag.isJsonPrimitive() || !flag.getAsJsonPrimitive().isBoolean()
+                    || points.put(time == 0 ? 0f : time, flag.getAsBoolean()) != null) {
+                    throw new IllegalArgumentException("Invalid visibility key");
+                }
+            }
+            val times = new float[points.size()];
+            val states = new boolean[points.size()];
+            int i = 0;
+            for (val point : points.entrySet()) {
+                times[i] = point.getKey();
+                states[i++] = point.getValue();
+            }
+            return new Visibility(times, states);
+        }
+    }
+
+    public boolean visible(@NonNull String name, float time) {
+        val channels = bones.get(name);
+        return channels == null || channels.visible == null || channels.visible.at(time);
+    }
 
     public enum Interpolation { LINEAR, STEP, CATMULLROM }
 
@@ -192,7 +237,7 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
         for (val entry : bones.entrySet()) {
             val node = entry.getValue().getAsJsonObject();
             channels.put(entry.getKey(), new Channels(track(node.get("rotation"), 0),
-                track(node.get("position"), 0), track(node.get("scale"), 1)));
+                track(node.get("position"), 0), track(node.get("scale"), 1), Visibility.read(node.get("visible"))));
         }
         val cues = new ArrayList<Cue>();
         readCues(data, "particle", duration, cues);

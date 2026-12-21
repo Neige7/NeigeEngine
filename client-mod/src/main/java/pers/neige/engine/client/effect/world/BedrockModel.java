@@ -241,6 +241,7 @@ public final class BedrockModel implements EffectAsset {
         for (val bone : bones) {
             if (pose.hidden().contains(bone.name)) continue;
             val sample = pose.at(bone.name, inherited);
+            if (sample.clip() != null && !sample.clip().visible(bone.name, sample.time())) continue;
             matrix.pushMatrix();
             transform(matrix, bone, sample.time(), sample.clip(), sample.blend(), scratch);
             for (val mesh : bone.cubes) {

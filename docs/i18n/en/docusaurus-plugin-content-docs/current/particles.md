@@ -67,9 +67,11 @@ Emitters keep the latest 256 particles or 64 with collision. Ordinary local part
 This example in `components` moves each particle around its emitter once per second. Parametric motion excludes dynamic motion and collision.
 
 ```json
-"minecraft:particle_motion_parametric": {
-  "relative_position": ["math.cos(360*v.particle_age)", 0, "math.sin(360*v.particle_age)"],
-  "rotation": "90*v.particle_age"
+{
+  "minecraft:particle_motion_parametric": {
+    "relative_position": ["math.cos(360*v.particle_age)", 0, "math.sin(360*v.particle_age)"],
+    "rotation": "90*v.particle_age"
+  }
 }
 ```
 
