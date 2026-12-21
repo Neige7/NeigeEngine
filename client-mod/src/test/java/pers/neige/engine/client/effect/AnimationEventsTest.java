@@ -10,6 +10,41 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AnimationEventsTest {
     @Test
+    void bindingIsIndependentPerCueAndSurvivesLoops() {
+        val data = JsonParser.parseString("""
+            {"animation_length": 0.1, "loop": true,
+             "particle_effects": {
+               "0": [{"effect": "trail", "locator": "tip"},
+                     {"effect": "dust", "locator": "tip", "bind_to_actor": false}],
+               "0.04": {"effect": "pulse", "bind_to_actor": true}},
+             "sound_effects": {"0.04": {"effect": "chime", "bind_to_actor": false}}}
+            """).getAsJsonObject();
+        val clip = AnimationClip.parse(data, 4);
+        val fired = new ArrayList<AnimationClip.Cue>();
+        clip.events(-1, 0, fired::add);
+        clip.events(0, 0, fired::add);
+        clip.events(0, 3, fired::add);
+        assertEquals(8, fired.size());
+        assertEquals(fired.subList(0, 4), fired.subList(4, 8));
+        assertEquals(new AnimationClip.Cue(0, "particle", "trail", "tip"), fired.get(0));
+        assertEquals(new AnimationClip.Cue(0, "particle", "dust", "tip", false), fired.get(1));
+        assertTrue(fired.get(2).bindToActor());
+        assertTrue(fired.get(3).bindToActor());
+    }
+
+    @Test
+    void particleBindingIsABoolean() {
+        val data = JsonParser.parseString("""
+            {"animation_length": 1, "particle_effects": {"0": {"effect": "dust"}}}
+            """).getAsJsonObject();
+        val event = data.getAsJsonObject("particle_effects").getAsJsonObject("0");
+        for (String invalid : new String[]{"0", "null", "\"false\"", "{}", "[]"}) {
+            event.add("bind_to_actor", JsonParser.parseString(invalid));
+            assertThrows(IllegalArgumentException.class, () -> AnimationClip.parse(data));
+        }
+    }
+
+    @Test
     void clipLimitCountsRowsAcrossBothEventTypesAndIgnoresAssetOverrides() {
         val clip = JsonParser.parseString("""
             {"animation_length": 1, "maxAnimationEvents": 512,

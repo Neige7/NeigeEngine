@@ -93,6 +93,7 @@ public final class WorldEffects {
         @Nullable EffectAsset asset;
         @Nullable EffectAssets<Registration, EffectAsset>.Lease owner;
         @Nullable BedrockParticles.Simulation simulation;
+        @Nullable ParticleAnchor detached;
         @Nullable SceneSound sound;
         @NonNull Metrics metrics = new Metrics();
         @NonNull String clipName = "";
@@ -497,13 +498,17 @@ public final class WorldEffects {
         }
         val pending = new ArrayList<Instance>();
         try {
+            val anchor = block.origin.add(block.offset);
+            val blend = from == null ? null : new BoneBlend(from, 0);
             next.events(-1, 0, cue -> {
                 val child = attachment(block, cue, pending.size());
                 if (child == null) throw new IllegalArgumentException("Unavailable block animation event");
                 pending.add(child);
+                if (unbound(cue)) {
+                    val transform = child.locator.isEmpty() ? null : model.locator(child.locator, next, 0, blend);
+                    detach(child, anchor, transform);
+                }
             });
-            val anchor = block.origin.add(block.offset);
-            val blend = from == null ? null : new BoneBlend(from, 0);
             for (val child : pending) {
                 if (child.sound == null) continue;
                 followSound(child, anchor, child.locator.isEmpty() ? null : model.locator(child.locator, next, 0, blend));
@@ -762,7 +767,7 @@ public final class WorldEffects {
         val clip = asset.clip(instance.clipName);
         if (clip == null && !instance.clipName.isEmpty()) throw new IllegalArgumentException("Missing clip");
         for (val child : instance.children) {
-            if (child.locator.isEmpty()) continue;
+            if (child.detached != null || child.locator.isEmpty()) continue;
             if (!(asset instanceof BedrockModel model) || clip == null) throw new IllegalArgumentException("Missing model");
             model.checkLocator(child.locator);
         }
@@ -803,10 +808,10 @@ public final class WorldEffects {
             return true;
         });
         if (value instanceof LivingModel actor && entity instanceof LivingEntity living) {
-            actor.advanceLayers(living, attack, cue -> attach(value, cue));
+            actor.advanceLayers(living, attack, cue -> attach(value, cue, entity));
         }
         if (value.clip != null && !value.clip.cues().isEmpty()) {
-            value.clip.events(previous, value.age - value.clipStart, cue -> attach(value, cue));
+            value.clip.events(previous, value.age - value.clipStart, cue -> attach(value, cue, entity));
         }
         if (value.sound == null && value.children.isEmpty()) return;
         if (value.target != null && entity == null) {
@@ -817,9 +822,38 @@ public final class WorldEffects {
         follow(value, entity);
     }
 
-    private void attach(@NonNull Instance value, @NonNull AnimationClip.Cue cue) {
+    private static boolean unbound(@NonNull AnimationClip.Cue cue) {
+        return !cue.bindToActor() && "particle".equals(cue.type());
+    }
+
+    private static void detach(@NonNull Instance child, @NonNull Vec3 anchor, @Nullable Matrix4f transform) {
+        val pos = anchor.add(child.offset);
+        child.detached = ParticleAnchor.capture(pos.x, pos.y, pos.z, transform);
+    }
+
+    private void attach(@NonNull Instance value, @NonNull AnimationClip.Cue cue, @Nullable Entity entity) {
+        // A target that has not spawned yet has no world position. Never use the view fallback.
+        if (unbound(cue) && value.target != null && entity == null) return;
         val child = attachment(value, cue, value.children.size());
         if (child == null) return;
+        if (unbound(cue)) {
+            try {
+                // Sample a standalone clip at the actual cue, even for multiple cues in a single tick.
+                // A living model needs its current layers, hidden bones and body rotation.
+                val transform = !child.locator.isEmpty() && !(value instanceof LivingModel)
+                    && value.asset instanceof BedrockModel model && value.clip != null
+                    ? model.locator(child.locator, value.clip, cue.micros() / 1000000f, value.blend(0))
+                    : value.transform(child.locator, 0);
+                if (transform == null && !child.locator.isEmpty()) {
+                    child.close();
+                    return;
+                }
+                detach(child, anchor(value, entity), transform);
+            } catch (RuntimeException failure) {
+                child.close();
+                throw failure;
+            }
+        }
         value.children.add(child);
         value.eventCount++;
     }
@@ -842,10 +876,14 @@ public final class WorldEffects {
         }
     }
 
-    private void follow(@NonNull Instance value, @Nullable Entity entity) {
+    private static @NonNull Vec3 anchor(@NonNull Instance value, @Nullable Entity entity) {
         val offset = value instanceof LivingModel actor && entity instanceof LivingEntity living
             ? actor.rotatedOffset(living, 0) : value.offset;
-        val anchor = (entity == null ? value.origin : entity.position()).add(offset);
+        return (entity == null ? value.origin : entity.position()).add(offset);
+    }
+
+    private void follow(@NonNull Instance value, @Nullable Entity entity) {
+        val anchor = anchor(value, entity);
         if (value.sound != null) value.sound.follow(anchor);
         for (val child : value.children) {
             if (child.sound == null) continue;
@@ -960,13 +998,22 @@ public final class WorldEffects {
             }
             pos = pos.add(offset);
             // A masked block must keep a visual representation until the chunk unloads.
-            if (pos.distanceToSqr(event.getCamera().position()) > 128 * 128
-                && !(value instanceof BlockInstance block && block.mask != null)) continue;
-            if (!(value instanceof LivingModel)) {
+            val visible = pos.distanceToSqr(event.getCamera().position()) <= 128 * 128
+                || value instanceof BlockInstance block && block.mask != null;
+            if (visible && !(value instanceof LivingModel)) {
                 frames.add(frame(value, event, delta, pos, null, collisionBudget));
             }
             for (val child : value.children) {
                 if (child.asset == null) continue;
+                val spawn = child.detached;
+                if (spawn != null) {
+                    val fixed = new Vec3(spawn.x(), spawn.y(), spawn.z());
+                    if (fixed.distanceToSqr(event.getCamera().position()) <= 128 * 128) {
+                        frames.add(frame(child, event, delta, fixed, spawn.orientation(), collisionBudget));
+                    }
+                    continue;
+                }
+                if (!visible) continue;
                 val transform = value.transform(child.locator, delta);
                 if (transform == null && !child.locator.isEmpty()) continue;
                 frames.add(frame(child, event, delta, located(pos, transform).add(child.offset), transform, collisionBudget));

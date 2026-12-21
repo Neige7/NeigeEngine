@@ -18,7 +18,12 @@ import pers.neige.engine.client.effect.world.BedrockEventLimits;
 /** Numeric Bedrock channels, compiled once. Sampling never parses JSON or expressions. */
 public record AnimationClip(float duration, boolean loop, @NonNull Map<String, Channels> bones,
                             @NonNull List<Cue> cues) {
-    public record Cue(long micros, @NonNull String type, @NonNull String effect, @NonNull String locator) {}
+    public record Cue(long micros, @NonNull String type, @NonNull String effect, @NonNull String locator,
+                      boolean bindToActor) {
+        public Cue(long micros, @NonNull String type, @NonNull String effect, @NonNull String locator) {
+            this(micros, type, effect, locator, true);
+        }
+    }
 
     public AnimationClip(float duration, boolean loop, @NonNull Map<String, Channels> bones) {
         this(duration, loop, bones, List.of());
@@ -59,8 +64,16 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
                 val id = event.get("effect").getAsString();
                 if (id.isBlank()) throw new IllegalArgumentException("Invalid animation event");
                 if (cues.size() >= maximum) throw new IllegalArgumentException("Animation event limit=" + maximum);
+                boolean bind = true;
+                if ("particle".equals(type) && event.has("bind_to_actor")) {
+                    val flag = event.get("bind_to_actor");
+                    if (!flag.isJsonPrimitive() || !flag.getAsJsonPrimitive().isBoolean()) {
+                        throw new IllegalArgumentException("Expected boolean bind_to_actor");
+                    }
+                    bind = flag.getAsBoolean();
+                }
                 cues.add(new Cue(Math.round(time * 1000000d), type, id,
-                    event.has("locator") ? event.get("locator").getAsString() : ""));
+                    event.has("locator") ? event.get("locator").getAsString() : "", bind));
             }
         }
     }

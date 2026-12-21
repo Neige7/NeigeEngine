@@ -191,12 +191,15 @@ Bone `locators` accept three-value offsets or objects with `offset` and `rotatio
 
 ```json
 {
-  "particle_effects": {"0": {"effect": "tip-trail", "locator": "tip"}},
+  "particle_effects": {
+    "0": {"effect": "tip-trail", "locator": "tip"},
+    "0.2": {"effect": "sparks", "locator": "tip", "bind_to_actor": false}
+  },
   "sound_effects": {"0.15": {"effect": "chime", "locator": "tip"}}
 }
 ```
 
-`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle position and orientation use the same bone transform per frame. Event clips last 0.05–3600 seconds and support up to 128 events by default. Damage and item decisions stay on the server.
+`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle emitters follow the locator by default. Set `"bind_to_actor": false` on a particle event to keep its emitter at the position and orientation where it fired, for example for impact dust. Without a locator this captures the model anchor. Switching the main clip or stopping the parent still clears its children. The flag does not change sounds. Event clips last 0.05–3600 seconds and support up to 128 events by default. Damage and item decisions stay on the server.
 
 ## Asset formats and limits
 
