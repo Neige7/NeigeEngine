@@ -106,6 +106,10 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     private int tooltipY;
     private int tooltipWidth;
     private int tooltipHeight;
+    private @NonNull ItemStack tooltipStack = ItemStack.EMPTY;
+    private record TooltipInput(String item, String name, int count, int anchorX, int anchorY,
+                                int screenWidth, int screenHeight) {}
+    private @Nullable TooltipInput tooltipInput;
     private int dragButton = -1;
     private final @NonNull Set<String> dragComponents = new LinkedHashSet<>();
 
@@ -494,7 +498,14 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
                               int anchorX, int anchorY,
                               int screenWidth, int screenHeight) {
         refresh.frame();
-        setTooltipVariables(stack, anchorX, anchorY, screenWidth, screenHeight, 0, 0);
+        val input = new TooltipInput(itemId(stack), stack.getHoverName().getString(), stack.getCount(),
+            anchorX, anchorY, screenWidth, screenHeight);
+        if (!input.equals(tooltipInput)) {
+            tooltipInput = input;
+            refresh.sectionCache().clear();
+            refresh.invalidate();
+        }
+        setTooltipVariables(input, anchorX, anchorY, 0, 0);
         openOnce();
         val width = guiWidth();
         val height = guiHeight();
@@ -508,14 +519,19 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         tooltipY = y;
         tooltipWidth = width;
         tooltipHeight = height;
-        setTooltipVariables(stack, x, y, screenWidth, screenHeight, width, height);
+        setTooltipVariables(input, x, y, width, height);
         originX = x;
         originY = y;
         ticks++;
         graphics.fill(x, y, x + width, y + height, background());
         drawTitle(graphics, x, y);
-        for (GuiComponent component : components.values()) {
-            if (component.parent().isEmpty()) renderComponent(graphics, component, anchorX, anchorY);
+        tooltipStack = stack;
+        try {
+            for (GuiComponent component : components.values()) {
+                if (component.parent().isEmpty()) renderComponent(graphics, component, anchorX, anchorY);
+            }
+        } finally {
+            tooltipStack = ItemStack.EMPTY;
         }
     }
 
@@ -543,11 +559,10 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         media.close();
     }
 
-    private void setTooltipVariables(@NonNull ItemStack stack, int x, int y, int screenWidth, int screenHeight,
-                                     int width, int height) {
-        clientVariables.put("tooltip-item", itemId(stack));
-        clientVariables.put("tooltip-count", Integer.toString(stack.getCount()));
-        clientVariables.put("tooltip-name", stack.getHoverName().getString());
+    private void setTooltipVariables(@NonNull TooltipInput input, int x, int y, int width, int height) {
+        clientVariables.put("tooltip-item", input.item());
+        clientVariables.put("tooltip-count", Integer.toString(input.count()));
+        clientVariables.put("tooltip-name", input.name());
         clientVariables.put("tooltip-x", Integer.toString(x));
         clientVariables.put("tooltip-y", Integer.toString(y));
         clientVariables.put("tooltip-width", Integer.toString(width));
@@ -556,8 +571,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         clientVariables.put("tipY", Integer.toString(y));
         clientVariables.put("tipW", Integer.toString(width));
         clientVariables.put("tipH", Integer.toString(height));
-        clientVariables.put("screen-width", Integer.toString(screenWidth));
-        clientVariables.put("screen-height", Integer.toString(screenHeight));
+        clientVariables.put("screen-width", Integer.toString(input.screenWidth()));
+        clientVariables.put("screen-height", Integer.toString(input.screenHeight()));
     }
 
     public void renderComponent(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiComponent component,
@@ -727,7 +742,24 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     @Override
     public void drawItem(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds bounds,
                          @NonNull String item, int count) {
-        val stack = itemStack(item, count);
+        drawStack(graphics, bounds, itemStack(item, count));
+    }
+
+    @Override
+    public void drawTooltipItem(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds bounds,
+                                @NonNull String item, int count) {
+        if (tooltipStack.isEmpty() || !item.equals(itemId(tooltipStack))) {
+            drawItem(graphics, bounds, item, count);
+            return;
+        }
+        int amount = Math.max(1, count);
+        val stack = amount == tooltipStack.getCount() ? tooltipStack : tooltipStack.copy();
+        if (stack != tooltipStack) stack.setCount(amount);
+        drawStack(graphics, bounds, stack);
+    }
+
+    private void drawStack(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds bounds,
+                           @NonNull ItemStack stack) {
         if (stack.isEmpty()) return;
         val x = bounds.x() + Math.max(0, (bounds.width() - 16) / 2);
         val y = bounds.y() + Math.max(0, (bounds.height() - 16) / 2);
@@ -784,11 +816,14 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
                 return true;
             }
             String action = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? "click" : "right";
-            if (isMappedSlot(component) && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            if (isMappedSlot(component) && !shiftDown()
+                && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+                // Wait until release to distinguish a click from a multi-slot drag.
                 dragButton = event.button();
                 dragComponents.clear();
                 dragComponents.add(component.id());
                 setDragging(true);
+                return true;
             }
             trigger(component, action, "");
             if (component.id().equals("close-button")) closeLocally();
@@ -811,10 +846,21 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     @Override
     public boolean mouseReleased(@NonNull MouseButtonEvent event) {
         if (dragButton == event.button() && dragButton >= 0) {
-            if (dragComponents.size() > 1) sendSlotDrag(new ArrayList<>(dragComponents), dragButton == InputConstants.MOUSE_BUTTON_LEFT ? 0 : 1);
+            val slots = new ArrayList<>(dragComponents);
+            boolean left = dragButton == InputConstants.MOUSE_BUTTON_LEFT;
             dragButton = -1;
             dragComponents.clear();
             setDragging(false);
+            if (slots.size() > 1) {
+                sendSlotDrag(slots, left ? 0 : 1);
+            } else if (!slots.isEmpty()) {
+                val component = components.get(slots.get(0));
+                if (component != null && isMappedSlot(component) && isInteractive(component)) {
+                    String action = left ? "click" : "right";
+                    runActions(component, action, "");
+                    sendAction(component, action, "", false);
+                }
+            }
             return true;
         }
         return super.mouseReleased(event);
