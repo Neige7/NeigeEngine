@@ -1,4 +1,4 @@
-# NeigeEngine 1.2.0
+# NeigeEngine 1.3.0
 
 **简体中文** · [English](README.en.md)
 
@@ -10,7 +10,7 @@
 
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 
-用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。自由模型和基岩模型的动画均支持常用 MoLang 数值表达式。
+用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。两种模型共用 [MoLang 动画表达式](docs/effects.md#model-molang)。自由模型可选用 [Iris 和 Oculus 的 LabPBR 光影](docs/effects.md#pbr-study)。
 
 ## 安装
 

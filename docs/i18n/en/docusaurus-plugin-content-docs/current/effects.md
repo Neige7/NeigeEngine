@@ -208,7 +208,7 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 | Skeletal animation | Positive animation_length, boolean loop, linear numeric or expression keys in seconds, pre/post, rotation, position and scale | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | Instant and steady emission, looping, point, sphere, disc, box, local space, motion, collision, size and tint curves and flipbooks | [sparks.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Only model animation keys accept [numeric MoLang expressions](#model-animation). Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
+See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. [MoLang expressions](#model-molang) run in model animation keys, initialization and pre-animation scripts. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
 
 Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
 
@@ -278,7 +278,7 @@ The 26.3 test pack in this screenshot includes a deliberately broken scale chann
 
 #### Common MoLang expressions
 
-Use the [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) numeric subset in Bedrock animation `bones` or in each axis of Generic Model `data_points`. This Bedrock clip moves up and down once every two seconds. Time is in seconds and trigonometric functions use degrees. Set `animation_length` explicitly where possible. Otherwise the last timed key determines the duration, or 3600 seconds for expression-only clips.
+Use [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) in Bedrock animation `bones` or in each axis of Generic Model `data_points`. Each axis takes a numeric result. This Bedrock clip moves up and down once every two seconds. Time is in seconds and trigonometric functions use degrees. Set `animation_length` explicitly where possible. Otherwise the last timed key determines the duration, or 3600 seconds for expression-only clips.
 
 ```json
 {
@@ -303,9 +303,78 @@ Use the [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/m
 
 Use `q.` or `query.`. Temporary variables (`t.` or `temp.`) last for one evaluation. Variables (`v.` or `variable.`) persist per world playback instance and are isolated across entities and resource reloads. Item views evaluate each pass independently. Without an entity the playback clock is used and health, speed and orientation default to zero. Base cycles on time, since a model can be drawn multiple times.
 
-Expressions are compiled on load. Each one allows 1024 characters, 128 expression nodes, 32 nesting levels and 32 temporary variables. Each instance can retain 128 ordinary variables. Division by zero and non-finite final values yield zero. There are no loops, arbitrary calls, file or network access. Particles, actions and server JavaScript retain their own rules.
+Expressions compile on load. Each allows 1024 characters, 128 expression nodes, 32 nesting levels and 32 temporary variables. Each playback retains up to 128 ordinary variables. Loops and dice share 1024 iterations per expression and 16384 per pose pass. Exhausted execution budgets, division by zero and non-finite results yield zero. Particles, actions and server JavaScript retain their own rules.
 
 At the same instant, the model, glow layer and locators start from the same variable values. A locator that visits only some bones preserves the writes on other bones for the next frame. After 128 distinct names, writes to existing variables still work and new names are ignored.
+
+#### Model expressions in 1.3.0 {#model-molang}
+
+Both clients use the same compiler. All 61 entries in the [MoLang math reference](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/molangreference/examples/molangconcepts/mathfunctions?view=minecraft-bedrock-stable) are available, including the constant `math.pi`. The functions above are joined by `math.sign`, `math.copy_sign`, `math.inverse_lerp`, `math.hermite_blend`, `math.random`, `math.random_integer`, `math.die_roll` and `math.die_roll_integer`. Use `math.ease_in_out_quad(start,end,progress)` for easing. Combine `in`, `out` or `in_out` with `sine`, `quad`, `cubic`, `quart`, `quint`, `expo`, `circ`, `back`, `elastic` or `bounce`. Random draws repeat for the same expression, playback and instant.
+
+**Model inputs**　Add this optional NeigeEngine extension to the root of a Generic Model or Bedrock geometry file, alongside `textures` or `minecraft:geometry`. Check the exported file because editors may remove extension data.
+
+```json
+{
+  "neigeengine:molang": {
+    "arrays": {"height": [2, 6]},
+    "properties": {"mode": "wave"},
+    "initialize": ["v.index = 1;"],
+    "pre_animation": ["v.limit = q.property('mode') == 'wave' ? array.height[v.index] : 0;"]
+  }
+}
+```
+
+Use `math.sin(q.anim_time * 180) * v.limit` for the Y position of `root`. Initialization runs on the first frame. Pre-animation runs before sampling bones. Repeated passes for the same instant start from the same values. Each script list allows 32 expressions. Arrays and properties each allow 128 names, and an array holds up to 128 numbers, booleans or strings. Use single quotes for case-sensitive strings in expressions. Array indices truncate fractions, clamp negatives to zero and wrap at the array length.
+
+- `t.p.a=3; v.copy=t.p; t.p.a=4; return v.copy.a;` returns 3. Struct fields use dot access and assignments preserve the copied value.
+- `t.n=0; loop(10,{t.n=t.n+1; t.n>=4?break;}); return t.n;` returns 4. Enclose loop bodies in braces. Nested blocks, early returns and `continue` are supported.
+- `for_each(t.r,c.riders,{t.total=t.total+t.r->q.health;}); return t.total;` sums the health of up to 32 direct passengers. The same read-only arrow operator works with `c.vehicle` and `c.player`. Their snapshots include position, age, health, orientation and basic state.
+- `q.timer_flag_2 ?? 9` returns 9 for missing data and preserves a real zero. Use `q.any`, `q.all`, `q.approx_eq`, `q.in_range`, `q.count` and `q.combine_entities` to combine values. Short-circuit evaluation skips inactive branches.
+
+**Query coverage**　Use `c.` as shorthand for `context.`. A world model without an actor can read local player health with `c.player->q.health`.
+
+| Context | Examples and limits |
+| --- | --- |
+| Time and camera | `q.state_time` counts from the start of the clip. `q.delta_time` measures time between snapshots, `q.frame_alpha` gives partial ticks and `q.key_frame_lerp_time` gives progress between keys. Use `q.camera_rotation(1)`, `q.distance_from_camera`, `q.camera_distance_range_lerp(2,8)`, `q.time_of_day` or `q.moon_phase` |
+| Bones and position | Axis indices 0, 1 and 2 mean X, Y and Z in `q.position(0)`, `q.position_delta(1)` and `q.movement_direction(2)`. Use `q.bone_origin('root').y`, `q.bone_rotation('root').x` and `q.bone_aabb('root').max.z` for a bone’s initial pose and its own mesh bounds. `q.get_locator_offset('tip',1)` returns a raw locator offset |
+| Items and entities | Try `q.is_item_equipped('off_hand')`, `q.is_item_name_any('slot.weapon.mainhand',0,'minecraft:bow')`, `q.equipped_item_any_tag('slot.weapon.mainhand','minecraft:swords')`, `q.hurt_time`, `q.is_riding`, `q.is_on_fire` or `q.is_gliding`. Use Java Edition item IDs and tags. Mob-specific state depends on client synchronization |
+| Missing data | The parser recognizes names from the [query index](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/molangreference/examples/molangconcepts/queryfunctions?view=minecraft-bedrock-stable). Client values come from `Molang`, `MolangSnapshot` and `BedrockModel.bindGeometry`. Bedrock component groups, behavior packs, world seeds, some server AI, controller and renderer states are unavailable. Missing numbers evaluate to zero. Use `??` for a fallback. Misspelled names still trigger track fallback |
+
+**Previous pose**　`q.bone_orientation_trs('root').r.y` reads a model-space angle from the previous completed base pass. Use `.t` for translation and `.s` for scale. `q.bone_orientation_matrix('root')[13]` gives Y translation in a column-major matrix. Each playback tracks up to 32 requested bones. Use `??` for the first sample. A repeated draw or locator cannot advance this snapshot. Hidden bones, separate skin joints and stateless item views may have no pose. Decomposing mirrored or singular transforms may lose orientation.
+
+**World and entity data**　Use `q.heightmap(q.position(0),q.position(2))` for world surface height and `q.above_top_solid(x,z)` for Java Edition’s motion-blocking height. `q.relative_block_has_any_tag(0,-1,0,'minecraft:logs')` checks the block below. Each snapshot serves up to 32 positions requested on the previous sample, from loaded chunks only. `q.block_state('axis')` and `q.has_block_state('axis')` read the current position. Frame times use 30 intervals between playback snapshots. `q.average_frame_time(4)` averages the last five. `q.scoreboard('coins') ?? 0` reads from the first 128 synchronized objectives. Armor slots 0–3 run from head to feet. Material and texture queries return Java equipment names. Forge 1.20.1 estimates jumping from upward motion off the ground. Variant IDs, jumping, swing durations and swimming abilities may differ from Bedrock.
+
+**Porting missing values**　Version 1.3.0 recognizes 306 stable query names. 240 have dedicated evaluation or data bindings. Supply missing values in `initialize` or `pre_animation`. For example, `v.query.timer_flag_2=q.anim_time<1;` makes the existing `q.timer_flag_2` key true during the first second. `v.query.get_pack_setting.size=4;` supplies `q.get_pack_setting('size')`. A fallback preserves real zero and false values and stays local to its playback when an arrow reads a rider. Expressions cannot run JavaScript, access files or perform network requests. Full Bedrock behavior packs and animation controllers are outside the model interpreter.
+
+<details>
+<summary>66 queries without a direct data source in 1.3.0 (q. omitted)</summary>
+
+```text
+block_face can_damage_nearby_mobs cape_flap_amount
+client_memory_tier cooldown_time cooldown_time_remaining
+effect_emitter_count effect_particle_count equipped_item_is_attachable
+eye_target_x_rotation eye_target_y_rotation facing_target_to_range_attack
+get_actor_info_id get_level_seed_based_fraction get_pack_setting
+had_component_group has_any_leashed_entity_of_type heartbeat_interval
+heartbeat_phase is_attached is_attached_to_entity
+is_avoiding_block is_avoiding_mobs is_bribed
+is_celebrating_special is_cooldown_category is_delayed_attacking
+is_emoting is_ghost is_idling
+is_jump_goal_jumping is_lingering is_on_screen
+is_orphaned is_pack_setting_enabled is_pack_setting_selected
+is_persona_or_premium_skin is_ram_attacking is_selected_item
+is_stalking item_slot_to_bone_name kinetic_weapon_damage_duration
+kinetic_weapon_delay kinetic_weapon_dismount_duration kinetic_weapon_knockback_duration
+last_hit_by_player leashed_entity_count life_span
+log out_of_control server_memory_tier
+shield_blocking_bob skin_id spellcolor
+structural_integrity surface_particle_color surface_particle_texture_coordinate
+surface_particle_texture_size ticks_since_last_kinetic_weapon_hit time_since_last_vibration_detection
+timer_flag_1 timer_flag_2 timer_flag_3
+total_emitter_count total_particle_count touch_only_affects_hotbar
+```
+
+</details>
 
 #### Missing animations
 
@@ -313,14 +382,27 @@ Search the client log for `animation/texture fallback` and check the resource, c
 
 If an optional Generic Model glow mask is missing, has the wrong dimensions or fails PNG decoding, the affected material keeps its base color. For invalid frame settings check the values and types of `frame_time` and `frame_order`.
 
-#### Full PBR feasibility study {#pbr-study}
+#### LabPBR and third-party shaders {#pbr-study}
 
-**Recommendation**　An optional material adapter is feasible. Version 1.2.0 draws base color and a separate emission pass. Normal mapping, metalness, roughness, parallax and environment reflections remain research topics. Third-party shader packs have not been tested.
+Version 1.3.0 adds optional [LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) support to runtime Generic Model atlases. Players install their own loader and shader pack. Base color and emission still render without them. No server shader dependencies are required.
 
-1. **Material conversion**　Blockbench MER stores metalness, emission and roughness in red, green and blue. [Iris PBR documentation](https://shaders.properties/current/how-to/pbr_standards/) describes multiple standards. [LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) assigns its own channels to normal and specular maps. Select a standard explicitly, convert roughness, reflectivity and emission, distinguish metals from dielectrics and preserve color spaces. Renaming MER to `_s.png` would misinterpret the channels.
-2. **Rendering**　Both implementations of `Vertices.texture` submit position, color, UV, overlay, light and normal. Tangent space requires handedness for mirrored UVs, a fallback for degenerate UVs and tangent updates or reconstruction after skinning. On 26.3, deferred submission requires material and texture ownership through drawing. On 1.20.1, buffer and material changes must bind the right texture set. Third-party shaders may not recognize runtime atlases.
-3. **Memory**　One 2048 × 2048 RGBA8 image uses 16 MiB. Base, normal and specular images use 48 MiB combined, or about 64 MiB with mipmaps. Overlapping generations during a reload can reach 128 MiB before CPU decoding, animation frames or driver overhead. Budget all channels together and synchronize UV layouts, frame clocks and release.
-4. **Validation**　Prototype a static material first, then test optional shader adapters. Compare flat and tilted normals, rough and smooth surfaces, metals and dielectrics in day and night scenes. Check mirrored UVs and moving highlights under rotation and deformation. Test vanilla renderers and available loaders with packs that explicitly support the selected standard. Missing assets, shader errors, pack refresh and server transfer must preserve a base and emission fallback. Compare frame P95/P99, peak GPU memory and release with one and 24 actors before deciding on default support.
+| Tested game | Loader and renderer | Shader pack |
+| --- | --- | --- |
+| 26.3 NeoForge | Iris 1.12.3 and Sodium 0.9.4 | Complementary Reimagined r5.10.1 with RP Support set to labPBR |
+| 1.20.1 Forge | Oculus 1.8.0 and Embeddium 0.3.31 | Same settings. Older loaders can report unknown variables for newer biomes or lighting effects |
+
+**Generic Models**　Give the textures of a material the same `group` in Blockbench and point faces at `color`. Set `pbr_channel` for each map. Use the width of the base texture and the height of either its full strip or one frame. Single frames repeat across the strip. All channels share UV placement and frame timing. A preset-level `texture` override replaces the project material.
+
+| Channel | Interpretation |
+| --- | --- |
+| `normal` | OpenGL tangent-space normals for Generic Models. X is preserved and Y is flipped to DirectX convention |
+| `height`, `ao` | The red channels of grayscale maps go into normal A and B respectively. White means the highest surface or full visibility. Converted height is at least 1 |
+| `mer` | Red ≥ 128 selects generic metal 255. Otherwise dielectric F0 is about 4%. Green becomes emission from 0 to 254. Blue is treated as linear roughness and smoothness is `1 - sqrt(B / 255)` |
+| `labpbr_normal`, `labpbr_specular` | These NeigeEngine extensions take precedence over conversion for their respective maps. Supply packed RGBA data for predefined metals, subsurface scattering, custom F0 or preconverted normals. Preserve RGB in transparent pixels |
+
+Bedrock models with ordinary resource textures follow the loader’s rules for sibling `_n.png` and `_s.png` files. The separate `_e.png` pass remains active. Check for overlapping emission. [Material standards](https://shaders.properties/current/how-to/pbr_standards/) vary by shader pack. Verify entity support. The loader and shader pack control lighting, tangents, parallax, reflections and shadows. Some packs ignore optional channels.
+
+**Cost and diagnostics**　The 32 Mi pixel budget counts base, normal and specular layers. If the two extra layers exceed it, only the base atlas is allocated. Three 2048 × 2048 RGBA8 images take about 48 MiB before decoding, reload and driver overhead. Failures fall back per map. Check groups, dimensions and pack settings, then verify that `blockbench-pbr` is true, `blockbench-pbr-loads` increases on first sampling or reload, and `blockbench-pbr-failures` stays at zero. Confirm release after pack or server changes. Validate other loader versions, packs and graphics backends separately.
 
 ### Bedrock model complexity limits
 

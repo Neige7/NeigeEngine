@@ -19,7 +19,9 @@ final class BlockbenchAtlas {
     final @NonNull Identifier id;
 
     BlockbenchAtlas(@NonNull TextureSheet sheet) throws IOException {
-        size = sheet.width * sheet.height;
+        int area = sheet.width * sheet.height;
+        boolean pbr = sheet.pbr && PbrTexture.available() && pixels + area * 3 <= 32 * 1024 * 1024;
+        size = pbr ? area * 3 : area;
         slot = SLOTS.nextClearBit(0);
         if (pixels + size > 32 * 1024 * 1024 || slot >= 512) throw new IllegalArgumentException("atlas budget exceeded");
         id = Identifier.fromNamespaceAndPath("neigeengine", "runtime/blockbench/" + slot);
@@ -47,7 +49,7 @@ final class BlockbenchAtlas {
                     image.fillRect(tile.x, tile.y, tile.width, tile.height, 0);
                 }
             }
-            texture = new DynamicTexture(id::toString, image);
+            texture = pbr ? new PbrTexture(id, image, sheet) : new DynamicTexture(id::toString, image);
             Minecraft.getInstance().getTextureManager().register(id, texture);
         } catch (IOException | RuntimeException | Error failure) {
             if (texture == null) image.close();

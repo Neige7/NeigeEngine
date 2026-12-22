@@ -8,7 +8,13 @@
 
 对照 [1.2 动画与材质](../../../../docs/effects.md#model-animation) 和同目录的 `aurora.bbmodel`。四元数采样查 `client-mod:client.effect.AnimationClip`，全局旋转、分层与定位器查 `client-mod:client.effect.world.ModelTransforms`。检查静态绑定及每顶点最高四权重归一化时读 `client-mod:client.effect.world.blockbench.Skin`。用静态原姿态、不同父旋转、跨 180°、重复顶点和无权重顶点作对照。
 
-模型关键帧的 MoLang 白名单以 `client-mod:client.effect.Molang` 为准，核对播放实例的实体快照和变量作用域。自由模型和基岩动画分别构造一个损坏通道与一个正常动作，核对日志的资源路径、动作、骨骼和字段，保留几何和预算校验。动画贴图的时长与循环查 `client-mod:client.effect.world.blockbench.TextureTimeline`，插值和 MER 绿通道查 `client-mod:client.effect.world.BlockbenchAtlas`。用空场像素、三种贴图颜色、实际发光顶点和重载前后图集数核实双端渲染。完整 PBR 仅有[可行性研究](../../../../docs/effects.md#pbr-study)。
+核对[模型表达式](../../../../docs/effects.md#model-molang)时，从 `client-mod:client.effect.Molang` 的编译、变量、预算和条件短路入手。缓动函数查 `client-mod:client.effect.MolangEasing`，初始化、数组、属性和动画前脚本查 `client-mod:client.effect.ModelExpressions`。查询名录 `client-mod:client.effect.MolangQueries` 只负责名称识别。确认实际取值要读 `client-mod:client.effect.world.MolangSnapshot#capture`、`client-mod:client.effect.world.BedrockModel#bindGeometry` 和 `client-mod:client.effect.world.WorldEffects`。无对应值时测试 `??`，同时用已定义的零作反例。不要把 Java 端没有的数据写成完整基岩行为包支持。
+
+模型补值查 `client-mod:client.effect.Molang#input`。用 `v.query.timer_flag_2`、缺少的乘客数据和真实的 false 检查边界。测试 `client-mod:client.effect.world.BedrockModel#captureBone` 时对照上一次基础层、同一帧发光和阴影，确认子骨骼先请求父骨骼也能在下一帧读取。方块和高度图查询只使用下一轮已加载区块的快照。检查两个客户端的 `q.heightmap`、相对标签、帧时间和实际上下位移。扩展查询时同步核对手册缺失列表与 `client-1201/shared-client.gradle`。
+
+自由模型和基岩动画分别构造一个损坏通道与一个正常动作，核对日志的资源路径、动作、骨骼和字段，保留几何和预算校验。动画帧序查 `client-mod:client.effect.world.blockbench.TextureTimeline`，插值和 MER 发光层查 `client-mod:client.effect.world.BlockbenchAtlas`。用空场像素、三种贴图颜色、实际发光顶点和重载前后图集数核实双端渲染。
+
+[LabPBR](../../../../docs/effects.md#pbr-study) 转换查 `client-mod:client.effect.world.blockbench.LabPbr`，可选纹理注册和交付查 `client-mod:client.effect.world.PbrTexture`。只向 Iris 或 Oculus 注册本项目的图集类，装载器拥有接收的纹理。确认 26.3 通过 `getTexture()` 建立跟踪，1.20.1 在共享代码适配时交换 ARGB 与 ABGR。先关光影检查基础色与独立发光，再用相同几何和底色对照 MER 与完整打包通道。比较切回原材质前后的截图，核对交付计数、释放、阴影通道和实际帧率限制。不要承诺光影包未提供的反射或视差效果。
 
 用同一时刻的多次绘制和局部定位器取样复查变量持久性，跨帧验证 128 个名称的总量限制。可选发光遮罩另测保留 PNG 头但截断像素数据的情况。解码失败时看 `client-mod:client.effect.world.blockbench.TextureSheet#skipMask`，确认基础层仍绘制、坏遮罩未显示、告警指向对应材质。
 

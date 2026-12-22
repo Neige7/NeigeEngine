@@ -17,6 +17,7 @@ import lombok.val;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import pers.neige.engine.client.effect.AnimationClip;
+import pers.neige.engine.client.effect.ModelExpressions;
 
 import static pers.neige.engine.client.effect.AnimationClip.vector;
 
@@ -32,6 +33,7 @@ public final class BlockbenchProject {
     public final @NonNull Map<String, TextureSheet.Surface[]> surfaces = new HashMap<>();
     public final @NonNull Map<String, AnimationClip> clips;
     public final @NonNull TextureSheet sheet;
+    public final @NonNull ModelExpressions expressions;
     public final @NonNull List<String> warnings = new ArrayList<>();
 
     @FunctionalInterface
@@ -43,6 +45,7 @@ public final class BlockbenchProject {
                              @NonNull PngSource source, int maxBones, int maxCubes) throws IOException {
         if (file.length > MAX_BYTES) throw new IllegalArgumentException("project exceeds 16 MiB");
         val root = JsonParser.parseString(new String(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        expressions = new ModelExpressions(root, warnings::add);
         val meta = root.getAsJsonObject("meta");
         if (!"free".equals(text(meta, "model_format", ""))) throw new IllegalArgumentException("expected Generic Model (free)");
         val version = text(meta, "format_version", "");

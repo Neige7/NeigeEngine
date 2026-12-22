@@ -15,7 +15,7 @@
 
 ## 1.20.1 的支持范围
 
-1.2.0 两端共用[模型动画解析与蒙皮](effects.md#model-animation)，均支持自由模型帧序与插值、独立发光层和两种模型的 MoLang 数值子集。复制资源时保留 `_e.png` 和同组材质。两版使用不同渲染接口，请分别检查真实画面。
+1.3.0 两端共用[模型动画与蒙皮](effects.md#model-animation)、[MoLang 表达式](effects.md#model-molang)和自由模型材质转换。复制时保留 `_e.png` 和同组贴图。可选的 [LabPBR 光影](effects.md#pbr-study)分别通过 Iris 和 Oculus 加载。两版可获取的实体数据及渲染后端有差异，请分别检查画面。
 
 Forge 47.4.1 是构建基线。使用 47.3.0 时，如果启动日志在 `WorldEffects` 初始化处报 `ResourceLocation.fromNamespaceAndPath` 的 `NoSuchMethodError`，请把客户端 Mod 更新到 1.0.9 或更高版本。无需修改服务端配置。两个客户端都支持在本机调整[基岩模型上限](effects.md#基岩模型的复杂度上限)。
 

@@ -204,7 +204,7 @@ change-animation:
 | 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的线性数值或表达式关键帧、pre/post、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | 瞬发与稳态、循环、点球盘盒、局部空间、运动和碰撞、尺寸与着色曲线、序列帧 | [sparks.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。[MoLang 数值表达式](#model-animation)只用于模型动画。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
+定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。[MoLang 表达式](#model-molang)用于模型动画和模型内的初始化及预处理脚本。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
 
 每个客户端同时最多 128 个主实例，其中附加场景最多 16 个。合计 32 个动画子效果，每个主实例最多 16 个子效果。超出子效果额度会跳过新事件。每个发射器最多 256 个粒子。距离相机超过 128 方块的附加实例跳过绘制。[替换生物外观](living-models.md)使用原版生物的可见范围，资源失效时恢复原版外观。
 
@@ -274,7 +274,7 @@ aurora:
 
 #### 两种格式通用的 MoLang
 
-在基岩动画的 `bones` 中，或自由模型关键帧的 `data_points` 各轴上使用[MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) 数值子集。下面的基岩动作每两秒上下移动一次。时间单位为秒，三角函数使用角度。建议显式设置 `animation_length`，省略时按最后一个时间键推断，纯表达式使用 3600 秒。
+在基岩动画的 `bones` 中，或自由模型关键帧的 `data_points` 各轴上使用 [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) 表达式。每个轴最终取一个数值。下面的基岩动作每两秒上下移动一次。时间单位为秒，三角函数使用角度。建议显式设置 `animation_length`，省略时按最后一个时间键推断，纯表达式使用 3600 秒。
 
 ```json
 {
@@ -299,9 +299,78 @@ aurora:
 
 `q.` 可写为 `query.`。临时变量 `t.` 或 `temp.` 只在本次表达式求值期间有效。普通变量 `v.` 或 `variable.` 在同一场景播放实例中保留，不跨实体或资源重载共享。物品视图按次求值，不保存跨帧变量。无实体时使用播放时钟，血量、速度与朝向等实体值为零。用时间控制周期，避免靠绘制次数累加计时。
 
-表达式在加载期编译，单条最多 1024 字符、128 个表达式节点、32 层和 32 个临时变量。每个实例最多保留 128 个普通变量。除零或最终结果非有限时返回零。无循环、任意函数、脚本调用、文件和网络访问。粒子、动作系统和服务端 JS 保持原来的规则。
+表达式在加载期编译，单条最多 1024 字符、128 个表达式节点、32 层和 32 个临时变量。每个实例最多保留 128 个普通变量。单条表达式的循环和掷骰共用 1024 次额度，同一轮骨骼采样累计上限 16384 次。超出执行额度、除零或最终结果非有限时返回零。粒子、动作系统和服务端 JS 保持原来的规则。
 
 同一时刻的模型、发光层和定位器各自从同一份变量初值开始计算。定位器只访问部分骨骼，未访问的变量仍会保留到下一帧。达到 128 个不同变量名后，已有变量仍可更新，新名称的写入会被忽略。
+
+#### 1.3.0 模型表达式 {#model-molang}
+
+两版客户端共用编译器。[数学库](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/molangreference/examples/molangconcepts/mathfunctions?view=minecraft-bedrock-stable)的 61 个名称均可用，含常量 `math.pi`。表中常用函数之外还有 `math.sign`、`math.copy_sign`、`math.inverse_lerp`、`math.hermite_blend`、`math.random`、`math.random_integer`、`math.die_roll`、`math.die_roll_integer`。缓动函数写作 `math.ease_in_out_quad(起点,终点,进度)`。方向选 `in`、`out`、`in_out`，曲线选 `sine`、`quad`、`cubic`、`quart`、`quint`、`expo`、`circ`、`back`、`elastic`、`bounce`。随机序列在同一播放实例的同一时刻重复求值时保持稳定。
+
+**给模型提供初值**　下面是 NeigeEngine 扩展字段。将它放入自由模型工程或基岩几何 JSON 的最外层，与 `textures` 或 `minecraft:geometry` 并列。可省略整个字段。外部编辑器可能丢弃扩展字段，发布前请核对导出文件。
+
+```json
+{
+  "neigeengine:molang": {
+    "arrays": {"height": [2, 6]},
+    "properties": {"mode": "wave"},
+    "initialize": ["v.index = 1;"],
+    "pre_animation": ["v.limit = q.property('mode') == 'wave' ? array.height[v.index] : 0;"]
+  }
+}
+```
+
+把 `root` 的位置 Y 轴写成 `math.sin(q.anim_time * 180) * v.limit`。首帧执行初始化，各次取样在骨骼之前执行预处理。重复绘制同一时刻从相同的初值重算。每组脚本最多 32 条，数组和属性各最多 128 项，每个数组最多 128 个数值、布尔或字符串。字符串保留大小写，表达式中用单引号。数组下标截去小数，负数归零，超长循环取余。
+
+- `t.p.a=3; v.copy=t.p; t.p.a=4; return v.copy.a;` 返回 3。点号访问结构体字段，赋值保留原结构的值。
+- `t.n=0; loop(10,{t.n=t.n+1; t.n>=4?break;}); return t.n;` 返回 4。支持嵌套花括号、条件中提前返回和 `continue`。循环体写成代码块。
+- `for_each(t.r,c.riders,{t.total=t.total+t.r->q.health;}); return t.total;` 汇总最多 32 个直接乘客的生命。也可用 `c.vehicle` 和 `c.player`。箭头只读，访问的是位置、年龄、生命、朝向及基本状态快照。不能修改其他实体。
+- `q.timer_flag_2 ?? 9` 在没有对应值时返回 9。零是有效值。`q.any`、`q.all`、`q.approx_eq`、`q.in_range`、`q.count`、`q.combine_entities` 可组合使用。运算符短路，不执行被跳过的分支。
+
+**查询范围**　`context.` 可缩写为 `c.`。脚本应按使用场景选择数据。没有目标实体的世界模型可以通过 `c.player->q.health` 读取本地玩家血量。
+
+| 场景 | 例子与边界 |
+| --- | --- |
+| 时间和相机 | `q.state_time` 按动作开始计时，`q.delta_time` 为相邻快照间隔，`q.frame_alpha` 为渲染插值，`q.key_frame_lerp_time` 为相邻关键帧进度。支持 `q.camera_rotation(1)`、`q.distance_from_camera`、`q.camera_distance_range_lerp(2,8)`、`q.time_of_day`、`q.moon_phase` |
+| 骨骼与位置 | `q.position(0)`、`q.position_delta(1)`、`q.movement_direction(2)` 分别以 0、1、2 指定 XYZ。`q.bone_origin('root').y`、`q.bone_rotation('root').x`、`q.bone_aabb('root').max.z` 读取该骨骼的初始姿态及自身网格包围盒。`q.get_locator_offset('tip',1)` 取模型定位器的原始偏移 |
+| 装备与生物 | `q.is_item_equipped('off_hand')`、`q.is_item_name_any('slot.weapon.mainhand',0,'minecraft:bow')`、`q.equipped_item_any_tag('slot.weapon.mainhand','minecraft:swords')`、`q.hurt_time`、`q.is_riding`、`q.is_on_fire`、`q.is_gliding` 等。使用 Java 版物品 ID 和标签，特殊生物状态依赖客户端同步 |
+| 数据缺失 | [官方查询目录](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/molangreference/examples/molangconcepts/queryfunctions?view=minecraft-bedrock-stable)中的名称可识别。实际数据由客户端的 `Molang`、`MolangSnapshot`、`BedrockModel.bindGeometry` 提供。基岩独有组件组、行为包、世界种子、部分服务端 AI、控制器及渲染状态没有对应值，直接参与数值计算时为 0。用 `??` 处理未提供的值。拼错的查询名仍触发通道回退 |
+
+**跨帧查询**　`q.bone_orientation_trs('root').r.y` 读取基础层上次绘制完成的模型空间旋转角度。`.t` 是位移，`.s` 是缩放。`q.bone_orientation_matrix('root')[13]` 读取列主序矩阵的 Y 平移。最多跟踪 32 个请求过的骨骼，首次可用 `??` 回退。重复渲染和定位器不会提前改变同一时刻的输入。隐藏骨骼、独立蒙皮关节与无持久实例的物品视图不保证有姿态。镜像、奇异缩放的分解可能丢失方向。
+
+**环境和实体**　`q.heightmap(q.position(0),q.position(2))` 读世界表面高度。`q.above_top_solid(x,z)` 使用 Java 版阻挡移动的高度图。`q.relative_block_has_any_tag(0,-1,0,'minecraft:logs')` 检查下方一格。位置请求在下一次快照采集，每次最多 32 个，只访问已加载区块。`q.block_state('axis')` 和 `q.has_block_state('axis')` 读取当前坐标。帧时间以当前实例相邻快照为准，保留 30 次，`q.average_frame_time(4)` 取最近五次。计分板只读客户端同步的前 128 个目标，如 `q.scoreboard('coins') ?? 0`。护甲槽 0 至 3 对应头至脚，材质和纹理按 Java 装备资源名处理。1.20.1 用离地上升估计跳跃，生物变种编号、跳跃、挥手和游泳能力均可能与基岩版不同。
+
+**移植时如何补值**　1.3.0 识别 306 个稳定查询名，240 个有专门的计算或取值逻辑。没有可用数据的查询可以在 `initialize` 或 `pre_animation` 中提供模型局部值。例如 `v.query.timer_flag_2=q.anim_time<1;` 使原关键帧里的 `q.timer_flag_2` 在前一秒为真。`v.query.get_pack_setting.size=4;` 对应 `q.get_pack_setting('size')`。补值不会取代已有的 0 或 false，也不跨箭头传给乘客。模型表达式不会执行 JS、读文件或发网络请求，不能直接运行整套基岩行为包和动画控制器。
+
+<details>
+<summary>1.3.0 尚未直接提供数据的 66 个查询名（省略 q.）</summary>
+
+```text
+block_face can_damage_nearby_mobs cape_flap_amount
+client_memory_tier cooldown_time cooldown_time_remaining
+effect_emitter_count effect_particle_count equipped_item_is_attachable
+eye_target_x_rotation eye_target_y_rotation facing_target_to_range_attack
+get_actor_info_id get_level_seed_based_fraction get_pack_setting
+had_component_group has_any_leashed_entity_of_type heartbeat_interval
+heartbeat_phase is_attached is_attached_to_entity
+is_avoiding_block is_avoiding_mobs is_bribed
+is_celebrating_special is_cooldown_category is_delayed_attacking
+is_emoting is_ghost is_idling
+is_jump_goal_jumping is_lingering is_on_screen
+is_orphaned is_pack_setting_enabled is_pack_setting_selected
+is_persona_or_premium_skin is_ram_attacking is_selected_item
+is_stalking item_slot_to_bone_name kinetic_weapon_damage_duration
+kinetic_weapon_delay kinetic_weapon_dismount_duration kinetic_weapon_knockback_duration
+last_hit_by_player leashed_entity_count life_span
+log out_of_control server_memory_tier
+shield_blocking_bob skin_id spellcolor
+structural_integrity surface_particle_color surface_particle_texture_coordinate
+surface_particle_texture_size ticks_since_last_kinetic_weapon_hit time_since_last_vibration_detection
+timer_flag_1 timer_flag_2 timer_flag_3
+total_emitter_count total_particle_count touch_only_affects_hotbar
+```
+
+</details>
 
 #### 排查缺失动作
 
@@ -309,14 +378,27 @@ aurora:
 
 自由模型可选的发光遮罩缺失、尺寸不符或 PNG 解码失败时，受影响的材质仍显示基础色。若动画帧设置无效，先检查 `frame_time` 和 `frame_order` 的值与类型。
 
-#### 完整 PBR 可行性研究 {#pbr-study}
+#### LabPBR 与第三方光影 {#pbr-study}
 
-**结论**　可以做可选的材质适配。1.2.0 只绘制基础色和独立发光层。当前没有实现法线贴图、金属度、粗糙度、视差、环境反射或第三方光影联调。
+1.3.0 为自由模型的运行时图集提供可选的 [LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) 材质。客户端自行安装光影加载器和光影包。未安装时仍绘制基础色和发光层。服务端无需添加光影依赖。
 
-1. **材质转换**　Blockbench 的 MER 按红、绿、蓝分别表示金属度、发光、粗糙度。[Iris 的 PBR 说明](https://shaders.properties/current/how-to/pbr_standards/)区分不同材质标准，[LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) 对法线与镜面图的各通道另有编码。需要在导入时显式选择标准，转换粗糙度、反射和发光，区分金属与非金属，保留匹配的颜色空间。仅把 MER 改名为 `_s.png` 会读错通道。
-2. **绘制路径**　两版 `Vertices.texture` 都只提交位置、颜色、UV、叠色、光照和法线。法线贴图还需要切线空间，镜像 UV 要保留手性，退化 UV 要有回退，蒙皮后要更新切线或在着色器中重建。26.3 在提取帧后延迟提交，材质和纹理必须活到绘制结束。1.20.1 用即时缓冲，需要在切换材质或批次时正确绑定多张纹理。不能假定第三方光影能自动识别运行时生成的图集。
-3. **资源成本**　以 2048 × 2048 RGBA8 为例，每张约 16 MiB。基础色、法线、镜面三张合计约 48 MiB，完整 mipmap 约 64 MiB。换包时两代同时驻留可达到 128 MiB，另计 CPU 解码、动态帧和驱动开销。多张图必须使用相同的 UV 布局、时钟和释放时机，按总字节预算限制。
-4. **验证顺序**　建议先做一个静态模型的独立材质通道，再验证可选光影适配。用平面法线和倾斜法线、光滑与粗糙、金属与非金属作对照，分别检查日夜、镜像 UV、转动及弯曲后的高光。再测两版原版渲染、可用的光影加载器和明确支持目标标准的光影包。换包、切服、资源缺失或着色器编译失败都应能回到基础色和发光层。比较 1 个与 24 个实体的帧间隔 P95/P99、显存峰值及释放结果，再决定是否默认开放。
+| 实测游戏版本 | 加载器及渲染组件 | 光影设置 |
+| --- | --- | --- |
+| 26.3 NeoForge | Iris 1.12.3、Sodium 0.9.4 | Complementary Reimagined r5.10.1，RP Support 选 labPBR |
+| 1.20.1 Forge | Oculus 1.8.0、Embeddium 0.3.31 | 同上。旧版加载器可能提示新版群系或环境变量缺失 |
+
+**自由模型**　在 Blockbench 中给同一材质的贴图设置相同的 `group`，面指向 `color`。每张贴图按 `pbr_channel` 选择用途。宽度要和基础图一致，高度可以与整张图或单帧一致。单帧数据在所有帧复用。材质与基础色共用 UV、帧序和时钟。使用预设的 `texture` 覆盖整个工程时，不再套用工程中的材质分组。
+
+| 通道 | 读取方式 |
+| --- | --- |
+| `normal` | 自由模型的 OpenGL 切线空间法线。保留 X，翻转 Y，输出 DirectX 方向 |
+| `height`、`ao` | 各取灰度图的红通道，分别写入法线图的 A、B。白色最高，白色 AO 表示无遮挡。转换时高度最小为 1 |
+| `mer` | 红通道 ≥ 128 选通用金属 255，否则选介质 F0 约 4%。绿通道发光量映射至 0–254。蓝通道按线性粗糙度处理，平滑度为 `1 - sqrt(B / 255)` |
+| `labpbr_normal`、`labpbr_specular` | 本引擎扩展，各自优先于分通道转换。直接使用已打包的 RGBA，适合预设金属、次表面散射、指定 F0 或已经处理过的法线。保留 PNG 的透明像素颜色 |
+
+普通基岩模型的独立 PNG 由光影加载器按资源包规则处理，可在基础图旁放置同名 `_n.png`、`_s.png`。原有 `_e.png` 仍是单独发光层。检查发光遮罩和材质发光是否叠加。[不同光影包的材质标准](https://shaders.properties/current/how-to/pbr_standards/)不同，需确认光影包支持实体材质。光照、切线重建、视差、反射和阴影由加载器和光影包决定。开启某个通道不保证光影包会使用它。
+
+**成本和排查**　图集按基础色、法线、镜面三份像素计入 32 Mi 像素总额。额外两张超出预算时只分配基础图集。2048 × 2048 的三张 RGBA8 图约占 48 MiB，另计解码、重载缓存和驱动开销。错误的附图按通道回退。先检查分组、尺寸和光影包设置，再看 `blockbench-pbr` 是否注册、`blockbench-pbr-loads` 是否随首次采样或重载增长、`blockbench-pbr-failures` 是否为 0。客户端换包或切服后检查旧图集是否释放。其他版本的加载器、光影包及不同显卡后端应分别验证。
 
 ### 基岩模型的复杂度上限
 

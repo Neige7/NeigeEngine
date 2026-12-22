@@ -1,4 +1,4 @@
-# NeigeEngine 1.2.0
+# NeigeEngine 1.3.0
 
 [简体中文](README.md) · **English**
 
@@ -10,7 +10,7 @@
 
 Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 
-Try [aurora.bbmodel](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-animation) for global and quaternion rotations, weighted skinning, animated textures and a separate emission pass. Both model formats support common numeric MoLang expressions in animation keys.
+Try [aurora.bbmodel](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-animation) for global and quaternion rotations, weighted skinning, animated textures and a separate emission pass. Both formats share [MoLang animation expressions](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-molang). Generic Models support optional [LabPBR shaders with Iris and Oculus](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#pbr-study).
 
 ## Installation
 

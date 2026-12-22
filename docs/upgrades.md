@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.3.0](../server-plugin/src/main/resources/migrations/1.3.0.md)** 增加[光影材质](effects.md#pbr-study)和[模型表达式](effects.md#model-molang)。无需手动迁移，从 1.2.0 升级只提示，不创建迁移目录。更新客户端后检查原先未识别的动画、法线方向和换包结果。光影组件由玩家按需安装。
+
 **[1.2.0](../server-plugin/src/main/resources/migrations/1.2.0.md)** 增加[模型动画与材质](effects.md#model-animation)。无需手动迁移。先更新玩家 Mod，再检查已有竖排贴图、同名 `_e.png` 和模型表达式。仅跨越本版本时控制台提示一次，不生成迁移目录。
 
 **[1.1.0](../server-plugin/src/main/resources/migrations/1.1.0.md)** 新增 [Blockbench 自由模型](effects.md#blockbench)。无需手动迁移。已有基岩模型照常使用。启用新格式前先更新玩家客户端，已有配置可以按示例另建预设。

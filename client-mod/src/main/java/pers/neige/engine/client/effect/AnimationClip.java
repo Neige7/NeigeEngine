@@ -85,8 +85,7 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
                     value.setComponent(i, f);
                 } catch (NumberFormatException ignored) {
                     if (axes == null) axes = new Molang.Expression[3];
-                    val expression = Molang.compile(text);
-                    axes[i] = sign.get(i) < 0 ? c -> -expression.eval(c) : expression;
+                    axes[i] = Molang.compile(text, sign.get(i) < 0);
                 }
             }
             if (uniform) {
@@ -142,6 +141,7 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
             if (expressions != null) {
                 if (context == null) context = new Molang.Context(Molang.Query.clock(time), new Molang.Variables());
                 context.time = time;
+                context.keyLerp = 0;
             }
             int last = times.length - 1;
             if (last == 0 || time <= times[0]) { read(0, output, context); return; }
@@ -153,6 +153,7 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
                 else hi = mid;
             }
             float blend = (time - times[lo]) / (times[hi] - times[lo]);
+            if (expressions != null) context.keyLerp = blend;
             if (expressions == null && !quaternion) {
                 values[lo].lerp(values[hi], blend, output);
                 return;

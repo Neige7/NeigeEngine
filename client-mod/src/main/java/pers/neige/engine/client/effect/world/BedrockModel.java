@@ -18,6 +18,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import pers.neige.engine.client.effect.AnimationClip;
+import pers.neige.engine.client.effect.ModelExpressions;
 import pers.neige.engine.client.effect.EffectAsset;
 import pers.neige.engine.client.effect.Molang;
 import pers.neige.engine.client.effect.world.blockbench.BlockbenchProject;
@@ -46,6 +47,11 @@ public final class BedrockModel implements EffectAsset {
     private final @Nullable BlockbenchAtlas atlas;
     private @Nullable Identifier emissive;
     private boolean dynamic, global, animated;
+    final @NonNull Set<String> inputs = new java.util.HashSet<>();
+    final @NonNull Map<String, Object> constants = new HashMap<>();
+    boolean frameTimes;
+    private boolean orientations;
+    private final @NonNull ModelExpressions expressions;
     private int warnings;
     private final float scale;
     private static final @NonNull ThreadLocal<ModelTransforms> TRANSFORMS = ThreadLocal.withInitial(ModelTransforms::new);
@@ -78,7 +84,9 @@ public final class BedrockModel implements EffectAsset {
                 names = Set.copyOf(all);
                 project.markers.forEach((id, point) -> locator(bones, point.joint(), id, point.position(), point.rotation()));
                 clips.putAll(project.clips);
+                expressions = project.expressions;
                 animations(config);
+                bindGeometry(bones);
                 atlas = new BlockbenchAtlas(project.sheet);
                 for (val warning : project.warnings) warn(resource, warning);
                 texture = atlas.id;
@@ -98,7 +106,9 @@ public final class BedrockModel implements EffectAsset {
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_e.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) emissive = mask;
         }
-        val geometry = EffectAsset.read(resource).getAsJsonArray("minecraft:geometry")
+        val source = EffectAsset.read(resource);
+        expressions = new ModelExpressions(source, field -> warn(resource, field));
+        val geometry = source.getAsJsonArray("minecraft:geometry")
             .get(0).getAsJsonObject();
         val desc = geometry.getAsJsonObject("description");
         float width = number(desc.get("texture_width")), height = number(desc.get("texture_height"));
@@ -130,6 +140,60 @@ public final class BedrockModel implements EffectAsset {
             }
         }
         animations(config);
+        bindGeometry(bones);
+    }
+
+    private static @NonNull Map<String, Float> xyz(@NonNull Vector3f point) {
+        return Map.of("x", point.x, "y", point.y, "z", point.z);
+    }
+
+    private static @NonNull List<Float> axes(@NonNull Vector3f point) {
+        return List.of(point.x, point.y, point.z);
+    }
+
+    private static @NonNull Object bounds(@NonNull Bone bone) {
+        val min = new Vector3f(Float.POSITIVE_INFINITY);
+        val max = new Vector3f(Float.NEGATIVE_INFINITY);
+        for (val mesh : bone.cubes) for (int face = 0; face < mesh.length; face += FACE_FLOATS) {
+            for (int i = face + 3; i < face + FACE_FLOATS; i += 5) {
+                val vertex = new Vector3f(mesh[i], mesh[i + 1], mesh[i + 2]);
+                min.min(vertex);
+                max.max(vertex);
+            }
+        }
+        return Map.of("min", xyz(min.isFinite() ? min : bone.pivot), "max", xyz(max.isFinite() ? max : bone.pivot));
+    }
+
+    private void bindGeometry(@NonNull Map<String, Bone> bones) {
+        expressions.bind(inputs, constants);
+        for (val key : inputs) {
+            if (key.endsWith("_frame_time")) frameTimes = true;
+            if (key.equals("q.bone_orientation_trs") || key.equals("q.bone_orientation_matrix")) orientations = true;
+            val table = new HashMap<String, Object>();
+            switch (key) {
+                case "q.bone_origin" -> bones.forEach((name, bone) -> table.put(name, xyz(bone.pivot)));
+                case "q.bone_rotation" -> bones.forEach((name, bone) -> table.put(name, xyz(bone.rotation)));
+                case "q.bone_aabb" -> bones.forEach((name, bone) -> table.put(name, bounds(bone)));
+                case "q.get_default_bone_pivot" -> bones.forEach((name, bone) -> table.put(name, axes(bone.pivot)));
+                case "q.get_locator_offset", "q.get_root_locator_offset" ->
+                    locators.forEach((name, locator) -> table.put(name, axes(locator.offset)));
+                default -> { continue; }
+            }
+            constants.put(key, table);
+        }
+    }
+
+    private Molang.@NonNull Context context(@NonNull ModelPose pose) {
+        Molang.Context context;
+        if (pose.variables() != null || constants.isEmpty()) context = pose.context();
+        else {
+            val variables = new Molang.Variables();
+            variables.bind(constants);
+            context = new Molang.Context(Molang.Query.clock(pose.elapsed()), variables);
+        }
+        context.time = pose.time();
+        expressions.apply(context);
+        return context;
     }
 
     private static byte @NonNull [] bytes(@NonNull String path) throws IOException {
@@ -196,8 +260,13 @@ public final class BedrockModel implements EffectAsset {
             val clip = entry.getValue();
             for (val track : clip.bones().values()) {
                 global |= track.rotation().global();
-                dynamic |= track.rotation().expressions() != null || track.position().expressions() != null
-                    || track.scale().expressions() != null;
+                for (val axis : List.of(track.rotation(), track.position(), track.scale())) {
+                    val keys = axis.expressions();
+                    if (keys == null) continue;
+                    dynamic = true;
+                    for (val key : keys) if (key != null)
+                        for (val expression : key) if (expression != null) inputs.addAll(expression.inputs());
+                }
             }
             if (!clip.cues().isEmpty()) {
                 val valid = clip.cues().stream().filter(c -> c.locator().isEmpty() || hasLocator(c.locator())).toList();
@@ -245,7 +314,7 @@ public final class BedrockModel implements EffectAsset {
         if (point == null) throw new IllegalArgumentException("Unknown locator " + name);
         val matrix = new Matrix4f().scale(scale);
         val transforms = TRANSFORMS.get();
-        val context = dynamic ? pose.context() : null;
+        val context = dynamic ? context(pose) : null;
         int depth = 0;
         var sample = pose;
         for (val bone : point.chain) {
@@ -336,14 +405,26 @@ public final class BedrockModel implements EffectAsset {
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
         val matrix = MATRICES.get().clear();
         matrix.set(pose).scale(scale);
+        val inverse = orientations && !glow ? new Matrix4f(matrix).invert() : null;
         return drawBones(roots, matrix, out, sample, sample, new Vector3f(), TRANSFORMS.get(),
-            dynamic ? sample.context() : null, 0, glow);
+            dynamic ? context(sample) : null, 0, glow, inverse);
+    }
+
+    private static void captureBone(Molang.@NonNull Context context, @NonNull String name, @NonNull Matrix4f transform) {
+        if (!transform.isFinite()) return;
+        val scale = transform.getScale(new Vector3f());
+        val rotation = transform.getUnnormalizedRotation(new org.joml.Quaternionf()).getEulerAnglesZYX(new Vector3f()).div(RAD);
+        if (!rotation.isFinite()) rotation.zero();
+        val trs = Map.of("t", xyz(transform.getTranslation(new Vector3f())), "r", xyz(rotation), "s", xyz(scale));
+        val matrix = new ArrayList<Float>(16);
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) matrix.add(transform.get(i, j));
+        context.recordBone(name, Map.of("q.bone_orientation_trs", trs, "q.bone_orientation_matrix", matrix));
     }
 
     private int drawBones(@NonNull List<Bone> bones, @NonNull Matrix4fStack matrix,
                                  @NonNull VertexConsumer out, @NonNull ModelPose pose,
                                  @NonNull ModelPose inherited, @NonNull Vector3f scratch, @NonNull ModelTransforms transforms,
-                                 Molang.@Nullable Context context, int depth, boolean glow) {
+                                 Molang.@Nullable Context context, int depth, boolean glow, @Nullable Matrix4f inverse) {
         int count = 0;
         int tick = (int) (pose.elapsed() * 20);
         for (val bone : bones) {
@@ -351,6 +432,8 @@ public final class BedrockModel implements EffectAsset {
             val sample = pose.at(bone.name, inherited);
             matrix.pushMatrix();
             transforms.joint(matrix, bone.name, bone.pivot, bone.rotation, sample, context, depth, global);
+            if (inverse != null && context != null && context.needsBone(bone.name))
+                captureBone(context, bone.name, inverse.mul(matrix, new Matrix4f()));
             for (val base : bone.cubes) {
                 if (glow && !bone.glow) continue;
                 val mesh = bone.skin == null ? base : transforms.skin(bone.skin, base, pose, sample, context, depth + 1);
@@ -370,7 +453,7 @@ public final class BedrockModel implements EffectAsset {
                     count += 4;
                 }
             }
-            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch, transforms, context, depth + 1, glow);
+            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch, transforms, context, depth + 1, glow, inverse);
             matrix.popMatrix();
         }
         return count;

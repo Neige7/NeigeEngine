@@ -19,7 +19,7 @@ Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and messa
 
 ## Support on 1.20.1
 
-Both 1.2.0 clients share the [animation and skinning code](effects.md#model-animation). They support Generic Model frame sequences and interpolation, separate emission passes and the numeric MoLang subset for both formats. Preserve `_e.png` and grouped material files. Verify the picture in both games because rendering APIs differ.
+Both 1.3.0 clients share [animation and skinning](effects.md#model-animation), [MoLang expressions](effects.md#model-molang) and material conversion. Preserve `_e.png` and grouped textures when copying resources. Optional [LabPBR shaders](effects.md#pbr-study) use Iris or Oculus. Verify both clients because available actor data and rendering backends differ.
 
 Forge 47.4.1 is the build baseline. If Forge 47.3.0 throws a `NoSuchMethodError` for `ResourceLocation.fromNamespaceAndPath` while initializing `WorldEffects`, update the client mod to 1.0.9 or later. No server configuration changes are needed. Both clients support local [Bedrock model limits](effects.md#bedrock-model-complexity-limits).
 

@@ -30,6 +30,7 @@ public final class TextureSheet {
         public int x, y;
         public @Nullable TextureTimeline timeline;
         public @Nullable Tile emission, merColor;
+        public final @NonNull Map<String, Tile> channels = new HashMap<>();
 
         private Tile(byte @Nullable [] png) {
             this.png = png;
@@ -68,11 +69,14 @@ public final class TextureSheet {
     private final @NonNull Map<String, Integer> byUuid = new HashMap<>();
     private final @NonNull Map<Integer, Material> materials = new HashMap<>();
     private final @NonNull Map<String, JsonObject> masks = new HashMap<>();
+    private final @NonNull Map<String, Map<String, JsonObject>> channels = new HashMap<>();
     private final @NonNull List<String> warnings;
     public boolean animated, emissive;
+    public boolean pbr;
+    public final boolean directX;
     public final @NonNull List<Tile> images = new ArrayList<>();
     public int width, height;
-    private int bytes, area;
+    private int bytes, area, mapBytes, mapArea;
 
     TextureSheet(@NonNull JsonObject model, @NonNull String resource, @NonNull String override,
                  @NonNull BlockbenchProject.PngSource source, boolean oldPaths, @NonNull List<String> warnings) {
@@ -81,12 +85,18 @@ public final class TextureSheet {
         this.override = override;
         this.source = source;
         this.oldPaths = oldPaths;
+        val meta = model.getAsJsonObject("meta");
+        directX = meta != null && text(meta, "model_format", "").contains("bedrock");
         textures = array(model, "textures");
         for (int i = 0; i < textures.size(); i++) {
             val entry = textures.get(i).getAsJsonObject();
             val uuid = text(entry, "uuid", "");
             val group = text(entry, "group", "");
             val channel = text(entry, "pbr_channel", "");
+            if (!group.isBlank() && switch (channel) {
+                case "normal", "height", "mer", "ao", "labpbr_normal", "labpbr_specular" -> true;
+                default -> false;
+            }) channels.computeIfAbsent(group, k -> new HashMap<>()).putIfAbsent(channel, entry);
             if (!group.isBlank() && ("emissive".equals(channel) || "mer".equals(channel))) {
                 if ("emissive".equals(channel)) masks.put(group, entry);
                 else masks.putIfAbsent(group, entry);
@@ -152,6 +162,29 @@ public final class TextureSheet {
                     warn(index, "emissive/mer (missing or invalid mask)");
                 }
             }
+            val maps = channels.get(text(entry, "group", ""));
+            if (override.isEmpty() && maps != null && "color".equals(text(entry, "pbr_channel", "color"))) {
+                for (val map : maps.entrySet()) {
+                    try {
+                        if (map.getValue() == mask) {
+                            if (tile.emission != null) tile.channels.put(map.getKey(), tile.emission);
+                            continue;
+                        }
+                        val extra = new Tile(image(map.getValue()));
+                        int size = extra.width * extra.sourceHeight;
+                        if (extra.width != tile.width || (extra.sourceHeight != tile.sourceHeight && extra.sourceHeight != tile.frameHeight())
+                            || mapBytes + extra.png.length > BlockbenchProject.MAX_BYTES || mapArea + size > AREA) {
+                            throw new IllegalArgumentException("invalid map size or budget");
+                        }
+                        mapBytes += extra.png.length;
+                        mapArea += size;
+                        tile.channels.put(map.getKey(), extra);
+                    } catch (IOException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException error) {
+                        warn(index, map.getKey() + " (invalid material map or budget)");
+                    }
+                }
+                pbr |= !tile.channels.isEmpty();
+            }
         }
         val material = new Material(tile, u, v);
         materials.put(index, material);
@@ -162,11 +195,18 @@ public final class TextureSheet {
         if (warnings.size() < 32) warnings.add("textures[" + index + "]." + field);
     }
 
+    public void skipChannel(@NonNull Tile tile, @NonNull String name) {
+        for (val entry : materials.entrySet()) {
+            if (entry.getValue().tile() == tile) warn(entry.getKey(), name + " (PNG decoding failed)");
+        }
+    }
+
     /** Called only if native decoding failed after packing. A base image is always required. */
     public boolean skipMask(@NonNull Tile mask) {
         for (val entry : materials.entrySet()) {
             val base = entry.getValue().tile();
             if (base.emission != mask) continue;
+            base.channels.values().remove(mask);
             base.emission = null;
             emissive = images.stream().anyMatch(t -> t.emission != null);
             warn(entry.getKey(), "emissive/mer (PNG decoding failed)");

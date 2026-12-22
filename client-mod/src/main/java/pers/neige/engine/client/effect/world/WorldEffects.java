@@ -100,6 +100,7 @@ public final class WorldEffects {
         @Nullable AnimationClip clip;
         Molang.@Nullable Query query;
         Molang.@Nullable Variables variables;
+        private float previousFrame = Float.NaN, frameDuration;
         int age, clipStart, eventCount;
         boolean automatic;
 
@@ -157,6 +158,15 @@ public final class WorldEffects {
         void snapshot(@Nullable Entity entity, float delta) {
             if (!(asset instanceof BedrockModel model) || !model.dynamic()) return;
             if (variables == null) variables = new Molang.Variables();
+            if (!model.inputs.isEmpty()) {
+                float frame = age + delta;
+                if (frame != previousFrame) {
+                    frameDuration = Float.isNaN(previousFrame) ? 0 : Math.max(0, frame - previousFrame) / 20;
+                    if (model.frameTimes) variables.sampleTime(frameDuration);
+                    previousFrame = frame;
+                }
+                variables.bind(MolangSnapshot.capture(model, this, entity, delta, frameDuration));
+            }
             if (entity == null) {
                 query = Molang.Query.clock((age + delta) / 20f);
                 return;
@@ -309,6 +319,9 @@ public final class WorldEffects {
     public void describeAssets(@NonNull JsonObject data) {
         data.addProperty("blockbench-atlases", BlockbenchAtlas.count());
         data.addProperty("blockbench-pixels", BlockbenchAtlas.pixels());
+        data.addProperty("blockbench-pbr", PbrTexture.available());
+        data.addProperty("blockbench-pbr-loads", PbrTexture.loads());
+        data.addProperty("blockbench-pbr-failures", PbrTexture.failures());
         data.addProperty("entity-models", entityModels.size());
         data.addProperty("scene-sounds", SceneSound.managed);
         BedrockParticles.describeTextures(data);
