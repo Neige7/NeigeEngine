@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.4.1](../server-plugin/src/main/resources/migrations/1.4.1.md)** 修复[提示框](tooltips.md)物品数据丢失、连续悬停未刷新、Forge 背包物品遮挡提示框和[映射槽位](storage.md)拖拽重复触发单击。更新客户端 Mod 即可生效。无需手动迁移，从 1.4.0 升级时只提示，不创建迁移目录。
+
 **[1.4.0](../server-plugin/src/main/resources/migrations/1.4.0.md)** 增加[基岩关键帧](effects.md#bedrock-keyframes)、骨骼显隐和[粒子通道](particles.md)。无需手动迁移，从 1.3.0 升级只提示，不创建迁移目录。关键帧到点即取 `post`。更新客户端后复核动作切换、定位器跟随和换包效果，原有粒子预设默认仍使用模型单位。
 
 **[1.3.0](../server-plugin/src/main/resources/migrations/1.3.0.md)** 增加[光影材质](effects.md#pbr-study)和[模型表达式](effects.md#model-molang)。无需手动迁移，从 1.2.0 升级只提示，不创建迁移目录。更新客户端后检查原先未识别的动画、法线方向和换包结果。光影组件由玩家按需安装。

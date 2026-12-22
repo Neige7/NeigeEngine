@@ -9,11 +9,18 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import pers.neige.engine.client.gui.GuiScreen;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
 
 public final class ClientAccess {
     private ClientAccess() {}
+
+    public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
+        gui.renderTooltip(event.getGraphics(), event.getItemStack(), event.getX(), event.getY(),
+            event.getScreenWidth(), event.getScreenHeight());
+    }
 
     public static void overlays(@NonNull RegisterGuiLayersEvent event, @NonNull OverlayManager overlays) {
         event.registerBelowAll(OverlayManager.WORLD_LAYER_ID, (graphics, delta) -> overlays.render(graphics, delta.getGameTimeDeltaPartialTick(false), "world"));

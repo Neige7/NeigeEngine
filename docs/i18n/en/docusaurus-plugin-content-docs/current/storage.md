@@ -61,6 +61,8 @@ Map `slot.identifier` to `storage:<container>:<slot>`. The server resolves the a
 
 Custom screens use their own input protocol. Listen under `pers.neige.engine.event` without simulating Bukkit inventory clicks.
 
+Ordinary left and right presses on mapped slots resolve on release. A single slot gets `click` or `right`. Crossing multiple interactive mapped slots sends one `drag` without first clicking the starting slot. If any target is hidden, disabled or rebound at release, the client cancels the gesture. Shift transfers still run on press. Native container slots keep vanilla input.
+
 1. After session and component checks, `SlotClickEvent` fires once per gesture, even on empty slots. `getClick()` returns LEFT, RIGHT, SHIFT_LEFT, SHIFT_RIGHT or NUMBER_KEY. `getHotbarButton()` returns 0–8 for numbers and -1 otherwise. For drag use `isDrag()`, the button and ordered `getTargets()`.
 2. `getTarget()` gives the first component ID, identifier, nullable container, slot, item copy and independent amount. `getCursor()` returns a pre-action copy. `setCancelled(true)` blocks writes and server component actions. Local actions already run remain effective.
 3. Each persistent target gets a cancellable `SlotChangeEvent`. One veto rejects the entire drag without touching other slots or cursor. Apply accepted changes together and fire `SlotChangedEvent` per slot. Listeners own any independent writes they make.

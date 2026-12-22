@@ -79,3 +79,32 @@ Provide at least one. Reference the inline test explicitly when combining. **Fir
 - `<tooltip-item>`, `<tooltip-name>`, `<tooltip-count>` give registry ID, display name and count.
 - Use `tooltip-x`, `tooltip-y`, `tooltip-width`, `tooltip-height`, `screen-width`, `screen-height` or aliases `tipX`, `tipY`, `tipW`, `tipH`. Components start at the adjusted top left. Tooltips can flip left or above near edges.
 - Hover has no server click session. Use a [session screen](first-menu.md) or server gameplay for rewards and item changes. Name matching cannot authenticate an item.
+
+## Show the hovered stack
+
+Add this entry under the tooltip's `components`. Setting `item` directly to `"<tooltip-item>"` draws the hovered stack with its arrow color, custom model data and other item properties.
+
+```yaml
+# Show the hovered stack.
+icon:
+  # Item component.
+  type: item
+  # Leave room for text on the left.
+  x: 136
+  # Top offset in pixels.
+  y: 8
+  # Icon width.
+  width: 16
+  # Icon height.
+  height: 16
+  # Refer directly to the hovered stack.
+  item: "<tooltip-item>"
+  # Display the actual inventory count.
+  count: "<tooltip-count>"
+```
+
+Setting `count: 2` changes only the displayed count. The inventory stack stays intact. A fixed `item: minecraft:tipped_arrow` draws an ordinary tipped arrow even when the hovered one is dyed. Other expressions returning a registry ID also draw an ordinary item.
+
+Keep the pointer still and replace the stack in the same slot. A name or count change refreshes cached values before the next layout. Changing just the color also updates the icon. Update the client mod on both game versions.
+
+On Forge 1.20.1, tooltips draw above inventory icons and stack counts. To check the drawing order, give the tooltip an opaque background and let it cover an occupied neighboring slot. The icon and count beneath it should disappear.

@@ -1,6 +1,7 @@
 package pers.neige.engine.client.platform;
 
 import lombok.NonNull;
+import lombok.val;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -8,11 +9,27 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RenderTooltipEvent;
+import pers.neige.engine.client.gui.GuiScreen;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
 
 public final class ClientAccess {
     private ClientAccess() {}
+
+    public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
+        // Forge fires Pre before vanilla moves the tooltip above inventory items and their counts.
+        val graphics = event.getGraphics();
+        val pose = graphics.pose();
+        pose.pushPose();
+        try {
+            pose.translate(0, 0, 400);
+            gui.renderTooltip(new GuiGraphicsExtractor(graphics), event.getItemStack(), event.getX(), event.getY(),
+                event.getScreenWidth(), event.getScreenHeight());
+        } finally {
+            pose.popPose();
+        }
+    }
 
     public static void overlays(@NonNull RegisterGuiOverlaysEvent event, @NonNull OverlayManager overlays) {
         event.registerBelowAll(OverlayManager.WORLD_LAYER_ID.getPath(),

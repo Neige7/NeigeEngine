@@ -65,6 +65,8 @@ GUI 的 `slot.identifier` 使用 `storage:<container>:<slot>` 映射到 `SlotCon
 
 自定义界面使用自己的输入协议。附属在 `pers.neige.engine.event` 监听以下事件，无需模拟 Bukkit 的物品栏点击。
 
+映射槽位的普通左右键在松开时确定动作。只经过一个槽位时触发 `click` 或 `right`。经过多个可交互的映射槽位时只触发一次 `drag`，不会先单击起点。若松开前有目标被隐藏、禁用或改绑，本次操作取消。Shift 快移仍在按下时触发。原版容器的原生槽位沿用原版交互。
+
 1. `SlotClickEvent` 在服务端检查会话与组件后发送，每个手势一次，空槽也可收到。用 `getClick()` 读取 LEFT、RIGHT、SHIFT_LEFT、SHIFT_RIGHT 或 NUMBER_KEY。数字键的 `getHotbarButton()` 为 0 到 8，其余为 -1。拖拽用 `isDrag()` 和有序的 `getTargets()` 判断左右键和全部目标。
 2. `getTarget()` 返回首个槽位，含组件 ID、配置中的 identifier、容器名、槽号、物品副本和独立数量。非持久槽的容器名为空引用。`getCursor()` 返回操作前的光标副本。调用 `setCancelled(true)` 拦截本次写入及组件服务端动作。已执行的客户端本地动作不会撤回。
 3. 持久化写入逐格发送可取消的 `SlotChangeEvent`。取消任一格会拒绝整笔拖拽，不扣光标、不写其他目标。全部接受后同时应用本次物品和光标变化，再逐格发送 `SlotChangedEvent`。监听器中对其他数据所做的独立写入由监听器负责。

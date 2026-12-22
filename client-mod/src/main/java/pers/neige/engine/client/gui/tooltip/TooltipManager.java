@@ -13,6 +13,7 @@ import lombok.val;
 import org.jetbrains.annotations.Nullable;
 import pers.neige.engine.client.NeigeEngineMod;
 import pers.neige.engine.client.gui.GuiScreen;
+import pers.neige.engine.client.platform.ClientAccess;
 import pers.neige.engine.common.gui.GuiData;
 import pers.neige.engine.common.nbt.NbtCompound;
 import pers.neige.engine.common.nbt.NbtTag;
@@ -116,8 +117,7 @@ public final class TooltipManager {
                 active = GuiScreen.tooltip(data);
                 activeItem = itemId;
             }
-            active.renderTooltip(event.getGraphics(), stack, event.getX(), event.getY(),
-                event.getScreenWidth(), event.getScreenHeight());
+            ClientAccess.tooltip(event, active);
             renderedSinceTick = true;
             lastRenderNanos = System.nanoTime();
             event.setCanceled(true);
