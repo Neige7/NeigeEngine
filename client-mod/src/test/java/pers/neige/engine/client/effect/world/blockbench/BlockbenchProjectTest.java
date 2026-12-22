@@ -237,6 +237,20 @@ class BlockbenchProjectTest {
         assertEquals("tip", fired.get(1).locator());
     }
 
+    @Test void unsupportedTrackDoesNotDiscardSiblings() throws IOException {
+        val file = sample();
+        keys(file).get(1).getAsJsonObject().getAsJsonArray("data_points").get(0).getAsJsonObject()
+            .addProperty("y", "query.time");
+        val project = parse(file);
+        assertTrue(project.warnings.get(0).contains("spin.root.position"));
+        val clip = project.clips.get("spin");
+        assertTrue(clip.bones().containsKey("ring"));
+        assertEquals(0, at(clip.bones().get("root").position(), 1).y);
+        val duplicate = sample();
+        keys(duplicate).get(1).getAsJsonObject().addProperty("time", 0);
+        assertTrue(parse(duplicate).warnings.get(0).contains("duplicate keyframe time"));
+    }
+
     @Test void invalidInputsFailBeforeUpload() throws IOException {
         assertThrows(IllegalArgumentException.class, () -> parse(sample(), 1, 8));
         assertThrows(IllegalArgumentException.class, () -> parse(sample(), 3, 4)); // Total mesh + cube budget.
@@ -255,10 +269,7 @@ class BlockbenchProjectTest {
             f -> element(f, 0).getAsJsonObject("faces").getAsJsonObject("f0").addProperty("texture", 2),
             f -> element(f, 1).getAsJsonObject("faces").getAsJsonObject("up").addProperty("rotation", 45),
             f -> f.getAsJsonArray("textures").get(0).getAsJsonObject().addProperty("source", "data:image/png;base64,AAAA"),
-            f -> f.getAsJsonArray("textures").get(1).getAsJsonObject().addProperty("uv_height", 0),
-            f -> keys(f).get(1).getAsJsonObject().addProperty("time", 0),
-            f -> keys(f).get(1).getAsJsonObject().getAsJsonArray("data_points").get(0).getAsJsonObject()
-                .addProperty("y", "query.time"))) {
+            f -> f.getAsJsonArray("textures").get(1).getAsJsonObject().addProperty("uv_height", 0))) {
             val file = sample();
             change.accept(file);
             assertThrows(IllegalArgumentException.class, () -> parse(file));

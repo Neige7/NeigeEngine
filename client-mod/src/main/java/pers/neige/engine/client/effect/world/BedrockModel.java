@@ -19,7 +19,10 @@ import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import pers.neige.engine.client.effect.AnimationClip;
 import pers.neige.engine.client.effect.EffectAsset;
+import pers.neige.engine.client.effect.Molang;
 import pers.neige.engine.client.effect.world.blockbench.BlockbenchProject;
+import pers.neige.engine.client.effect.world.blockbench.Skin;
+import pers.neige.engine.client.effect.world.blockbench.TextureSheet;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 import static pers.neige.engine.client.effect.AnimationClip.number;
@@ -30,7 +33,8 @@ public final class BedrockModel implements EffectAsset {
     private static final @NonNull BedrockModelLimits LIMITS = BedrockModelLimits.read(System.getProperties());
     private static final float RAD = (float) (Math.PI / 180);
     private record Bone(@NonNull String name, @NonNull Vector3f pivot, @NonNull Vector3f rotation,
-                        @NonNull List<float[]> cubes, @NonNull List<Bone> children) {}
+                        @NonNull List<float[]> cubes, @NonNull List<Bone> children, @Nullable Skin skin,
+                        TextureSheet.Surface @Nullable [] surfaces, boolean glow) {}
     private record Locator(@NonNull List<Bone> chain, @NonNull Vector3f offset, @NonNull Vector3f rotation) {}
 
     private final @NonNull List<Bone> roots = new ArrayList<>();
@@ -40,7 +44,11 @@ public final class BedrockModel implements EffectAsset {
     private final @NonNull Map<String, String> parents = new HashMap<>();
     private final @NonNull Identifier texture;
     private final @Nullable BlockbenchAtlas atlas;
+    private @Nullable Identifier emissive;
+    private boolean dynamic, global, animated;
+    private int warnings;
     private final float scale;
+    private static final @NonNull ThreadLocal<ModelTransforms> TRANSFORMS = ThreadLocal.withInitial(ModelTransforms::new);
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
@@ -52,17 +60,30 @@ public final class BedrockModel implements EffectAsset {
                     BedrockModel::bytes, LIMITS.bones(), LIMITS.cubes());
                 val bones = new LinkedHashMap<String, Bone>();
                 for (val joint : project.joints) {
+                    val surfaces = project.surfaces.get(joint.name());
                     bones.put(joint.name(), new Bone(joint.name(), joint.pivot(), joint.rotation(),
-                        joint.faces().length == 0 ? List.of() : List.of(joint.faces()), new ArrayList<>()));
+                        joint.faces().length == 0 ? List.of() : List.of(joint.faces()), new ArrayList<>(),
+                        project.skins.get(joint.name()), surfaces,
+                        surfaces != null && java.util.Arrays.stream(surfaces).anyMatch(s -> s != null && s.glow())));
                     if (joint.parent() != null) parents.put(joint.name(), joint.parent());
                 }
-                names = Set.copyOf(bones.keySet());
                 link(bones);
+                val all = new java.util.HashSet<>(bones.keySet());
+                project.skins.forEach((joint, skin) -> {
+                    for (val bone : skin.bones) {
+                        all.add(bone.name());
+                        parents.put(bone.name(), bone.parent() < 0 ? joint : skin.bones.get(bone.parent()).name());
+                    }
+                });
+                names = Set.copyOf(all);
                 project.markers.forEach((id, point) -> locator(bones, point.joint(), id, point.position(), point.rotation()));
                 clips.putAll(project.clips);
                 animations(config);
                 atlas = new BlockbenchAtlas(project.sheet);
+                for (val warning : project.warnings) warn(resource, warning);
                 texture = atlas.id;
+                animated = project.sheet.animated;
+                if (project.sheet.emissive) emissive = texture;
             } catch (IOException | RuntimeException error) {
                 val reason = error.getClass() == IllegalArgumentException.class ? error.getMessage() : error.getClass().getSimpleName();
                 org.slf4j.LoggerFactory.getLogger("NeigeEngine").warn("Blockbench model {} - {}", resource, reason);
@@ -72,6 +93,11 @@ public final class BedrockModel implements EffectAsset {
         }
         atlas = null;
         texture = Identifier.parse(config.getString("texture", ""));
+        if (texture.getPath().endsWith(".png")) {
+            val mask = Identifier.fromNamespaceAndPath(texture.getNamespace(),
+                texture.getPath().substring(0, texture.getPath().length() - 4) + "_e.png");
+            if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) emissive = mask;
+        }
         val geometry = EffectAsset.read(resource).getAsJsonArray("minecraft:geometry")
             .get(0).getAsJsonObject();
         val desc = geometry.getAsJsonObject("description");
@@ -84,7 +110,7 @@ public final class BedrockModel implements EffectAsset {
             val json = item.getAsJsonObject();
             val name = json.get("name").getAsString();
             val bone = new Bone(name, vector(json.get("pivot"), 0), vector(json.get("rotation"), 0),
-                new ArrayList<>(), new ArrayList<>());
+                new ArrayList<>(), new ArrayList<>(), null, null, emissive != null);
             bones.put(name, bone);
             if (json.has("parent")) parents.put(name, json.get("parent").getAsString());
             if (!json.has("cubes")) continue;
@@ -136,11 +162,59 @@ public final class BedrockModel implements EffectAsset {
         }
     }
 
-    private void animations(@NonNull NbtCompound config) throws IOException {
+    private void warn(@NonNull String resource, @NonNull String path) {
+        if (warnings++ >= 32) return;
+        org.slf4j.LoggerFactory.getLogger("NeigeEngine").warn("Model {} - animation/texture fallback: {}", resource,
+            path.substring(0, Math.min(path.length(), 256)).replaceAll("[\\p{Cntrl}]", "?"));
+    }
+
+    private void animations(@NonNull NbtCompound config) {
         if (config.contains("animations")) {
-            val animations = EffectAsset.read(config.getString("animations", "")).getAsJsonObject("animations");
-            animations.entrySet().forEach(e -> clips.put(e.getKey(), AnimationClip.parse(e.getValue().getAsJsonObject())));
+            val path = config.getString("animations", "");
+            try {
+                val data = com.google.gson.JsonParser.parseString(new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8))
+                    .getAsJsonObject().getAsJsonObject("animations");
+                if (data == null || data.size() > 512) throw new IllegalArgumentException("invalid animation count");
+                for (val entry : data.entrySet()) {
+                    val name = entry.getKey();
+                    try {
+                        int before = warnings;
+                        val clip = AnimationClip.parse(entry.getValue().getAsJsonObject(), field -> warn(path, name + "." + field));
+                        if (before == warnings || !clips.containsKey(name)) clips.put(name, clip);
+                    } catch (RuntimeException error) {
+                        warn(path, name + " (invalid animation)");
+                        clips.putIfAbsent(name, new AnimationClip(.05f, false, Map.of()));
+                    }
+                }
+            } catch (IOException | RuntimeException error) {
+                warn(path, "animations (invalid file)");
+                val selected = config.getString("clip", "");
+                if (!selected.isEmpty()) clips.putIfAbsent(selected, new AnimationClip(.05f, false, Map.of()));
+            }
         }
+        for (val entry : clips.entrySet()) {
+            val clip = entry.getValue();
+            for (val track : clip.bones().values()) {
+                global |= track.rotation().global();
+                dynamic |= track.rotation().expressions() != null || track.position().expressions() != null
+                    || track.scale().expressions() != null;
+            }
+            if (!clip.cues().isEmpty()) {
+                val valid = clip.cues().stream().filter(c -> c.locator().isEmpty() || hasLocator(c.locator())).toList();
+                if (valid.size() != clip.cues().size()) {
+                    warn(config.getString("geometry", ""), entry.getKey() + ".effects.locator");
+                    entry.setValue(new AnimationClip(clip.duration(), clip.loop(), clip.bones(), valid));
+                }
+            }
+        }
+    }
+
+    boolean animated() { return animated; }
+    boolean dynamic() { return dynamic; }
+    int warnings() { return warnings; }
+    boolean emissive() { return emissive != null; }
+    @NonNull net.minecraft.client.renderer.rendertype.RenderType emissionType() {
+        return net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(emissive);
     }
 
     public @NonNull Identifier texture() { return texture; }
@@ -170,40 +244,17 @@ public final class BedrockModel implements EffectAsset {
         val point = locators.get(name);
         if (point == null) throw new IllegalArgumentException("Unknown locator " + name);
         val matrix = new Matrix4f().scale(scale);
-        val scratch = new Vector3f();
+        val transforms = TRANSFORMS.get();
+        val context = dynamic ? pose.context() : null;
+        int depth = 0;
         var sample = pose;
         for (val bone : point.chain) {
             if (pose.hidden().contains(bone.name)) return null;
             sample = pose.at(bone.name, sample);
-            transform(matrix, bone, sample.time(), sample.clip(), sample.blend(), scratch);
+            transforms.joint(matrix, bone.name, bone.pivot, bone.rotation, sample, context, depth++, global);
         }
         val r = point.rotation;
         return matrix.translate(point.offset).rotateZYX(r.z, r.y, r.x);
-    }
-
-    private static void transform(@NonNull Matrix4f matrix, @NonNull Bone bone, float time,
-                                  @Nullable AnimationClip clip, @Nullable BoneBlend blend, @NonNull Vector3f scratch) {
-        val channels = clip == null ? null : clip.bones().get(bone.name);
-        val source = blend == null ? null : blend.source(bone.name);
-        if (channels != null || source != null) {
-            if (channels == null) scratch.zero();
-            else channels.position().sample(time, scratch);
-            if (source != null) source.position().lerp(scratch, blend.weight(), scratch);
-            matrix.translate(scratch);
-            if (channels == null) scratch.zero();
-            else channels.rotation().sample(time, scratch);
-            if (source != null) blend.rotate(source.rotation(), scratch);
-        } else scratch.zero();
-        scratch.add(bone.rotation).mul(RAD);
-        val p = bone.pivot;
-        matrix.translate(p).rotateZYX(scratch.z, scratch.y, scratch.x);
-        if (channels != null || source != null) {
-            if (channels == null) scratch.set(1);
-            else channels.scale().sample(time, scratch);
-            if (source != null) source.scale().lerp(scratch, blend.weight(), scratch);
-            matrix.scale(scratch);
-        }
-        matrix.translate(-p.x, -p.y, -p.z);
     }
 
     // Each row has four corner bit masks followed by its outward normal.
@@ -279,33 +330,47 @@ public final class BedrockModel implements EffectAsset {
     }
 
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample) {
-        val matrix = MATRICES.get().clear();
-        matrix.set(pose).scale(scale);
-        return drawBones(roots, matrix, out, sample, sample, new Vector3f());
+        return drawModel(pose, out, sample, false);
     }
 
-    private static int drawBones(@NonNull List<Bone> bones, @NonNull Matrix4fStack matrix,
+    int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
+        val matrix = MATRICES.get().clear();
+        matrix.set(pose).scale(scale);
+        return drawBones(roots, matrix, out, sample, sample, new Vector3f(), TRANSFORMS.get(),
+            dynamic ? sample.context() : null, 0, glow);
+    }
+
+    private int drawBones(@NonNull List<Bone> bones, @NonNull Matrix4fStack matrix,
                                  @NonNull VertexConsumer out, @NonNull ModelPose pose,
-                                 @NonNull ModelPose inherited, @NonNull Vector3f scratch) {
+                                 @NonNull ModelPose inherited, @NonNull Vector3f scratch, @NonNull ModelTransforms transforms,
+                                 Molang.@Nullable Context context, int depth, boolean glow) {
         int count = 0;
+        int tick = (int) (pose.elapsed() * 20);
         for (val bone : bones) {
             if (pose.hidden().contains(bone.name)) continue;
             val sample = pose.at(bone.name, inherited);
             matrix.pushMatrix();
-            transform(matrix, bone, sample.time(), sample.clip(), sample.blend(), scratch);
-            for (val mesh : bone.cubes) {
-                for (int i = 0; i < mesh.length;) {
+            transforms.joint(matrix, bone.name, bone.pivot, bone.rotation, sample, context, depth, global);
+            for (val base : bone.cubes) {
+                if (glow && !bone.glow) continue;
+                val mesh = bone.skin == null ? base : transforms.skin(bone.skin, base, pose, sample, context, depth + 1);
+                for (int i = 0; i < base.length;) {
+                    val surface = bone.surfaces == null ? null : bone.surfaces[i / FACE_FLOATS];
+                    if (glow && atlas != null && (surface == null || !surface.glow())) { i += FACE_FLOATS; continue; }
+                    float u = glow && surface != null ? surface.glowU() : 0;
+                    float v = surface == null ? 0 : surface.offset(tick, glow);
                     scratch.set(mesh[i++], mesh[i++], mesh[i++]);
                     matrix.transformDirection(scratch);
                     if (scratch.lengthSquared() > 0) scratch.normalize();
                     for (int j = 0; j < 4; j++) {
                         pers.neige.engine.client.effect.Vertices.texture(out, matrix, mesh[i++], mesh[i++], mesh[i++],
-                    mesh[i++], mesh[i++], -1, sample.overlay(), sample.light(), scratch.x, scratch.y, scratch.z);
+                            mesh[i++] + u, mesh[i++] + v, -1, sample.overlay(), glow ? 0xF000F0 : sample.light(),
+                            scratch.x, scratch.y, scratch.z);
                     }
+                    count += 4;
                 }
-                count += mesh.length / FACE_FLOATS * 4;
             }
-            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch);
+            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch, transforms, context, depth + 1, glow);
             matrix.popMatrix();
         }
         return count;

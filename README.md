@@ -1,4 +1,4 @@
-# NeigeEngine 1.1.0
+# NeigeEngine 1.2.0
 
 **简体中文** · [English](README.en.md)
 
@@ -9,6 +9,8 @@
 ![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
 
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
+
+用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。自由模型和基岩模型的动画均支持常用 MoLang 数值表达式。
 
 ## 安装
 

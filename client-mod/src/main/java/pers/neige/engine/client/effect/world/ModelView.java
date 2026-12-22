@@ -51,7 +51,10 @@ final class ModelView implements SpecialModelRenderer<Float> {
         if (animated()) state.setAnimated();
     }
 
-    boolean animated() { return clip != null || asset instanceof WorldSprite sprite && sprite.animated(); }
+    boolean animated() {
+        return clip != null || asset instanceof WorldSprite sprite && sprite.animated()
+            || asset instanceof BedrockModel model && model.animated();
+    }
 
     @Override
     public void getExtents(@NonNull Consumer<Vector3fc> output) {
@@ -75,15 +78,20 @@ final class ModelView implements SpecialModelRenderer<Float> {
 
     void draw(@NonNull PoseStack stack, @NonNull SubmitNodeCollector collector, float time, int light, int overlay) {
         val type = asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
+        val sample = asset instanceof BedrockModel ? new ModelPose(clip, clip == null ? time : clip.time(time), null,
+            Set.of(), "", java.util.Map.of(), light, overlay, time, null, null) : null;
         collector.submitCustomGeometry(stack, type, (pose, output) -> {
             val matrix = new Matrix4f(pose.pose()).mul(transform);
             if (asset instanceof BedrockModel model) {
-                val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "", java.util.Map.of(), light, overlay);
                 vertices = model.drawModel(matrix, output, sample);
             } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
             lastTime = time;
             frames++;
         });
+        if (asset instanceof BedrockModel model && model.emissive()) {
+            collector.submitCustomGeometry(stack, model.emissionType(), (pose, out) ->
+                model.drawModel(new Matrix4f(pose.pose()).mul(transform), out, sample, true));
+        }
     }
 
     @NonNull JsonObject state() {

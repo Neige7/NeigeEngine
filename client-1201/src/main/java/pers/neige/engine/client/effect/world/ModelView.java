@@ -45,8 +45,10 @@ final class ModelView {
         val output = buffers.getBuffer(type);
         val matrix = new Matrix4f(stack.last().pose()).mul(transform);
         if (asset instanceof BedrockModel model) {
-            val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "", java.util.Map.of(), light, overlay);
+            val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "",
+                java.util.Map.of(), light, overlay, time, null, null);
             vertices = model.drawModel(matrix, output, sample);
+            if (model.emissive()) model.drawModel(matrix, buffers.getBuffer(model.emissionType()), sample, true);
         } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
         lastTime = time;
         frames++;

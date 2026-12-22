@@ -193,7 +193,9 @@ final class LivingModel extends WorldEffects.Instance {
             for (var root = bone; root != null; root = model().parent(root)) {
                 val old = layers.get(root);
                 if (old != null) {
-                    previous = old.sample(age, 0, hidden, 0, 0);
+                    val sample = old.sample(age, 0, hidden, 0, 0);
+                    previous = new ModelPose(sample.clip(), sample.time(), sample.blend(), hidden, sample.name(),
+                        Map.of(), 0, 0, age / 20f, query, variables);
                     break;
                 }
             }
@@ -230,7 +232,8 @@ final class LivingModel extends WorldEffects.Instance {
             }
             samples = Map.copyOf(active);
         }
-        return new ModelPose(clip, time(delta), blend(delta), hidden, clipName, samples, light, overlay);
+        return new ModelPose(clip, time(delta), blend(delta), hidden, clipName, samples, light, overlay,
+            (age + delta) / 20f, query, variables);
     }
 
     static boolean visible(@NonNull LivingEntity entity) {
@@ -255,6 +258,7 @@ final class LivingModel extends WorldEffects.Instance {
 
     void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta) {
         if (entityId != entity.getId() || !visible(entity, state)) return;
+        snapshot(entity, delta);
         val pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
         val frame = new LivingFrame(model(), pose, offset, hand(entity, mainHand, true, pose),
             hand(entity, offHand, false, pose), metrics);
@@ -269,6 +273,7 @@ final class LivingModel extends WorldEffects.Instance {
         if (seats == 0 || !visible(mount) || entityId != mount.getId() || !visible(passenger, state)) return;
         int index = mount.getPassengers().indexOf(passenger);
         if (index < 0 || index >= seats) return;
+        snapshot(mount, delta);
         val point = model().locator("sit" + index, pose(delta, 0, 0));
         if (point == null) return;
         val yaw = yaw(mount, delta);

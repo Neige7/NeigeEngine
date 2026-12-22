@@ -25,7 +25,8 @@ final class AnimationLayer {
         this.start = start;
         this.manual = manual;
         if (command.blendTicks() > 0 && previous != null && previous.clip() != null) {
-            outgoing = BoneBlend.capture(previous.clip(), previous.time(), previous.blend());
+            outgoing = BoneBlend.capture(previous.clip(), previous.time(), previous.blend(),
+                previous.query() == null ? null : previous.context());
         }
     }
 

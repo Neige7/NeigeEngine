@@ -4,7 +4,13 @@
 
 ## 选择子系统
 
-两端的 [Blockbench 自由模型](../../../../docs/effects.md#blockbench) 由 `client-mod:client.effect.world.BedrockModel` 按 `geometry` 的 `.bbmodel` 后缀分派。先核对 `meta.model_format=free` 和 4.x/5.x 版本，再查 `client-mod:client.effect.world.blockbench.BlockbenchProject` 的层级、`client-mod:client.effect.world.blockbench.Geometry` 的网格与 UV、`client-mod:client.effect.world.blockbench.TextureSheet` 的贴图资源、`client-mod:client.effect.world.blockbench.Animations` 的 UUID 与关键帧。4.x 的动画位移 X、旋转 X/Y 需换向，5.x 的组定义与层级分离。不要执行工程表达式或读取作者电脑路径。
+两端的 [Blockbench 自由模型](../../../../docs/effects.md#blockbench) 由 `client-mod:client.effect.world.BedrockModel` 按 `geometry` 的 `.bbmodel` 后缀分派。先核对 `meta.model_format=free` 和 4.x/5.x 版本，再查 `client-mod:client.effect.world.blockbench.BlockbenchProject` 的层级、`client-mod:client.effect.world.blockbench.Geometry` 的网格与 UV、`client-mod:client.effect.world.blockbench.TextureSheet` 的贴图资源、`client-mod:client.effect.world.blockbench.Animations` 的 UUID 与关键帧。4.x 的动画位移 X、旋转 X/Y 需换向，5.x 的组定义与层级分离。禁止执行工程脚本或读取作者电脑路径。
+
+对照 [1.2 动画与材质](../../../../docs/effects.md#model-animation) 和同目录的 `aurora.bbmodel`。四元数采样查 `client-mod:client.effect.AnimationClip`，全局旋转、分层与定位器查 `client-mod:client.effect.world.ModelTransforms`。检查静态绑定及每顶点最高四权重归一化时读 `client-mod:client.effect.world.blockbench.Skin`。用静态原姿态、不同父旋转、跨 180°、重复顶点和无权重顶点作对照。
+
+模型关键帧的 MoLang 白名单以 `client-mod:client.effect.Molang` 为准，核对播放实例的实体快照和变量作用域。自由模型和基岩动画分别构造一个损坏通道与一个正常动作，核对日志的资源路径、动作、骨骼和字段，保留几何和预算校验。动画贴图的时长与循环查 `client-mod:client.effect.world.blockbench.TextureTimeline`，插值和 MER 绿通道查 `client-mod:client.effect.world.BlockbenchAtlas`。用空场像素、三种贴图颜色、实际发光顶点和重载前后图集数核实双端渲染。完整 PBR 仅有[可行性研究](../../../../docs/effects.md#pbr-study)。
+
+用同一时刻的多次绘制和局部定位器取样复查变量持久性，跨帧验证 128 个名称的总量限制。可选发光遮罩另测保留 PNG 头但截断像素数据的情况。解码失败时看 `client-mod:client.effect.world.blockbench.TextureSheet#skipMask`，确认基础层仍绘制、坏遮罩未显示、告警指向对应材质。
 
 样本见 `client-mod/src/main/resources/assets/neigeengine/models/prism.bbmodel`。使用内嵌 PNG 时省略 `texture`，外部 `animations` 覆盖同名动作。追踪 `client-mod:client.effect.world.BlockbenchAtlas` 和 `client-mod:client.effect.world.WorldEffects#resolve`，用多实体、隐藏组、物品图标、方块、切服、坏资源和连续换包验证。核对 `model-format`、实际像素和动画进度，移除缓存与在播实例后检查 `blockbench-atlases`、`blockbench-pixels` 归还。
 

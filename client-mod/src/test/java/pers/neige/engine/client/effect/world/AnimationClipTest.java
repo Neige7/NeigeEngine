@@ -133,8 +133,8 @@ class AnimationClipTest {
     }
 
     @Test
-    void rejectsExpressionsAndNonFiniteKeyframes() {
-        assertThrows(IllegalArgumentException.class, () -> AnimationClip.track(JsonParser.parseString("\"query.anim_time\""), 0));
+    void rejectsUnknownQueriesAndNonFiniteKeyframes() {
+        assertThrows(IllegalArgumentException.class, () -> AnimationClip.track(JsonParser.parseString("\"query.unknown\""), 0));
         assertThrows(IllegalArgumentException.class, () -> AnimationClip.track(JsonParser.parseString("{\"NaN\":1}"), 0));
         assertThrows(IllegalArgumentException.class, () -> AnimationClip.track(JsonParser.parseString("[0,0,1e100]"), 0));
     }

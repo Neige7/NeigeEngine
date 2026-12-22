@@ -49,6 +49,20 @@ class UpgradeCheckTest {
     }
 
     @Test
+    void modelAnimationOnlyNeedsAnUpdateNotice(@TempDir @NonNull Path root) throws IOException {
+        val marker = Files.writeString(root.resolve("version.txt"), "1.1.0");
+        val config = Files.writeString(Files.createDirectories(root.resolve("models")).resolve("example.yml"), "custom: {}");
+        val notice = UpgradeCheck.prepare(root, "1.2.0", logger);
+        assertTrue(messages.isEmpty());
+        notice.run();
+        assertTrue(messages.stream().anyMatch(log -> log.getLevel() == Level.INFO &&
+            log.getMessage().contains("骨骼蒙皮") && log.getMessage().contains("无需手动迁移")));
+        assertEquals("1.2.0", Files.readString(marker).strip());
+        assertEquals("custom: {}", Files.readString(config));
+        assertFalse(Files.exists(directory(root, 1)));
+    }
+
+    @Test
     void existingInstallationOnlyGetsReleaseSummary(@TempDir @NonNull Path root) throws IOException {
         val config = Files.writeString(root.resolve("config.yml"), "prefix: sample");
         UpgradeCheck.prepare(root, "1.0.0", logger).run();

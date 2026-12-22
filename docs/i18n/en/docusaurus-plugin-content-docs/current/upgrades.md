@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.2.0](../../../../../server-plugin/src/main/resources/migrations/1.2.0.md)** adds [model animation and materials](effects.md#model-animation). No manual migration is required. Update the client mods and check existing vertical strips, `_e.png` siblings and model expressions. An upgrade from 1.1.0 prints a notice without creating a migration directory.
+
 **[1.1.0](../../../../../server-plugin/src/main/resources/migrations/1.1.0.md)** adds [Blockbench Generic Models](effects.md#blockbench). Existing Bedrock assets need no manual migration. Update player clients before enabling the new format. On existing servers, add a separate preset using the example.
 
 **[1.0.9](../../../../../server-plugin/src/main/resources/migrations/1.0.9.md)** lets both clients adjust [Bedrock model limits](effects.md#bedrock-model-complexity-limits) with unchanged defaults. It also fixes a startup failure caused by missing `ResourceLocation` methods on some Forge 47.x builds. Update the client mod and restart the game. No manual migration is required.

@@ -96,3 +96,11 @@ blockbench-projects:
   summary: "新增 Blockbench 4.x、5.x 自由模型支持。使用 .bbmodel 前请更新玩家的客户端 Mod，已有基岩模型无需手动迁移。"
   # 仅增加可选资源格式，无需生成迁移目录。
   critical: false
+# 自由模型与基岩模型的动画、材质增强。
+model-animation:
+  # 对应的发布版本。
+  version: "1.2.0"
+  # 客户端更新提示和旧资源复核建议。
+  summary: "模型支持骨骼蒙皮、全局与四元数旋转、动态贴图、自发光和常用 MoLang。无需手动迁移。请更新客户端并复核竖排贴图与同名 _e.png。"
+  # 只提示管理员，不导出迁移目录。
+  critical: false

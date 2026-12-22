@@ -205,10 +205,10 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 | Format | Supported features | Example |
 | --- | --- | --- |
 | [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | First geometry, bone hierarchy, pivots, rotations, locators, cube origin, size, inflate, box UV and per-face UV with omitted faces or negative uv_size for flipping | [crystal.geo.json](../../../../../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
-| Skeletal animation | Positive animation_length, boolean loop, linear numeric keyframes in seconds, rotation, position and scale | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| Skeletal animation | Positive animation_length, boolean loop, linear numeric or expression keys in seconds, pre/post, rotation, position and scale | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | Instant and steady emission, looping, point, sphere, disc, box, local space, motion, collision, size and tint curves and flipbooks | [sparks.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Numeric motion and animation values run no MoLang, JEXL or Aria. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
+See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Only model animation keys accept [numeric MoLang expressions](#model-animation). Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
 
 Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
 
@@ -244,8 +244,83 @@ Run `neigeengine resources reload` and `neigeengine reload`. Wait for the resour
 - **Textures**. Omit `texture` to use embedded PNGs. Otherwise the loader resolves a missing image using `relative_path` inside the same resource namespace, falling back to the texture file name when the field is absent. It accounts for the path convention before 4.10. Use lowercase resource names. The client never opens absolute file paths or remote URLs. Setting `texture` explicitly replaces all materials with one PNG. Unassigned faces are white. Faces with a null texture are omitted.
 - **Geometry**. Use cubes, box UVs, individual face UVs rotated in 90° increments and meshes with triangular or quadrilateral faces. Mesh normals are flat. Multiple PNGs are packed into one atlas on load. Keep UVs inside each image for multi-texture projects. UV dimensions come from each texture or the project resolution in older projects. Hidden groups and elements and those excluded from export are skipped.
 - **Bones and animation**. Give each group a unique bone name. `$root` is reserved. Name locators separately. The usual `main-hand`, `off-hand`, `sit0` and [layer conventions](living-models.md) apply. Local Euler rotations, position, scale, two values per key, looping, linear and step interpolation are supported. Catmull-Rom and Bézier curves are approximated with 64 subdivisions per segment at load time. Non-looping clips hold the final frame. An external Bedrock `animations` file adds clips and overrides matching names. Sound and particle events use `effect` to reference engine presets.
-- **Scope**. Reuse a preset for world effects, [entities and attachments](living-models.md), [inventory icons, gear, held items and blocks](item-models.md) or [navigation arrows](navigation.md). There is no standalone Generic Model GUI widget. Use ordinary groups, numeric keys and static PNGs. Weighted skinning, global rotation, quaternion interpolation, PBR and animated textures are unsupported. Scripts, timeline instructions, MoLang and external audio paths are never executed.
+- Reuse the preset for world effects, [entities and attachments](living-models.md), [inventory icons, gear, held items and blocks](item-models.md) or [navigation arrows](navigation.md). Arrows still use a static directional model. There is no standalone Generic Model GUI widget. The engine does not execute project scripts, timeline instructions or external audio paths.
 - **Troubleshooting**. Search the client log for `Blockbench model` and the resource path. The group and cube limits below apply. Each triangle or quad counts as one face. All faces including cubes share a cap of six times the cube limit. Each project allows up to 16 MiB, 64 levels, 512 locators, 512 clips, 32,768 keys and 131,072 compiled samples. Each preset uses up to 32 PNGs totaling 16 MiB, with an atlas up to 4096 pixels per side and 8,388,608 pixels in area. All live atlases together are capped at 512 textures and 33,554,432 pixels. [Server resource limits](resources.md) also apply.
+
+### Model animation and materials {#model-animation}
+
+Both 1.2.0 clients include [aurora.bbmodel](../../../../../client-mod/src/main/resources/assets/neigeengine/models/aurora.bbmodel). Save the following preset in `plugins/NeigeEngine/models/aurora.yml`, run `neigeengine reload`, then bind `play-effect: aurora` to a client key. Switch with `animate-model: aurora pulse` and stop with `stop-effect: aurora`.
+
+```yaml
+# Preset ID.
+aurora:
+  # Includes textures, an armature and animations.
+  geometry: neigeengine:models/aurora.bbmodel
+  # Flex the top of the gem while the ring rotates independently.
+  clip: spin
+  # Play for ten seconds.
+  duration-ticks: 200
+  # Center the gem in the view.
+  offset-y: -0.25
+```
+
+![Teal transition frame and the pink emission layer on NeoForge 26.3](../../../../images/blockbench-aurora.png)
+
+The 26.3 test pack in this screenshot includes a deliberately broken scale channel. The other tracks and materials keep working.
+
+#### Exporting Generic Models
+
+- With `quaternion_interpolation` on a linear rotation track, spherical interpolation includes the bind rotation and follows the short arc. A turn from 170° to −170° travels about 20°. Use Euler keys or intermediate poses for a full turn. With `rotation_global`, orientation is relative to the model and follows the entity or item. Step keys and split values still work. Curved tracks with expressions or quaternion rotations fall back to linear or spherical interpolation with a warning.
+- Place meshes and bones under an Armature. A bone origin is relative to its parent and mesh vertices are relative to the mesh origin. For each `armature_bone`, the loader checks `vertex_weights` by the first six characters of the mesh UUID plus a colon and the vertex key, then the legacy bare key. Supply finite nonnegative weights. The four strongest positive influences are normalized. Unweighted points stay in place. CPU linear blend skinning recalculates face normals. Cubes still follow ordinary groups.
+- A 16 × 32 PNG with 16 × 16 UVs gives two vertical frames. Set `frame_time` in ticks and choose `loop`, `backwards`, `back_and_forth` or `custom` for `frame_order_type`. For custom playback, `frame_order` can be `0:8 1:4 0`. Indices start at zero. An omitted duration uses the default. The sequence repeats independently of clip switches. For a static tall image, match the UV aspect ratio to the entire image.
+- With `frame_interpolate: true`, adjacent frames including the loop boundary are blended at load time for each tick. Playback changes only UV offsets. Sequences can span up to 65,536 ticks. If the expanded strip exceeds the per-image size or area budget, playback uses discrete frames. Invalid indices or durations use the first frame.
+- Place `gem_e.png` beside the Bedrock texture `gem.png`. Transparent pixels do not glow. Generic Models use matching `group` values. Set the base `pbr_channel` to `color`. Use the engine's `emissive` channel for a separate RGBA layer, or the green channel of `mer` to control emission of the base color. The independent layer takes precedence. Match the base width and either one frame or the full strip height. A preset `texture` override replaces the project materials. Full-bright emission does not light nearby blocks or entities.
+
+#### Common MoLang expressions
+
+Use the [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) numeric subset in Bedrock animation `bones` or in each axis of Generic Model `data_points`. This Bedrock clip moves up and down once every two seconds. Time is in seconds and trigonometric functions use degrees. Set `animation_length` explicitly where possible. Otherwise the last timed key determines the duration, or 3600 seconds for expression-only clips.
+
+```json
+{
+  "animation_length": 2,
+  "loop": true,
+  "bones": {
+    "root": {
+      "position": [0, "math.sin(q.anim_time * 180) * 6", 0],
+      "rotation": [0, "t.speed = q.is_sneaking ? 90 : 180; return t.speed * q.anim_time;", 0]
+    }
+  }
+}
+```
+
+| Feature | Supported names |
+| --- | --- |
+| Time and speed | `q.anim_time` for the current clip, `q.life_time` for entity age or playback time, `q.ground_speed` and `q.vertical_speed` in blocks per second |
+| Entity snapshot | `q.health`, `q.max_health`, `q.head_x_rotation`, `q.head_y_rotation`, `q.body_y_rotation`, `q.body_x_rotation` (pitch) |
+| State | `q.is_alive`, `q.is_on_ground`, `q.is_sneaking`, `q.is_moving`, `q.is_sprinting`, `q.is_swimming` |
+| Operators | Arithmetic, remainder, parentheses, comparison, `!`, `&&`, `\|\|`, ternary, `true`, `false`, assignment and `return` |
+| Math | Use the `math.` prefix with `pi`, `sin`, `cos`, `asin`, `acos`, `atan`, `atan2`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `exp`, `ln`, `pow`, `min`, `max`, `mod`, `min_angle`, `clamp`, `lerp` and `lerprotate` |
+
+Use `q.` or `query.`. Temporary variables (`t.` or `temp.`) last for one evaluation. Variables (`v.` or `variable.`) persist per world playback instance and are isolated across entities and resource reloads. Item views evaluate each pass independently. Without an entity the playback clock is used and health, speed and orientation default to zero. Base cycles on time, since a model can be drawn multiple times.
+
+Expressions are compiled on load. Each one allows 1024 characters, 128 expression nodes, 32 nesting levels and 32 temporary variables. Each instance can retain 128 ordinary variables. Division by zero and non-finite final values yield zero. There are no loops, arbitrary calls, file or network access. Particles, actions and server JavaScript retain their own rules.
+
+At the same instant, the model, glow layer and locators start from the same variable values. A locator that visits only some bones preserves the writes on other bones for the next frame. After 128 distinct names, writes to existing variables still work and new names are ignored.
+
+#### Missing animations
+
+Search the client log for `animation/texture fallback` and check the resource, clip, bone and channel. Invalid tracks use the rest pose while other tracks continue. If an external clip is invalid, a usable embedded clip with the same name takes precedence. A known clip with unreadable content can display a static pose. Misspelled clip names are still errors. Structural, base texture, geometry and budget checks remain strict. After repeated pack refreshes, stop playback and release caches to verify the atlas count and pixel total return to zero.
+
+If an optional Generic Model glow mask is missing, has the wrong dimensions or fails PNG decoding, the affected material keeps its base color. For invalid frame settings check the values and types of `frame_time` and `frame_order`.
+
+#### Full PBR feasibility study {#pbr-study}
+
+**Recommendation**　An optional material adapter is feasible. Version 1.2.0 draws base color and a separate emission pass. Normal mapping, metalness, roughness, parallax and environment reflections remain research topics. Third-party shader packs have not been tested.
+
+1. **Material conversion**　Blockbench MER stores metalness, emission and roughness in red, green and blue. [Iris PBR documentation](https://shaders.properties/current/how-to/pbr_standards/) describes multiple standards. [LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) assigns its own channels to normal and specular maps. Select a standard explicitly, convert roughness, reflectivity and emission, distinguish metals from dielectrics and preserve color spaces. Renaming MER to `_s.png` would misinterpret the channels.
+2. **Rendering**　Both implementations of `Vertices.texture` submit position, color, UV, overlay, light and normal. Tangent space requires handedness for mirrored UVs, a fallback for degenerate UVs and tangent updates or reconstruction after skinning. On 26.3, deferred submission requires material and texture ownership through drawing. On 1.20.1, buffer and material changes must bind the right texture set. Third-party shaders may not recognize runtime atlases.
+3. **Memory**　One 2048 × 2048 RGBA8 image uses 16 MiB. Base, normal and specular images use 48 MiB combined, or about 64 MiB with mipmaps. Overlapping generations during a reload can reach 128 MiB before CPU decoding, animation frames or driver overhead. Budget all channels together and synchronize UV layouts, frame clocks and release.
+4. **Validation**　Prototype a static material first, then test optional shader adapters. Compare flat and tilted normals, rough and smooth surfaces, metals and dielectrics in day and night scenes. Check mirrored UVs and moving highlights under rotation and deformation. Test vanilla renderers and available loaders with packs that explicitly support the selected standard. Missing assets, shader errors, pack refresh and server transfer must preserve a base and emission fallback. Compare frame P95/P99, peak GPU memory and release with one and 24 actors before deciding on default support.
 
 ### Bedrock model complexity limits
 

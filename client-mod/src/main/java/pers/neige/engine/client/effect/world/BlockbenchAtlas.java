@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import pers.neige.engine.client.effect.world.blockbench.TextureSheet;
+import pers.neige.engine.client.effect.world.blockbench.TextureTimeline;
 
 /** Client-thread allocation. Recycle names after the last lease so RenderType caches stay bounded. */
 final class BlockbenchAtlas {
@@ -31,10 +32,19 @@ final class BlockbenchAtlas {
                     continue;
                 }
                 try (val source = NativeImage.read(tile.png)) {
-                    if (source.getWidth() != tile.width || source.getHeight() != tile.height) {
+                    if (source.getWidth() != tile.width || source.getHeight() != tile.sourceHeight) {
                         throw new IllegalArgumentException("unexpected PNG size");
                     }
-                    source.copyRect(image, 0, 0, tile.x, tile.y, tile.width, tile.height, false, false);
+                    if (tile.merColor != null) {
+                        try (val base = NativeImage.read(tile.merColor.png)) {
+                            compose(image, tile, base, source);
+                        }
+                    } else if (tile.timeline != null && tile.timeline.next() != null) {
+                        compose(image, tile, source, null);
+                    } else source.copyRect(image, 0, 0, tile.x, tile.y, tile.width, tile.height, false, false);
+                } catch (IOException | RuntimeException failure) {
+                    if (!sheet.skipMask(tile)) throw failure;
+                    image.fillRect(tile.x, tile.y, tile.width, tile.height, 0);
                 }
             }
             texture = new DynamicTexture(id::toString, image);
@@ -46,6 +56,33 @@ final class BlockbenchAtlas {
         }
         SLOTS.set(slot);
         pixels += size;
+    }
+
+    private static void compose(@NonNull NativeImage target, TextureSheet.@NonNull Tile tile, @NonNull NativeImage base,
+                                @org.jetbrains.annotations.Nullable NativeImage mer) {
+        val clock = tile.timeline;
+        for (int y = 0; y < tile.height; y++) {
+            int row = y, other = y;
+            float weight = 0;
+            if (clock != null && clock.next() != null) {
+                int tick = y / clock.height();
+                row = clock.frames()[tick] * clock.height() + y % clock.height();
+                other = clock.next()[tick] * clock.height() + y % clock.height();
+                weight = clock.mix()[tick];
+            }
+            for (int x = 0; x < tile.width; x++) {
+                int pixel = color(base, mer, x, row);
+                if (weight != 0) pixel = TextureTimeline.blend(pixel, color(base, mer, x, other), weight);
+                target.setPixel(tile.x + x, tile.y + y, pixel);
+            }
+        }
+    }
+
+    private static int color(@NonNull NativeImage base, @org.jetbrains.annotations.Nullable NativeImage mer, int x, int y) {
+        int pixel = base.getPixel(x, y);
+        if (mer == null) return pixel;
+        int intensity = mer.getPixel(x, y % mer.getHeight()) >>> 8 & 255;
+        return pixel & 0xFFFFFF | (pixel >>> 24) * intensity / 255 << 24;
     }
 
     void release() {

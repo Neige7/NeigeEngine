@@ -25,23 +25,37 @@ public final class TextureSheet {
     private static final int AREA = 8 * 1024 * 1024;
     public static final class Tile {
         public final byte @Nullable [] png;
-        public final int width, height;
+        public final int width, sourceHeight;
+        public int height;
         public int x, y;
+        public @Nullable TextureTimeline timeline;
+        public @Nullable Tile emission, merColor;
 
         private Tile(byte @Nullable [] png) {
             this.png = png;
             if (png == null) {
-                width = height = 1;
+                width = height = sourceHeight = 1;
                 return;
             }
             val header = ByteBuffer.wrap(png);
             if (png.length < 33 || header.getLong() != 0x89504E470D0A1A0AL || header.getInt() != 13
                 || header.getInt() != 0x49484452) throw new IllegalArgumentException("expected PNG texture");
             width = header.getInt();
-            height = header.getInt();
+            sourceHeight = height = header.getInt();
             if (width < 1 || width > EDGE || height < 1 || height > EDGE) {
                 throw new IllegalArgumentException("texture dimensions must be 1..4096");
             }
+        }
+
+        int frameHeight() { return timeline == null ? height : timeline.height(); }
+    }
+
+    /** No encoded images are retained by the renderer. */
+    public record Surface(@Nullable TextureTimeline timeline, float step, float glowU, float glowV,
+                          @Nullable TextureTimeline glowTimeline, boolean glow) {
+        public float offset(int tick, boolean emissive) {
+            val clock = emissive ? glowTimeline : timeline;
+            return (emissive ? glowV : 0) + (clock == null ? 0 : step * clock.frame(tick));
         }
     }
 
@@ -53,19 +67,30 @@ public final class TextureSheet {
     private final float uvWidth, uvHeight;
     private final @NonNull Map<String, Integer> byUuid = new HashMap<>();
     private final @NonNull Map<Integer, Material> materials = new HashMap<>();
+    private final @NonNull Map<String, JsonObject> masks = new HashMap<>();
+    private final @NonNull List<String> warnings;
+    public boolean animated, emissive;
     public final @NonNull List<Tile> images = new ArrayList<>();
     public int width, height;
     private int bytes, area;
 
     TextureSheet(@NonNull JsonObject model, @NonNull String resource, @NonNull String override,
-                 @NonNull BlockbenchProject.PngSource source, boolean oldPaths) {
+                 @NonNull BlockbenchProject.PngSource source, boolean oldPaths, @NonNull List<String> warnings) {
+        this.warnings = warnings;
         this.resource = resource;
         this.override = override;
         this.source = source;
         this.oldPaths = oldPaths;
         textures = array(model, "textures");
         for (int i = 0; i < textures.size(); i++) {
-            val uuid = text(textures.get(i).getAsJsonObject(), "uuid", "");
+            val entry = textures.get(i).getAsJsonObject();
+            val uuid = text(entry, "uuid", "");
+            val group = text(entry, "group", "");
+            val channel = text(entry, "pbr_channel", "");
+            if (!group.isBlank() && ("emissive".equals(channel) || "mer".equals(channel))) {
+                if ("emissive".equals(channel)) masks.put(group, entry);
+                else masks.putIfAbsent(group, entry);
+            }
             if (!uuid.isBlank() && byUuid.put(uuid, i) != null) {
                 throw new IllegalArgumentException("duplicate texture UUID");
             }
@@ -94,21 +119,80 @@ public final class TextureSheet {
         val cached = materials.get(index);
         if (cached != null) return cached;
         val entry = index < 0 ? new JsonObject() : textures.get(index).getAsJsonObject();
+        float u = size(entry, "uv_width", uvWidth), v = size(entry, "uv_height", uvHeight);
         Tile tile;
         if (!override.isEmpty() && !images.isEmpty()) {
             tile = images.get(0);
         } else {
-            if (images.size() >= 32) throw new IllegalArgumentException("over 32 textures");
             val png = !override.isEmpty() ? source.read(override) : index < 0 ? null : image(entry);
             tile = new Tile(png);
-            bytes += png == null ? 0 : png.length;
-            area += tile.width * tile.height;
-            if (bytes > BlockbenchProject.MAX_BYTES || area > AREA) throw new IllegalArgumentException("texture budget exceeded");
-            images.add(tile);
+            if (png != null) {
+                try { tile.timeline = TextureTimeline.read(entry, tile.width, tile.height, u, v); }
+                catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException error) {
+                    warn(index, "frame_order/frame_time (using first frame)");
+                    tile.timeline = TextureTimeline.read(new JsonObject(), tile.width, tile.height, u, v);
+                    if (tile.timeline != null) tile.timeline = new TextureTimeline(tile.timeline.height(), new int[]{0}, null, null);
+                }
+            }
+            add(tile, index);
+            val mask = masks.get(text(entry, "group", ""));
+            if (override.isEmpty() && mask != null && "color".equals(text(entry, "pbr_channel", "color"))) {
+                try {
+                    val glow = new Tile(image(mask));
+                    if (glow.width != tile.width || (glow.height != tile.sourceHeight && glow.height != tile.frameHeight())) {
+                        throw new IllegalArgumentException("mask size");
+                    }
+                    if ("mer".equals(text(mask, "pbr_channel", ""))) glow.merColor = tile;
+                    if (glow.height == tile.sourceHeight || glow.merColor != null) glow.timeline = tile.timeline;
+                    if (glow.merColor != null) glow.height = tile.sourceHeight;
+                    add(glow, index);
+                    tile.emission = glow;
+                    emissive = true;
+                } catch (IOException | IllegalArgumentException | IllegalStateException | UnsupportedOperationException error) {
+                    warn(index, "emissive/mer (missing or invalid mask)");
+                }
+            }
         }
-        val material = new Material(tile, size(entry, "uv_width", uvWidth), size(entry, "uv_height", uvHeight));
+        val material = new Material(tile, u, v);
         materials.put(index, material);
         return material;
+    }
+
+    private void warn(int index, @NonNull String field) {
+        if (warnings.size() < 32) warnings.add("textures[" + index + "]." + field);
+    }
+
+    /** Called only if native decoding failed after packing. A base image is always required. */
+    public boolean skipMask(@NonNull Tile mask) {
+        for (val entry : materials.entrySet()) {
+            val base = entry.getValue().tile();
+            if (base.emission != mask) continue;
+            base.emission = null;
+            emissive = images.stream().anyMatch(t -> t.emission != null);
+            warn(entry.getKey(), "emissive/mer (PNG decoding failed)");
+            return true;
+        }
+        return false;
+    }
+
+    private void add(@NonNull Tile tile, int index) {
+        if (images.size() >= 32) throw new IllegalArgumentException("over 32 textures");
+        val clock = tile.timeline;
+        if (clock != null && clock.next() != null) {
+            int rows = clock.frames().length * clock.height();
+            if (rows <= EDGE && (long) rows * tile.width + area <= AREA) tile.height = rows;
+            else {
+                warn(index, "frame_interpolate (atlas budget, using discrete frames)");
+                tile.timeline = new TextureTimeline(clock.height(), clock.frames(), null, null);
+            }
+        }
+        int size = tile.png == null ? 0 : tile.png.length;
+        int pixels = tile.width * Math.max(tile.height, tile.sourceHeight);
+        if (bytes + size > BlockbenchProject.MAX_BYTES || area + pixels > AREA) throw new IllegalArgumentException("texture budget exceeded");
+        bytes += size;
+        area += pixels;
+        animated |= tile.timeline != null;
+        images.add(tile);
     }
 
     private byte @NonNull [] image(@NonNull JsonObject entry) throws IOException {

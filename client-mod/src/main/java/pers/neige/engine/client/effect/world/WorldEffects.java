@@ -41,6 +41,7 @@ import pers.neige.engine.common.network.BlockAnimationCommand;
 import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.BlockModelSnapshot;
 import pers.neige.engine.common.network.LayerCommand;
+import pers.neige.engine.client.effect.Molang;
 
 public final class WorldEffects {
     private static final @NonNull ContextKey<List<Frame>> FRAMES =
@@ -65,7 +66,7 @@ public final class WorldEffects {
         volatile int submitted;
         volatile int frames;
         volatile int blendedFrames;
-        volatile int vertices;
+        volatile int vertices, emissiveVertices;
         volatile float time;
         volatile int spriteFrame;
         volatile int liftedBlocks;
@@ -74,7 +75,7 @@ public final class WorldEffects {
 
     private record Frame(@NonNull EffectAsset asset, @NonNull Vec3 anchor, float time,
                          @Nullable AnimationClip clip, @NonNull Metrics metrics, @Nullable Matrix4f locator,
-                         @Nullable BoneBlend blend, @Nullable EffectAssets<Registration, EffectAsset>.Lease owner) {}
+                         @Nullable ModelPose modelPose, @Nullable EffectAssets<Registration, EffectAsset>.Lease owner) {}
 
     static class Instance {
         final @NonNull String id;
@@ -97,6 +98,8 @@ public final class WorldEffects {
         @NonNull Metrics metrics = new Metrics();
         @NonNull String clipName = "";
         @Nullable AnimationClip clip;
+        Molang.@Nullable Query query;
+        Molang.@Nullable Variables variables;
         int age, clipStart, eventCount;
         boolean automatic;
 
@@ -151,6 +154,27 @@ public final class WorldEffects {
             return clip == null ? seconds : clip.time(seconds);
         }
 
+        void snapshot(@Nullable Entity entity, float delta) {
+            if (!(asset instanceof BedrockModel model) || !model.dynamic()) return;
+            if (variables == null) variables = new Molang.Variables();
+            if (entity == null) {
+                query = Molang.Query.clock((age + delta) / 20f);
+                return;
+            }
+            val actor = entity instanceof LivingEntity living ? living : null;
+            query = new Molang.Query((entity.tickCount + delta) / 20f,
+                (float) Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo) * 20,
+                (float) (entity.getY() - entity.yo) * 20, actor == null ? 0 : actor.getHealth(),
+                actor == null ? 0 : actor.getMaxHealth(), actor == null ? entity.getYRot() : actor.getYHeadRot(),
+                entity.getXRot(), actor == null ? entity.getYRot() : actor.yBodyRot,
+                entity.onGround(), entity.isCrouching(), entity.isSprinting(), entity.isSwimming(), entity.isAlive());
+        }
+
+        @NonNull ModelPose modelPose(float delta) {
+            return new ModelPose(clip, time(delta), blend(delta), java.util.Set.of(), clipName, Map.of(),
+                0xF000F0, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, (age + delta) / 20f, query, variables);
+        }
+
         @Nullable BoneBlend blend(float delta) {
             if (outgoing == null || age - clipStart + delta >= blendTicks) return null;
             return new BoneBlend(outgoing, (age - clipStart + delta) / blendTicks);
@@ -158,7 +182,7 @@ public final class WorldEffects {
 
         @Nullable Matrix4f transform(@NonNull String name, float delta) {
             if (name.isEmpty()) return null;
-            if (asset instanceof BedrockModel model && clip != null) return model.locator(name, clip, time(delta), blend(delta));
+            if (asset instanceof BedrockModel model && clip != null) return model.locator(name, modelPose(delta));
             throw new IllegalArgumentException("Locator needs model animation");
         }
 
@@ -223,8 +247,8 @@ public final class WorldEffects {
         }
 
         @Nullable Map<String, BoneBlend.Pose> captureBlend() {
-            return blendTicks > 0 && clip != null && asset instanceof BedrockModel
-                ? BoneBlend.capture(clip, time(0), blend(0)) : null;
+            return blendTicks > 0 && clip != null && asset instanceof BedrockModel model
+                ? BoneBlend.capture(clip, time(0), blend(0), model.dynamic() ? modelPose(0).context() : null) : null;
         }
 
         void applyClip(@NonNull String name, @Nullable AnimationClip next, @Nullable Map<String, BoneBlend.Pose> from) {
@@ -783,6 +807,8 @@ public final class WorldEffects {
             }
             instance.asset = asset;
             instance.clip = clip;
+            instance.variables = null;
+            instance.query = null;
             instance.metrics = new Metrics();
         });
     }
@@ -792,6 +818,7 @@ public final class WorldEffects {
         val level = Minecraft.getInstance().level;
         val entity = value.target == null || level == null ? null : pers.neige.engine.client.platform.ClientAccess.entity(level, value.target);
         value.sampleStates(entity);
+        value.snapshot(entity, 0);
         val attack = entity instanceof LivingEntity living && value.attacking(living);
         if (value instanceof LivingModel actor && entity instanceof LivingEntity living) {
             actor.prepareWeapons(living, attack, weaponAnimations);
@@ -957,10 +984,12 @@ public final class WorldEffects {
                 if (value instanceof LivingModel && (!(entity instanceof LivingEntity living)
                     || !LivingModel.visible(living) || value.children.isEmpty())) continue;
                 pos = entity.getPosition(delta);
+                value.snapshot(entity, delta);
                 if (value instanceof LivingModel actor && entity instanceof LivingEntity living) {
                     offset = actor.rotatedOffset(living, delta);
                 }
             }
+            if (value.target == null) value.snapshot(null, delta);
             pos = pos.add(offset);
             // A masked block must keep a visual representation until the chunk unloads.
             if (pos.distanceToSqr(event.getCamera().position()) > 128 * 128
@@ -970,6 +999,7 @@ public final class WorldEffects {
             }
             for (val child : value.children) {
                 if (child.asset == null) continue;
+                child.snapshot(null, delta);
                 val transform = value.transform(child.locator, delta);
                 if (transform == null && !child.locator.isEmpty()) continue;
                 frames.add(frame(child, event, delta, located(pos, transform).add(child.offset), transform, collisionBudget));
@@ -994,7 +1024,8 @@ public final class WorldEffects {
                 asset = instance.simulation.extract(event.getLevel(), pos, time, locator, collisionBudget, instance.metrics);
             }
         }
-        return new Frame(asset, pos, time, instance.clip, instance.metrics, locator, instance.blend(delta), instance.owner);
+        return new Frame(asset, pos, time, instance.clip, instance.metrics, locator,
+            asset instanceof BedrockModel ? instance.modelPose(delta) : null, instance.owner);
     }
 
     // The render thread consumes only the extracted frame, never the live world or instance map.
@@ -1020,9 +1051,9 @@ public final class WorldEffects {
                     if (frame.owner != null && frame.owner.released()) return;
                     val matrix = new Matrix4f(pose.pose());
                     int vertices;
-                    if (asset instanceof BedrockModel model && frame.blend != null) {
-                        vertices = model.drawBlended(matrix, out, frame.time, frame.clip, frame.blend);
-                        frame.metrics.blendedFrames++;
+                    if (asset instanceof BedrockModel model) {
+                        vertices = model.drawModel(matrix, out, frame.modelPose);
+                        if (frame.modelPose.blend() != null) frame.metrics.blendedFrames++;
                     } else if (asset instanceof BedrockParticles particles) {
                         vertices = particles.drawAt(matrix, out, frame.time, camera.orientation, frame.locator, frame.metrics);
                     } else vertices = asset.draw(matrix, out, frame.time, frame.clip, camera.orientation);
@@ -1032,6 +1063,12 @@ public final class WorldEffects {
                     frame.metrics.time = frame.time;
                     frame.metrics.frames++;
                 });
+                if (asset instanceof BedrockModel model && model.emissive()) {
+                    event.getSubmitNodeCollector().submitCustomGeometry(stack, model.emissionType(), (pose, out) -> {
+                        if (frame.owner != null && frame.owner.released()) return;
+                        frame.metrics.emissiveVertices = model.drawModel(new Matrix4f(pose.pose()), out, frame.modelPose, true);
+                    });
+                }
             } finally {
                 stack.popPose();
             }
@@ -1043,6 +1080,8 @@ public final class WorldEffects {
         item.addProperty("id", value.id);
         if (value.asset instanceof BedrockModel model) {
             item.addProperty("model-format", model.atlas() == null ? "bedrock" : "blockbench");
+            item.addProperty("model-warnings", model.warnings());
+            item.addProperty("emissive-vertices", value.metrics.emissiveVertices);
         }
         item.addProperty("locator", value.locator);
         item.addProperty("age", value.age);

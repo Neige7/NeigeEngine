@@ -28,8 +28,11 @@ public final class BlockbenchProject {
     public record Marker(@NonNull String joint, @NonNull Vector3f position, @NonNull Vector3f rotation) {}
     public final @NonNull List<Joint> joints = new ArrayList<>();
     public final @NonNull Map<String, Marker> markers = new HashMap<>();
+    public final @NonNull Map<String, Skin> skins = new HashMap<>();
+    public final @NonNull Map<String, TextureSheet.Surface[]> surfaces = new HashMap<>();
     public final @NonNull Map<String, AnimationClip> clips;
     public final @NonNull TextureSheet sheet;
+    public final @NonNull List<String> warnings = new ArrayList<>();
 
     @FunctionalInterface
     public interface PngSource {
@@ -46,14 +49,20 @@ public final class BlockbenchProject {
         if (!version.matches("[45](\\.\\d+){0,2}")) throw new IllegalArgumentException("expected format_version 4.x or 5.x");
         boolean legacy = version.startsWith("4");
         int minor = version.contains(".") ? Integer.parseInt(version.split("\\.")[1]) : 0;
-        sheet = new TextureSheet(root, resource, override, source, legacy && minor < 10);
+        sheet = new TextureSheet(root, resource, override, source, legacy && minor < 10, warnings);
         val geometry = new Geometry(sheet, maxCubes, flag(meta, "box_uv", false), legacy && minor < 5);
         val tree = new Tree(geometry, maxBones, index(array(root, "elements")), index(array(root, "groups")));
         tree.visit(root.getAsJsonArray("outliner"), null, null, 0);
         if (geometry.faceCount() == 0) throw new IllegalArgumentException("no visible faces");
         sheet.pack();
-        for (val joint : joints) geometry.remap(joint.faces());
-        clips = Animations.read(array(root, "animations"), tree.names, legacy);
+        for (val joint : joints) {
+            val surface = geometry.remap(joint.faces());
+            if (surface != null) surfaces.put(joint.name(), surface);
+        }
+        if (root.has("animations") && !root.get("animations").isJsonArray()) {
+            warnings.add("animations (expected an array)");
+            clips = Map.of();
+        } else clips = Animations.read(array(root, "animations"), tree.names, legacy, warnings);
     }
 
     // UUID references belong to one parent only. Resolve the outline before interpreting animation targets.
@@ -76,23 +85,22 @@ public final class BlockbenchProject {
         void visit(@NonNull JsonArray children, @Nullable JsonObject group, @Nullable String parent, int depth) throws IOException {
             if (depth > 64) throw new IllegalArgumentException("outliner exceeds 64 levels");
             String name = group == null ? "$root" : names.get(group.get("uuid").getAsString());
+            val skin = group != null && "armature".equals(text(group, "type", "")) ? new Skin() : null;
             val parts = new ArrayList<JsonObject>();
             for (val child : children) {
                 val node = child.isJsonObject() ? child.getAsJsonObject() : null;
                 val uuid = node == null ? child.getAsString() : node.get("uuid").getAsString();
                 if (uuid.isBlank() || !visited.add(uuid)) throw new IllegalArgumentException("repeated outliner UUID");
-                if (node != null) {
-                    val definition = groups.getOrDefault(uuid, node);
+                val element = elements.get(uuid);
+                if (element != null && "armature_bone".equals(text(element, "type", ""))) {
+                    if (skin == null) throw new IllegalArgumentException("bone outside armature");
+                    bone(skin, element, node, -1, depth + 1);
+                } else if (node != null) {
+                    val definition = groups.getOrDefault(uuid, element == null ? node : element);
                     if (!visible(definition)) continue;
-                    val label = text(definition, "name", "");
-                    if (label.isBlank() || label.equals("$root") || !jointNames.add(label)) {
-                        throw new IllegalArgumentException("empty, reserved or duplicate group name");
-                    }
-                    if (names.size() >= maxBones) throw new IllegalArgumentException("too many groups");
-                    names.put(uuid, label);
+                    register(definition);
                     visit(array(node, "children"), definition, group == null ? null : name, depth + 1);
                 } else {
-                    val element = elements.get(uuid);
                     if (element == null) throw new IllegalArgumentException("outliner references missing element");
                     if (!visible(element)) continue;
                     switch (text(element, "type", "cube")) {
@@ -112,7 +120,33 @@ public final class BlockbenchProject {
             }
             if (group != null || !parts.isEmpty() || markers.values().stream().anyMatch(m -> m.joint().equals("$root"))) {
                 joints.add(new Joint(name, parent, group == null ? new Vector3f() : vector(group.get("origin"), 0),
-                    group == null ? new Vector3f() : vector(group.get("rotation"), 0), geometry.bake(parts)));
+                    group == null ? new Vector3f() : vector(group.get("rotation"), 0), geometry.bake(parts, skin)));
+                if (skin != null && skin.finish()) skins.put(name, skin);
+            }
+        }
+
+        private @NonNull String register(@NonNull JsonObject definition) {
+            val label = text(definition, "name", "");
+            if (label.isBlank() || label.equals("$root") || !jointNames.add(label)) {
+                throw new IllegalArgumentException("empty, reserved or duplicate group name");
+            }
+            if (names.size() >= maxBones) throw new IllegalArgumentException("too many groups");
+            names.put(definition.get("uuid").getAsString(), label);
+            return label;
+        }
+
+        private void bone(@NonNull Skin skin, @NonNull JsonObject definition, @Nullable JsonObject node,
+                          int parent, int depth) {
+            if (depth > 64) throw new IllegalArgumentException("armature exceeds 64 levels");
+            int index = skin.add(register(definition), definition, parent);
+            for (val child : array(node == null ? definition : node, "children")) {
+                val sub = child.isJsonObject() ? child.getAsJsonObject() : null;
+                val id = sub == null ? child.getAsString() : sub.get("uuid").getAsString();
+                val part = elements.get(id);
+                if (!visited.add(id) || part == null || !"armature_bone".equals(text(part, "type", ""))) {
+                    throw new IllegalArgumentException("invalid armature child");
+                }
+                bone(skin, part, sub, index, depth + 1);
             }
         }
     }

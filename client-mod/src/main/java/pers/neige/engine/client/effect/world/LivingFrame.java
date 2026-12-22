@@ -59,6 +59,10 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
                 metrics.time = frame.pose.time();
                 if (frame.pose.blend() != null) metrics.blendedFrames++;
             });
+            if (frame.model.emissive()) {
+                collector.submitCustomGeometry(stack, frame.model.emissionType(), (matrix, out) ->
+                    metrics.emissiveVertices = frame.model.drawModel(new Matrix4f(matrix.pose()), out, frame.pose, true));
+            }
             metrics.handItems = frame.submitHand(frame.main, stack, collector, state.outlineColor)
                 + frame.submitHand(frame.off, stack, collector, state.outlineColor);
             metrics.nameVisible = state.nameTag != null;

@@ -201,10 +201,10 @@ change-animation:
 | 格式 | 当前支持 | 示例 |
 | --- | --- | --- |
 | [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | 第一个几何体、父子骨骼、枢轴、旋转、定位器、立方体的 origin、size、inflate、盒式及逐面 UV。逐面可省略面或用负 uv_size 翻转 | [crystal.geo.json](../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
-| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的线性数值关键帧、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的线性数值或表达式关键帧、pre/post、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | 瞬发与稳态、循环、点球盘盒、局部空间、运动和碰撞、尺寸与着色曲线、序列帧 | [sparks.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。资源中的运动和动画数值不执行 MoLang、JEXL 或 Aria。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
+定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。[MoLang 数值表达式](#model-animation)只用于模型动画。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
 
 每个客户端同时最多 128 个主实例，其中附加场景最多 16 个。合计 32 个动画子效果，每个主实例最多 16 个子效果。超出子效果额度会跳过新事件。每个发射器最多 256 个粒子。距离相机超过 128 方块的附加实例跳过绘制。[替换生物外观](living-models.md)使用原版生物的可见范围，资源失效时恢复原版外观。
 
@@ -240,8 +240,83 @@ wings:
 - **贴图**。省略 `texture` 使用内嵌 PNG。未嵌入时按工程的 `relative_path` 查找同命名空间资源，缺少该字段时按贴图文件名查找。4.10 之前的相对路径按老格式计算。只使用小写资源路径，不读取电脑绝对路径或远程链接。显式设置 `texture` 会用指定 PNG 覆盖所有材质。未指定材质的面默认显示白色，空面不绘制。
 - **几何**。支持立方体、逐面 UV 与 90° 倍数旋转、盒式 UV、三角形和四边形网格。网格按面计算法线。多张 PNG 在加载时合成一张图集，各面的 UV 需落在所属贴图内。按每张贴图的 UV 尺寸计算，旧工程回退到全局分辨率。隐藏或关闭导出的组和元素不参与绘制。
 - **骨骼和动作**。组名作为骨骼名，要求唯一，保留 `$root`。定位器也要单独命名。可使用 `main-hand`、`off-hand`、`sit0` 等定位器约定和[动作层](living-models.md)。支持局部欧拉旋转、位移、缩放、双值关键帧、循环、线性和阶梯插值。Catmull-Rom 和贝塞尔曲线在加载时每段分成 64 份近似采样。非循环动作停在最后一帧。显式提供 `animations` 会合入外部基岩动作，同名时外部动作优先。声音和粒子事件按 `effect` 引用对应的引擎预设。
-- **使用范围**。把同一预设用于世界特效、[实体和挂件](living-models.md)、[物品 GUI 图标、装备、手持和方块](item-models.md)以及[导航箭头](navigation.md)。没有独立的自由模型 GUI 组件。请使用普通组骨骼、数值关键帧与静态 PNG。暂不支持骨骼蒙皮权重、全局旋转、四元数插值、PBR 和动画贴图。不执行工程脚本、时间线指令、MoLang 或外部音频路径。
+- **使用范围**。把同一预设用于世界特效、[实体和挂件](living-models.md)、[物品 GUI 图标、装备、手持和方块](item-models.md)以及[导航箭头](navigation.md)。导航箭头沿用静态朝向模型。没有独立的自由模型 GUI 组件。不执行工程脚本、时间线指令或外部音频路径。
 - **排错**。客户端日志搜索 `Blockbench model` 和工程路径。组和立方体沿用下方限制，三角面和四边面各计一个面，包含立方体在内总面数上限为立方体上限的 6 倍。每个工程不超过 16 MiB、64 层、512 个定位器、512 个动作、32,768 个关键帧及 131,072 个编译采样点。每个预设最多 32 张 PNG，合计不超过 16 MiB，图集单边最多 4096 像素、面积最多 8,388,608 像素。同时存活的图集合计最多 512 张、33,554,432 像素。另需满足[服务器资源限制](resources.md)。
+
+### 模型动画与材质 {#model-animation}
+
+1.2.0 的两种客户端内置 [aurora.bbmodel](../client-mod/src/main/resources/assets/neigeengine/models/aurora.bbmodel)。在 `plugins/NeigeEngine/models/aurora.yml` 写入以下内容，执行 `neigeengine reload`，再用已绑定的客户端动作 `play-effect: aurora` 试播。用 `animate-model: aurora pulse` 切换动作，`stop-effect: aurora` 停止。
+
+```yaml
+# 自定义预设名。
+aurora:
+  # 工程内已包含贴图、骨架与动作。
+  geometry: neigeengine:models/aurora.bbmodel
+  # 晶体顶端弯曲，外圈保持独立方向。
+  clip: spin
+  # 持续十秒。
+  duration-ticks: 200
+  # 将晶体中心对齐视线。
+  offset-y: -0.25
+```
+
+![NeoForge 26.3 的青色过渡帧与品红色自发光外圈](images/blockbench-aurora.png)
+
+图中为 26.3 会话包容错测试。额外加入的无效缩放通道被跳过，其余动作与材质继续显示。
+
+#### 从 Blockbench 保存自由模型
+
+- **旋转**。线性旋转键打开 `quaternion_interpolation` 后，按两端姿态和静态旋转做短弧球面插值。170° 到 −170° 只转约 20°。需要整圈旋转时使用欧拉键或补中间姿态。开启 `rotation_global` 后，子骨骼的朝向相对于模型，仍跟随整个实体或物品。阶梯与双值键保留。带表达式或四元数的曲线通道退回线性或球面插值并提示。
+- **蒙皮**。在 Armature 下放置网格和骨骼。骨骼原点相对父骨，网格顶点相对网格原点。客户端读取每根 `armature_bone` 的 `vertex_weights`，优先查 `网格 UUID 前六位:顶点键`，再查旧式顶点键。权重须为有限非负数，每顶点取最大的四个正权重归一化。未加权点保留原位。只对网格做 CPU 线性混合蒙皮，使用变形后的面法线。立方体继续跟随普通组。
+- **竖排帧**。例如 16 × 32 的 PNG 和 16 × 16 的 UV 表示两帧。设置 `frame_time` 为每帧游戏刻数，`frame_order_type` 可用 `loop`、`backwards`、`back_and_forth` 或 `custom`。自定义 `frame_order` 写 `0:8 1:4 0`，索引从零开始，省略时长就沿用默认值。播放序列循环，切换动作不会重置贴图。静态长图要把 UV 比例设为整张图的比例。
+- **帧间插值**。`frame_interpolate: true` 在加载时按刻混合相邻帧，包括末帧到首帧。播放时只移动 UV。序列总时长最多 65,536 刻，插值超出单张图的尺寸或面积预算时保留离散帧。错误帧号或时长使用第一帧。
+- **独立发光**。基岩贴图 `gem.png` 旁放 `gem_e.png`，透明处不发光。自由模型使用相同 `group` 的 `pbr_channel`，基础色为 `color`，引擎扩展的 `emissive` 提供独立 RGBA，或用 `mer` 的绿通道控制基础色的发光强度。两者都有时优先独立图。遮罩宽度与基础图一致，高度可为单帧或整条帧带。显式覆盖 `texture` 将替换整个工程材质。发光层使用全亮渲染，不改变方块亮度或照亮附近实体。
+
+#### 两种格式通用的 MoLang
+
+在基岩动画的 `bones` 中，或自由模型关键帧的 `data_points` 各轴上使用[MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) 数值子集。下面的基岩动作每两秒上下移动一次。时间单位为秒，三角函数使用角度。建议显式设置 `animation_length`，省略时按最后一个时间键推断，纯表达式使用 3600 秒。
+
+```json
+{
+  "animation_length": 2,
+  "loop": true,
+  "bones": {
+    "root": {
+      "position": [0, "math.sin(q.anim_time * 180) * 6", 0],
+      "rotation": [0, "t.speed = q.is_sneaking ? 90 : 180; return t.speed * q.anim_time;", 0]
+    }
+  }
+}
+```
+
+| 内容 | 可用写法 |
+| --- | --- |
+| 时间与速度 | `q.anim_time` 当前动作时间，`q.life_time` 实体年龄或独立播放时间，`q.ground_speed`、`q.vertical_speed` 按每秒方块数计算 |
+| 实体快照 | `q.health`、`q.max_health`、`q.head_x_rotation`、`q.head_y_rotation`、`q.body_y_rotation`、`q.body_x_rotation`（取俯仰） |
+| 状态 | `q.is_alive`、`q.is_on_ground`、`q.is_sneaking`、`q.is_moving`、`q.is_sprinting`、`q.is_swimming` |
+| 运算 | 四则、余数、括号、比较、`!`、`&&`、`\|\|`、三元选择、`true`、`false`、赋值和 `return` |
+| 数学 | `math.pi`、`sin`、`cos`、`asin`、`acos`、`atan`、`atan2`、`abs`、`floor`、`ceil`、`round`、`trunc`、`sqrt`、`exp`、`ln`、`pow`、`min`、`max`、`mod`、`min_angle`、`clamp`、`lerp`、`lerprotate`，函数均用 `math.` 前缀 |
+
+`q.` 可写为 `query.`。临时变量 `t.` 或 `temp.` 只在本次表达式求值期间有效。普通变量 `v.` 或 `variable.` 在同一场景播放实例中保留，不跨实体或资源重载共享。物品视图按次求值，不保存跨帧变量。无实体时使用播放时钟，血量、速度与朝向等实体值为零。用时间控制周期，避免靠绘制次数累加计时。
+
+表达式在加载期编译，单条最多 1024 字符、128 个表达式节点、32 层和 32 个临时变量。每个实例最多保留 128 个普通变量。除零或最终结果非有限时返回零。无循环、任意函数、脚本调用、文件和网络访问。粒子、动作系统和服务端 JS 保持原来的规则。
+
+同一时刻的模型、发光层和定位器各自从同一份变量初值开始计算。定位器只访问部分骨骼，未访问的变量仍会保留到下一帧。达到 128 个不同变量名后，已有变量仍可更新，新名称的写入会被忽略。
+
+#### 排查缺失动作
+
+在客户端日志中搜索 `animation/texture fallback`，按资源路径、动作、骨骼和通道检查。单个无效通道退回原姿态，其他通道继续。无效的同名外部动作优先保留有效的内嵌动作。识别出名字但无法读取内容的动作可显示静止姿态。拼错的动作名仍然报错。模型结构、基本贴图、几何和容量限制继续严格校验。多次换包时，检查图集数与像素总量是否在停播并释放缓存后归零。
+
+自由模型可选的发光遮罩缺失、尺寸不符或 PNG 解码失败时，受影响的材质仍显示基础色。若动画帧设置无效，先检查 `frame_time` 和 `frame_order` 的值与类型。
+
+#### 完整 PBR 可行性研究 {#pbr-study}
+
+**结论**　可以做可选的材质适配。1.2.0 只绘制基础色和独立发光层。当前没有实现法线贴图、金属度、粗糙度、视差、环境反射或第三方光影联调。
+
+1. **材质转换**　Blockbench 的 MER 按红、绿、蓝分别表示金属度、发光、粗糙度。[Iris 的 PBR 说明](https://shaders.properties/current/how-to/pbr_standards/)区分不同材质标准，[LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) 对法线与镜面图的各通道另有编码。需要在导入时显式选择标准，转换粗糙度、反射和发光，区分金属与非金属，保留匹配的颜色空间。仅把 MER 改名为 `_s.png` 会读错通道。
+2. **绘制路径**　两版 `Vertices.texture` 都只提交位置、颜色、UV、叠色、光照和法线。法线贴图还需要切线空间，镜像 UV 要保留手性，退化 UV 要有回退，蒙皮后要更新切线或在着色器中重建。26.3 在提取帧后延迟提交，材质和纹理必须活到绘制结束。1.20.1 用即时缓冲，需要在切换材质或批次时正确绑定多张纹理。不能假定第三方光影能自动识别运行时生成的图集。
+3. **资源成本**　以 2048 × 2048 RGBA8 为例，每张约 16 MiB。基础色、法线、镜面三张合计约 48 MiB，完整 mipmap 约 64 MiB。换包时两代同时驻留可达到 128 MiB，另计 CPU 解码、动态帧和驱动开销。多张图必须使用相同的 UV 布局、时钟和释放时机，按总字节预算限制。
+4. **验证顺序**　建议先做一个静态模型的独立材质通道，再验证可选光影适配。用平面法线和倾斜法线、光滑与粗糙、金属与非金属作对照，分别检查日夜、镜像 UV、转动及弯曲后的高光。再测两版原版渲染、可用的光影加载器和明确支持目标标准的光影包。换包、切服、资源缺失或着色器编译失败都应能回到基础色和发光层。比较 1 个与 24 个实体的帧间隔 P95/P99、显存峰值及释放结果，再决定是否默认开放。
 
 ### 基岩模型的复杂度上限
 

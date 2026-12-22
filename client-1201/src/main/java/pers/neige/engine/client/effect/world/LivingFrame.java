@@ -54,6 +54,10 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
             val metrics = frame.metrics;
             val out = collector.getBuffer(frame.model.renderType());
             metrics.vertices = frame.model.drawModel(new Matrix4f(stack.last().pose()), out, frame.pose);
+            if (frame.model.emissive()) {
+                metrics.emissiveVertices = frame.model.drawModel(new Matrix4f(stack.last().pose()),
+                    collector.getBuffer(frame.model.emissionType()), frame.pose, true);
+            }
             metrics.layers = frame.pose.layers();
             metrics.frames++;
             metrics.time = frame.pose.time();

@@ -36,27 +36,37 @@ final class Geometry {
 
     int faceCount() { return tiles.size(); }
 
-    float @NonNull [] bake(@NonNull List<JsonObject> parts) throws IOException {
+    float @NonNull [] bake(@NonNull List<JsonObject> parts, @Nullable Skin skin) throws IOException {
         next = 0;
         for (val part : parts) {
             val origin = vector(part.get("origin"), 0);
             val rotation = vector(part.get("rotation"), 0).mul(RAD);
             val matrix = new Matrix4f().translate(origin).rotateZYX(rotation.z, rotation.y, rotation.x);
-            if ("mesh".equals(text(part, "type", "cube"))) mesh(part, matrix);
+            if ("mesh".equals(text(part, "type", "cube"))) mesh(part, matrix, skin);
             else cube(part, matrix.translate(-origin.x, -origin.y, -origin.z));
         }
         return Arrays.copyOf(data, next);
     }
 
-    void remap(float @NonNull [] buffer) {
-        if (sheet.images.size() == 1) return;
+    TextureSheet.Surface @Nullable [] remap(float @NonNull [] buffer) {
+        if (sheet.images.size() == 1 && !sheet.animated) return null;
+        TextureSheet.Surface[] surfaces = null;
+        val cache = new HashMap<TextureSheet.Tile, TextureSheet.Surface>();
         for (int i = 0; i < buffer.length; i += STRIDE) {
             val tile = tiles.get(first++);
+            if (tile.timeline != null || tile.emission != null) {
+                if (surfaces == null) surfaces = new TextureSheet.Surface[buffer.length / STRIDE];
+                val glow = tile.emission;
+                surfaces[i / STRIDE] = cache.computeIfAbsent(tile, k -> new TextureSheet.Surface(tile.timeline,
+                    (float) tile.frameHeight() / sheet.height, glow == null ? 0 : (float) (glow.x - tile.x) / sheet.width,
+                    glow == null ? 0 : (float) (glow.y - tile.y) / sheet.height, glow == null ? null : glow.timeline, glow != null));
+            }
             for (int j = i + 6; j < i + STRIDE; j += 5) {
                 buffer[j] = (tile.x + inside(buffer[j]) * tile.width) / sheet.width;
-                buffer[j+1] = (tile.y + inside(buffer[j+1]) * tile.height) / sheet.height;
+                buffer[j+1] = (tile.y + inside(buffer[j+1]) * tile.frameHeight()) / sheet.height;
             }
         }
+        return surfaces;
     }
 
     private static float inside(float uv) {
@@ -148,7 +158,7 @@ final class Geometry {
         return rect;
     }
 
-    private void mesh(@NonNull JsonObject part, @NonNull Matrix4f matrix) throws IOException {
+    private void mesh(@NonNull JsonObject part, @NonNull Matrix4f matrix, @Nullable Skin skin) throws IOException {
         val points = new HashMap<String, Vector3f>();
         for (val entry : part.getAsJsonObject("vertices").entrySet()) {
             if (points.size() >= 4 * maxCubes * 6) throw new IllegalArgumentException("excessive mesh vertices");
@@ -179,6 +189,7 @@ final class Geometry {
             begin(material, normal);
             val uv = face.getAsJsonObject("uv");
             for (int index : order) {
+                if (skin != null) skin.bind(part.get("uuid").getAsString(), ids[index], corners[index], next);
                 val pair = uv == null ? null : uv.getAsJsonArray(ids[index]);
                 if (pair == null && material.tile().png != null) throw new IllegalArgumentException("missing mesh UV");
                 vertex(corners[index], pair == null ? 0 : number(pair.get(0)), pair == null ? 0 : number(pair.get(1)), material);
