@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import pers.neige.engine.client.gui.render.UiTextureSpec;
 
 /** Adapt the shared GUI drawing operations to the immediate Forge renderer. */
 @RequiredArgsConstructor
@@ -26,6 +27,21 @@ public final class GuiGraphicsExtractor {
             net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(
                 graphics.getGraphics(), center, (int) ((y + bottom + entity.getBbHeight() * scale) / 2),
                 scale, center - mouseX, (y + bottom) * .5f - mouseY, entity);
+        } finally {
+            graphics.disableScissor();
+        }
+    }
+
+    /** Renders an entity with explicit foot baseline inside the clipped viewport. */
+    public static void entityAnchored(@NonNull GuiGraphicsExtractor graphics, int x, int y, int right, int bottom,
+                                      int footY, int scale, float mouseX, float mouseY,
+                                      net.minecraft.world.entity.@NonNull LivingEntity entity) {
+        int center = (x + right) / 2;
+        graphics.enableScissor(x, y, right, bottom);
+        try {
+            net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(
+                graphics.getGraphics(), center, footY, scale,
+                center - mouseX, (footY - entity.getBbHeight() * scale * 0.72F) - mouseY, entity);
         } finally {
             graphics.disableScissor();
         }
@@ -60,6 +76,15 @@ public final class GuiGraphicsExtractor {
         graphics.drawString(font, text, x, y, color, false);
     }
 
+    public void text(@NonNull Font font, @NonNull FormattedCharSequence text, float x, float y,
+                     int color, boolean shadow) {
+        graphics.drawString(font, text, x, y, color, shadow);
+    }
+
+    public void text(@NonNull Font font, @NonNull String text, float x, float y, int color, boolean shadow) {
+        graphics.drawString(font, text, x, y, color, shadow);
+    }
+
     public void centeredText(@NonNull Font font, @NonNull String text, int x, int y, int color) {
         graphics.drawCenteredString(font, text, x, y, color);
     }
@@ -79,8 +104,12 @@ public final class GuiGraphicsExtractor {
 
     public void blit(@NonNull ResourceLocation texture, int l, int t, int r, int b,
                      float u0, float u1, float v0, float v1) {
-        blit(texture, l, t, u0 * 4096, v0 * 4096, r - l, b - t,
-            Math.round((u1 - u0) * 4096), Math.round((v1 - v0) * 4096), 4096, 4096, -1);
+        blitTinted(texture, l, t, r - l, b - t, u0, v0, u1, v1, -1);
+    }
+
+    public void blitTinted(@NonNull ResourceLocation texture, float x, float y, float w, float h,
+                           float u0, float v0, float u1, float v1, int color) {
+        UiTextureSpec.blitTintedUv(this, texture, x, y, w, h, u0, v0, u1, v1, color, "normal");
     }
 
     public void blit(@NonNull ResourceLocation texture, int x, int y, float u, float v,
