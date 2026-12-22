@@ -79,6 +79,26 @@ score:
 - 每个组件只缓存最近一次排版。文字、字体、折行宽度或实际字形来源变化时重新计算。测宽和绘制使用同一组字形。更换资源后已打开的 HUD 会自动使用新字宽。
 - 带有非空 `image-replacements` 的标签按指定字体测量并绘制文字片段，图标保留独立宽高。图文混排、单行输入框和标题使用各自原有布局，仅支持切换字体。普通文字的 `align`、`wrap` 和 `clip` 不作用于这三条路径。
 
+## 1.20.1 浮点字号与 `sections.ui-text`
+
+1.20.1 客户端支持在标签、按钮、复选框组件上直接设置 `font-scale`（`0.25～4.0`），或在界面顶层 `sections.ui-text` 中统一配置默认字体/倍率/阴影，并按组件 ID 覆盖：
+
+```yaml
+sections:
+  ui-text:
+    default-font: "neigeengine:ui/score"
+    default-scale: 0.75
+    default-shadow: false
+    title-label:
+      font-scale: 1.1
+      valign: center
+      dx: 0
+      dy: 0.5
+```
+
+- 按组件可配置 `font`、`font-scale`（或 `scale`）、`shadow`、`valign`（`top` / `center` / `middle` / `bottom`）及浮点偏移 `dx` / `dy`。
+- 当组件使用非默认的自定义资源字体（如高 `oversample` 的 TrueType 字体）时，1.20.1 Forge 客户端会在刷新批次作用域内临时开启 `ForgeRenderTypes.enableTextTextureLinearFiltering` 进行线性抗锯齿绘制，随后还原原状态，不影响原版像素字体。
+
 ## 实测与边界
 
 ### TrueType 验收

@@ -25,6 +25,8 @@ Both 1.3.0 clients share [animation and skinning](effects.md#model-animation), [
 
 Forge 47.4.1 is the build baseline. If Forge 47.3.0 throws a `NoSuchMethodError` for `ResourceLocation.fromNamespaceAndPath` while initializing `WorldEffects`, update the client mod to 1.0.9 or later. No server configuration changes are needed. Both clients support local [Bedrock model limits](effects.md#bedrock-model-complexity-limits).
 
+The 1.20.1 client also adds opt-in declarative UI capabilities that stay backward compatible with existing configs and Forge 47.0+: [physical-pixel stage scaling, texture clipping/blending, frame-clock motion and transparent slots](gui-schema.md#8-1201-client-declarative-ui-extensions), [HUD anchoring and vanilla layer hiding](overlays.md#1201-client-hud-scaling-layer-hiding-and-rings), [zero-latency `client-sound`](action-reference.md#client-state) and [float font scaling with linear filtering](resource-fonts.md#1201-float-scaling-and-sectionsui-text).
+
 - Paper reuses server logic, configuration, NeigeItems actions and conditions with v1_20_R1 adapters for items, entities, chunks and mining. Resource and session delivery waits for channel registration.
 - Paper's plugin message limit is 32,766 bytes. Larger outbound messages use 24 KiB fragments reassembled by connection, sequence and offset. A complete engine message is limited to 1 MiB. The resource protocol chunks files first, so files can be larger.
 - Forge shares client logic and adapts events, rendering, input, cache mounting and networking. Both clients use YAML, Action, Nashorn, Evaluator and Node, and ship models, particles and example assets.

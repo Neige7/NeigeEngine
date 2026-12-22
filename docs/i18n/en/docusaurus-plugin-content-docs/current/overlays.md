@@ -107,6 +107,14 @@ Use `neigeengine:main`.
 
 In client `/state`, `neige-overlays` reports `renderable`, `projection`, `distance`, `scale`, `through-world`, `occluded` and `layer`. A projected panel must be in view and pass occlusion checks. Assert these independently of screenshots.
 
+## 1.20.1 client HUD scaling, layer hiding and rings
+
+On the 1.20.1 client, `hud` overlays share `sections.ui-motion`, `sections.ui-texture` and `sections.ui-text` (see [component schema](gui-schema.md) and [resource fonts](resource-fonts.md)), and add three declarative options:
+
+- **Physical-pixel anchoring and scaling**: Set `ne-hud-anchor` (`bottom-center`, `bottom-left`, `bottom-right`, `top-center`, `top-right`, `center`, `left`, `right`), `ne-hud-scale` (`fit-960x540`, `fit-<W>x<H>`, or a float multiplier) and `ne-hud-offset-x` / `ne-hud-offset-y` to keep HUD proportions consistent across resolutions and `guiScale` values.
+- **Hide vanilla HUD layers**: Set comma-separated `ne-hud-hide` with any of `player_health` (`health`), `armor_level` (`armor`), `food_level` (`food`), `air_level` (`air`), `experience_bar` (`exp` / `experience`), `hotbar`, `boss_event_progress` (`boss`) and `crosshair`. Layers are restored automatically when the overlay closes or the client disconnects.
+- **Procedural progress rings**: Set a `texture` component's `path` to `ring:<style>:<ratio>` (`<style>`: `norm`, `cyan`, `warn`, `dim`; `<ratio>`: number, `var:<key>`, or `motion:<channel>`) to draw a clockwise ring arc respecting `ui-texture` alpha.
+
 ## Boundaries
 
 Overlays share `GuiComponent` and `GuiComponentContext` with normal screens without taking focus or blocking movement. Local actions affect only instance variables, visibility, checked state and test events. Use server actions to change server state. A world GUI is a 2D projection. Use model or particle facilities for 3D content.

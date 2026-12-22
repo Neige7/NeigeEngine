@@ -54,6 +54,7 @@ Send through declared channels only. Recheck permission, count, price and invent
 | `client-translate: icon 12 -4` | Set X and Y offsets. Alias `client-move`. Repeated calls replace offsets |
 | `client-scale: icon 1.2 1.1` | Scale X and Y. Omit Y for uniform scale |
 | `client-rotate: icon 30`, `client-alpha: icon 0.5` | Degrees and opacity. Clear with `client-reset-transform: icon` |
+| `client-sound: ui/click 1.0 1.0 70` | 1.20.1 client zero-latency 2D UI sound: `<soundId> [volume=1.0] [pitch=1.0] [cooldownMs=0]`. Defaults to `neigeengine:` namespace and silently skips missing events. Scripts can call `client.playSound(id, volume, pitch, cooldownMs)` |
 | `client-close`, `client-record: marker` | Close screen or record a diagnostic event |
 | `map: toggle` | Also `show`, `hide`, `zoom 4`. Requires [map access](map.md) |
 | `delay: 20` | Wait 20 ticks, about a second. Discard callbacks on cancellation |

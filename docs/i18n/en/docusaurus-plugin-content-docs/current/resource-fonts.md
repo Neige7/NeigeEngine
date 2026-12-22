@@ -79,6 +79,26 @@ score:
 - Each component caches its latest layout. Text, font, wrap width or glyph source changes recalculate it. Measurement and drawing share glyphs, even after refreshing an open HUD.
 - Labels with `image-replacements` use the selected font for text runs and separate icon dimensions. Mixed labels, single-line inputs and titles retain their own layouts. Plain `align`, `wrap` and `clip` do not affect these paths.
 
+## 1.20.1 float scaling and `sections.ui-text`
+
+On the 1.20.1 client, labels, buttons and checkboxes accept a component-level `font-scale` (`0.25–4.0`) as well as top-level `sections.ui-text` defaults and per-component overrides:
+
+```yaml
+sections:
+  ui-text:
+    default-font: "neigeengine:ui/score"
+    default-scale: 0.75
+    default-shadow: false
+    title-label:
+      font-scale: 1.1
+      valign: center
+      dx: 0
+      dy: 0.5
+```
+
+- Per-component overrides support `font`, `font-scale` (or `scale`), `shadow`, `valign` (`top`, `center`, `middle`, `bottom`) and floating-point offsets `dx` / `dy`.
+- When rendering a non-default resource font (such as an oversampled TrueType font), the 1.20.1 Forge client flushes the text batch and temporarily enables `ForgeRenderTypes.enableTextTextureLinearFiltering`, then restores the previous state so vanilla bitmap fonts remain crisp.
+
 ## Tests and limits
 
 ### TrueType

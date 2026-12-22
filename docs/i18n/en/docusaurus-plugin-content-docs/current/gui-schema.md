@@ -177,6 +177,7 @@ The component key becomes `component` in client callbacks.
 | `height` | Integer Evaluator | `0` | Height |
 | `text` | String Evaluator | `""` | Label, button or input content |
 | `font` | String Evaluator | `minecraft:default` | [Resource font](resource-fonts.md) for labels, buttons, checkboxes and inputs with per-glyph fallback |
+| `font-scale` | Float string | `1.0` | Label, button and checkbox font scale on the 1.20.1 client (0.25–4.0); can also be configured via `sections.ui-text` |
 | `align` | String | Center for buttons, left otherwise | Horizontal alignment. Choose left, center or right |
 | `wrap` | Boolean | `false` | Wrap by glyph width |
 | `clip` | Boolean | `false` | Clip text to bounds |
@@ -540,7 +541,7 @@ client.setChecked("choice", true);
 client.record("client-click");
 ```
 
-Built-ins include `client-set-variable`, `client-set-checked`, `client-show`, `client-hide`, `client-toggle`, `client-record` and `client-close`.
+Built-ins include `client-set-variable`, `client-set-checked`, `client-show`, `client-hide`, `client-toggle`, `client-sound` (1.20.1 client), `client-record` and `client-close`.
 
 ### Button
 
@@ -580,6 +581,35 @@ guiManager.setVariable(player, "status", "clicked");
 
 For an active `GuiSession`, update the server map, send `update`, replace client variables, reevaluate labels and fields and record `gui-variable:<player>:<key>=<value>`. Without a session the update is ignored.
 
-## 8. Common mistakes
+## 8. 1.20.1 client declarative UI extensions
+
+On the 1.20.1 client, screens can opt into physical-pixel stage scaling, texture clipping and blend modes, frame-clock motion and transparent slot styling through variables and `sections` without breaking existing definitions:
+
+- **Adaptive stage scaling**: Set `ne-fit-screen: "true"` to scale the `width × height` virtual stage proportionally into the physical framebuffer, canceling integer `guiScale` distortion and inverting pointer coordinates. Root components whose ID starts with `bg-full-` span the full viewport. Entity previews accept `sections.ui-entity.foot-ratio` (default `0.94`, clamped to `0.5–1.15`) to anchor feet onto a baseline.
+- **Texture clipping and blending (`sections.ui-texture`)**: Per-component `alpha`, `tint` (RGB hex), `blend` (`normal`, `add`, `screen`), `clip` (`left`, `right`, `top`, `bottom`, `radial`), `progress` (constant, `var:<key>`, or `motion:<channel>`), `hide-when-zero`, `show-if` predicates and floating-point `dx`, `dy`, `exact-width`, `exact-height`. Also honors `client-alpha` transforms on texture and media components.
+- **Frame-clock motion (`sections.ui-motion`)**: Driven by `System.nanoTime()` at the real client frame rate. `channels` supports `smooth` interpolation, `trail` delayed one-way catch-up (with `.target`, `.delta`, `.delta-alpha`, `.delta-offset`, `.active` sub-properties) and `pulse` sine waves gated by `condition-var`. `components` supports `open`, `hover` and `leave` tweens, `trigger-by` hover targets and `hide-after`.
+- **Transparent custom slots (`ne-slot-frame: "transparent"` + `sections.ui-slots`)**: Configure `empty-texture`, `filled-texture`, `focus-texture`, `selected-texture`, `focus-duration-ms`, `selected-var`, prefix-matched `groups`, `hover-sound` / `click-sound` with cooldowns and `drop-on-outside: true` (uses vanilla outside-slot drop when `drop-command` is omitted, or runs the configured command). Setting a slot `identifier` to `player_held` renders a read-only preview of the player's currently selected main-hand item.
+
+```yaml
+variables:
+  ne-fit-screen: "true"
+  ne-slot-frame: "transparent"
+sections:
+  ui-motion:
+    channels:
+      hp-smooth: { type: smooth, source: hp-ratio, duration-ms: 160, easing: out-cubic }
+      hp-trail: { type: trail, source: hp-ratio, mode: decrease, delay-ms: 180, duration-ms: 650 }
+  ui-texture:
+    hp-bar: { clip: left, progress: "motion:hp-smooth" }
+    hp-loss: { clip: left, progress: "motion:hp-trail", show-if: "motion:hp-trail > motion:hp-smooth" }
+  ui-slots:
+    empty-texture: "neigeengine:textures/gui/slot_empty.png"
+    filled-texture: "neigeengine:textures/gui/slot_filled.png"
+    focus-texture: "neigeengine:textures/gui/slot_focus.png"
+    focus-duration-ms: 110
+    drop-on-outside: true
+```
+
+## 9. Common mistakes
 
 Check top-level indentation, components nested under `components`, valid NeigeItems action structures and item IDs present on the client. Unknown items appear empty. Close and reopen existing screens after reload.

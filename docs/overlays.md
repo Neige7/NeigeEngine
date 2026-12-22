@@ -108,6 +108,14 @@ Overlay 复用 `neigeengine:main` payload：
 
 客户端 `/state` 的 `neige-overlays` 会返回每个实例的 `renderable`、`projection`、`distance`、`scale`、`through-world`、`occluded` 和 `layer` 状态。世界 Overlay 只有在投影计算完成、目标位于当前视野内且未被遮挡时才会变为可渲染；这些字段也可用于自动化测试，不需要读取屏幕像素。
 
+## 1.20.1 客户端 HUD 缩放、图层隐藏与圆环
+
+1.20.1 客户端上的 `hud` Overlay 共享 `sections.ui-motion`、`sections.ui-texture` 和 `sections.ui-text` 能力（见[组件参考](gui-schema.md)与[资源字体](resource-fonts.md)），并额外支持以下声明式变量与语法：
+
+- **物理像素锚点缩放**：配置 `ne-hud-anchor`（`bottom-center`、`bottom-left`、`bottom-right`、`top-center`、`top-right`、`center`、`left`、`right` 等）、`ne-hud-scale`（如 `fit-960x540`、`fit-<W>x<H>` 或浮点倍率）及 `ne-hud-offset-x` / `ne-hud-offset-y`，使 HUD 在不同分辨率与 `guiScale` 下保持一致的视觉占比。
+- **隐藏原版 HUD 图层**：设置逗号分隔的 `ne-hud-hide` 变量，可选值包括 `player_health`（`health`）、`armor_level`（`armor`）、`food_level`（`food`）、`air_level`（`air`）、`experience_bar`（`exp` / `experience`）、`hotbar`、`boss_event_progress`（`boss`）和 `crosshair`。Overlay 关闭或断开连接时自动恢复原版图层。
+- **程序化圆环**：在 `texture` 组件中将 `path` 设为 `ring:<style>:<ratio>`（`<style>` 支持 `norm`、`cyan`、`warn`、`dim`；`<ratio>` 支持数值、`var:<key>` 或 `motion:<channel>`），客户端会直接绘制顺时针进度圆环，并叠加 `ui-texture` 的透明度。
+
 ## 设计边界
 
 - Overlay 不抢夺 Screen 焦点，不阻塞玩家移动和原版界面。

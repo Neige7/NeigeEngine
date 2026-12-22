@@ -54,6 +54,7 @@
 | `client-translate: icon 12 -4` | 写入 X、Y 位移。别名 `client-move`，再次调用设置新偏移 |
 | `client-scale: icon 1.2 1.1` | X、Y 缩放，省略第二个数时等比缩放 |
 | `client-rotate: icon 30`、`client-alpha: icon 0.5` | 旋转角度、透明度。`client-reset-transform: icon` 清除变换 |
+| `client-sound: ui/click 1.0 1.0 70` | 1.20.1 客户端本地 2D UI 播音，参数为 `<音效ID> [音量=1.0] [音高=1.0] [冷却ms=0]`；未写命名空间时默认 `neigeengine:`，缺失音效静默跳过。脚本可调用 `client.playSound(id, volume, pitch, cooldownMs)` |
 | `client-close`、`client-record: marker` | 关闭当前屏幕，或写入客户端诊断事件 |
 | `map: toggle` | 另有 `show`、`hide`、`zoom 4`。需先获得[地图授权](map.md) |
 | `delay: 20` | 延迟 20 刻，约一秒。会话或订阅取消后应丢弃旧回调 |

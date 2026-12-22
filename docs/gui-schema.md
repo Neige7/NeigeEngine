@@ -181,6 +181,7 @@ components:
 | `height` | 整数 Evaluator | `0` | 高度 |
 | `text` | 字符串 Evaluator | `""` | 标签、按钮或文本框内容 |
 | `font` | 字符串 Evaluator | `minecraft:default` | 标签、按钮、复选框和输入框的[资源字体](resource-fonts.md)，缺字逐字符回退 |
+| `font-scale` | 浮点字符串 | `1.0` | 1.20.1 客户端标签/按钮/复选框字号倍率（0.25～4.0），也可在 `sections.ui-text` 中批量配置 |
 | `align` | 字符串 | 按钮居中，其余靠左 | 水平对齐，可选 left、center、right |
 | `wrap` | 布尔 | `false` | 依照字形实际宽度折行 |
 | `clip` | 布尔 | `false` | 将文字裁剪在有效宽高内 |
@@ -552,7 +553,7 @@ client.setChecked("choice", true);
 client.record("client-click");
 ```
 
-客户端内置动作有 `client-set-variable`、`client-set-checked`、`client-show`、`client-hide`、`client-toggle`、`client-record` 和 `client-close`。
+客户端内置动作有 `client-set-variable`、`client-set-checked`、`client-show`、`client-hide`、`client-toggle`、`client-sound`（1.20.1 客户端）、`client-record` 和 `client-close`。
 
 ### 按钮
 
@@ -601,7 +602,36 @@ guiManager.setVariable(player, "status", "clicked");
 
 没有当前 GUI 会话时，更新会被忽略。
 
-## 8. 常见配置错误
+## 8. 1.20.1 客户端声明式 UI 增强段
+
+1.20.1 客户端支持在不破坏既有配置的前提下，通过变量和 `sections` 声明式启用物理像素舞台缩放、纹理进度裁切与混合模式、客户端帧时钟缓动及透明槽位样式：
+
+- **自适应舞台缩放**：设置变量 `ne-fit-screen: "true"` 后，客户端会按物理帧缓冲尺寸与 `width × height` 的等比倍率居中缩放整个舞台（逆抵消原版整数 `guiScale` 并反算指针坐标）。ID 以 `bg-full-` 开头的根组件按全视口尺寸铺底；实体组件可通过 `sections.ui-entity.foot-ratio`（默认 `0.94`，范围 `0.5～1.15`）指定脚底锚定位置。
+- **纹理渲染与 UV 裁切（`sections.ui-texture`）**：按组件 ID 配置 `alpha`、`tint`（RGB 十六进制）、`blend`（`normal` / `add` / `screen`）、`clip`（`left` / `right` / `top` / `bottom` / `radial`）、`progress`（支持常量、`var:<key>` 或 `motion:<channel>`）、`hide-when-zero`、`show-if` 条件表达式以及浮点偏移与尺寸 `dx` / `dy` / `exact-width` / `exact-height`。同时修复了纹理与媒体组件忽略 `client-alpha` 变换的问题。
+- **帧时钟动效（`sections.ui-motion`）**：基于 `System.nanoTime()` 以客户端真实帧率驱动。`channels` 支持 `smooth`（平滑插值）、`trail`（单向延迟滞留后追随，支持 `.target` / `.delta` / `.delta-alpha` / `.delta-offset` / `.active` 子属性）和 `pulse`（按 `condition-var` 启停的正弦呼吸）；`components` 支持 `open` / `hover` / `leave` 缓动、`trigger-by` 关联悬停源和 `hide-after`。
+- **透明自定义槽位（`ne-slot-frame: "transparent"` + `sections.ui-slots`）**：可声明 `empty-texture`、`filled-texture`、`focus-texture`、`selected-texture`、`focus-duration-ms`、`selected-var`、按组件 ID 前缀分组的 `groups`、`hover-sound` / `click-sound` 及冷却毫秒数；启用 `drop-on-outside: true` 时点击界面空白处可丢弃指针物品（未配置 `drop-command` 时走原版容器外丢弃协议，配置后执行对应指令）。将槽位 `identifier` 设为 `player_held` 可渲染只读的当前主手物品预览。
+
+```yaml
+variables:
+  ne-fit-screen: "true"
+  ne-slot-frame: "transparent"
+sections:
+  ui-motion:
+    channels:
+      hp-smooth: { type: smooth, source: hp-ratio, duration-ms: 160, easing: out-cubic }
+      hp-trail: { type: trail, source: hp-ratio, mode: decrease, delay-ms: 180, duration-ms: 650 }
+  ui-texture:
+    hp-bar: { clip: left, progress: "motion:hp-smooth" }
+    hp-loss: { clip: left, progress: "motion:hp-trail", show-if: "motion:hp-trail > motion:hp-smooth" }
+  ui-slots:
+    empty-texture: "neigeengine:textures/gui/slot_empty.png"
+    filled-texture: "neigeengine:textures/gui/slot_filled.png"
+    focus-texture: "neigeengine:textures/gui/slot_focus.png"
+    focus-duration-ms: 110
+    drop-on-outside: true
+```
+
+## 9. 常见配置错误
 
 - `title`、`width` 等顶层字段多缩进一级，导致整个 YAML 无法解析。
 - `components` 下的组件键没有缩进到 `components` 的子级。
