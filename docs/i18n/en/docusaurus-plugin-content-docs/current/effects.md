@@ -191,12 +191,15 @@ Bone `locators` accept three-value offsets or objects with `offset` and `rotatio
 
 ```json
 {
-  "particle_effects": {"0": {"effect": "tip-trail", "locator": "tip"}},
+  "particle_effects": {
+    "0": {"effect": "tip-trail", "locator": "tip"},
+    "0.2": {"effect": "sparks", "locator": "tip", "bind_to_actor": false}
+  },
   "sound_effects": {"0.15": {"effect": "chime", "locator": "tip"}}
 }
 ```
 
-`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle position and orientation use the same bone transform per frame. Event clips last 0.05–3600 seconds and support up to 128 events. Damage and item decisions stay on the server.
+`effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle emitters follow the locator by default. Set `"bind_to_actor": false` on a particle event to keep its emitter at the position and orientation where it fired, for example for impact dust. Without a locator this captures the model anchor. Switching the main clip or stopping the parent still clears its children. The flag does not change sounds. Event clips last 0.05–3600 seconds and support up to 128 events by default. Damage and item decisions stay on the server.
 
 ## Asset formats and limits
 
@@ -205,12 +208,41 @@ Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and refere
 | Format | Supported features | Example |
 | --- | --- | --- |
 | [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | First geometry, bone hierarchy, pivots, rotations, locators, cube origin, size, inflate, box UV and per-face UV with omitted faces or negative uv_size for flipping | [crystal.geo.json](../../../../../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
-| Skeletal animation | Positive animation_length, boolean loop, linear numeric or expression keys in seconds, pre/post, rotation, position and scale | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| Skeletal animation | Positive animation_length, boolean loop, keyframes in seconds, rotation, position and scale with numbers or [MoLang expressions](#model-molang) per axis | [crystal.animation.json](../../../../../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | Instant and steady emission, looping, point, sphere, disc, box, local space, motion, collision, size and tint curves and flipbooks | [sparks.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. [MoLang expressions](#model-molang) run in model animation keys, initialization and pre-animation scripts. Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
+For frame swaps, NeigeEngine also accepts `"visible": {"0": false, "0.2": true, "0.5": false}` or a fixed boolean on each animated bone. Bones start visible and switch at each timestamp. Hidden subtrees skip mesh drawing while locators and the animation clock continue to update.
 
-Each client supports 128 primary instances, including up to 16 additional scene instances. Animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+#### Bedrock keyframes {#bedrock-keyframes}
+
+Use this value for `bones.root.position`. X approaches 4 linearly during the first second. At exactly 1 second it jumps to 8 and holds until 2 seconds, then follows a Catmull-Rom curve from 12 to 16.
+
+```json
+{
+  "0": [0, 0, 0],
+  "1": {"pre": [4, 0, 0], "post": [8, 0, 0], "lerp_mode": "step"},
+  "2": {"post": [12, 0, 0], "lerp_mode": "catmullrom"},
+  "3": [16, 0, 0]
+}
+```
+
+The incoming segment targets `pre`. At the key and on the outgoing segment the value starts at `post`. If only one side is present, both use it. Both sides can use model expressions. Interpolation defaults to linear. A starting key with `lerp_mode` set to `step` holds until the next key. Otherwise `catmullrom` on either end selects a curve. The game reports an invalid bone channel and keeps the remaining channels.
+
+See [tip.particle.json](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json) for a directional point source. Particles support [bounded arithmetic](particles.md). Models also support [initialization and pre-animation scripts](#model-molang). Select assets dynamically with NeigeItems conditions or JS branches. Meshes and sorted keyframes are cached per preset. Refresh validates models, animations, locators and active children. Invalid particle groups release. On success, particles restart, models keep elapsed time and one-shot sounds do not replay.
+
+Each client supports 128 primary instances, including up to 16 additional scene instances. By default, animation children are capped at 32 overall and 16 per parent. Excess events are skipped. Each emitter supports up to 256 particles. Additional instances beyond 128 blocks from the camera skip drawing. [Mob replacements](living-models.md) follow vanilla entity visibility and revert to vanilla on invalid resources.
+
+### Bedrock animation event limits
+
+Set any of these **client JVM arguments** in the launcher and restart. Invalid values fall back to the corresponding default. Presets and resource packs cannot raise these limits.
+
+| Example argument | Scope | Accepted integers | Default |
+| --- | --- | --- | --- |
+| `-Dneigeengine.bedrock.maxAnimationEvents=256` | Particle and sound events per clip | 1–512 | 128 |
+| `-Dneigeengine.bedrock.maxParticleChildrenPerModel=32` | Simultaneous children per parent | 1–512 | 16 |
+| `-Dneigeengine.bedrock.maxParticleChildren=64` | Simultaneous animation children across the client | 1–1024 | 32 |
+
+Each array element at a timestamp counts separately. Strict parsing rejects clips above the event limit. The in-game loader warns, keeps bone animation and skips all particle and sound events in that clip. During playback both active limits apply. Particles and sounds share the counts, and only particles can use the extra slots. Higher limits can increase simulation and rendering costs, especially with many models or long-lived emitters.
 
 ### Blockbench
 
@@ -429,7 +461,7 @@ Travel between the Overworld and Nether on one backend without reloading. First 
 
 See the [Bedrock particle collision component](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/particlesreference/particlecomponents/minecraftparticle_motion_collision?view=minecraft-bedrock-stable). Add `minecraft:particle_motion_collision` under particle JSON `components`. Try [bounce](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/bounce.particle.json) and [expire on contact](../../../../../client-mod/src/main/resources/assets/neigeengine/particles/expire.particle.json). Omitting it or setting `enabled` to false keeps analytical motion without querying blocks.
 
-The client simulates individual particles at 20 steps per second against loaded block collision shapes and interpolates between steps. `collision_radius` is a box radius of 0–0.5 blocks. `coefficient_of_restitution` sets bounce speed, `collision_drag` slows on contact and `expire_on_contact` removes particles. Use finite nonnegative values. Initial and rebound speeds are capped at 80 blocks per second and acceleration magnitude at 160. At most four unseen ticks are simulated in a catch-up. Stale particles beyond that are dropped. This subset excludes MoLang, collision event scripts and collisions with entities.
+The client simulates individual particles at 20 steps per second against loaded block collision shapes and interpolates between steps. `collision_radius` is a box radius of 0–0.5 blocks. `coefficient_of_restitution` sets bounce speed, `collision_drag` slows on contact and `expire_on_contact` removes particles. Use finite nonnegative values. Initial and rebound speeds are capped at 80 blocks per second and acceleration magnitude at 160. At most four unseen ticks are simulated in a catch-up. Stale particles beyond that are dropped. Particles support only the [listed numeric operations](particles.md). Collision event scripts and collisions with entities are unsupported.
 
 ## Extension APIs
 

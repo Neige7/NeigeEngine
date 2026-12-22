@@ -187,12 +187,15 @@ change-animation:
 
 ```json
 {
-  "particle_effects": {"0": {"effect": "tip-trail", "locator": "tip"}},
+  "particle_effects": {
+    "0": {"effect": "tip-trail", "locator": "tip"},
+    "0.2": {"effect": "sparks", "locator": "tip", "bind_to_actor": false}
+  },
   "sound_effects": {"0.15": {"effect": "chime", "locator": "tip"}}
 }
 ```
 
-`effect` 必须引用同类型的公开预设，省略 `locator` 使用模型锚点。事件由客户端按游戏刻处理，时间零在播放和每次循环开始时执行。跨过多个时间点会依次补发，渲染多帧不会重复触发。声音位置每刻更新，粒子位置和朝向按帧使用同一骨骼变换。带事件的动作长度在 0.05 到 3600 秒之间，最多 128 个事件。事件只控制本地表现，伤害和物品操作仍由服务端裁定。
+`effect` 必须引用同类型的公开预设，省略 `locator` 使用模型锚点。事件由客户端按游戏刻处理，时间零在播放和每次循环开始时执行。跨过多个时间点会依次补发，渲染多帧不会重复触发。声音位置每刻更新，粒子默认随定位器移动和转向。在粒子事件中设置 `"bind_to_actor": false` 可让发射器保持触发时的世界位置和朝向，例如落地扬尘。省略定位器时使用当时的模型锚点。发射器仍受父实例管理，切换主动作或停止父实例时清理，声音不受此字段影响。带事件的动作长度在 0.05 到 3600 秒之间，默认最多 128 个事件。事件只控制本地表现，伤害和物品操作仍由服务端裁定。
 
 ## 资源格式与边界
 
@@ -201,12 +204,41 @@ change-animation:
 | 格式 | 当前支持 | 示例 |
 | --- | --- | --- |
 | [Bedrock geometry](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/visualreference/geometry.v1.12.0?view=minecraft-bedrock-stable) | 第一个几何体、父子骨骼、枢轴、旋转、定位器、立方体的 origin、size、inflate、盒式及逐面 UV。逐面可省略面或用负 uv_size 翻转 | [crystal.geo.json](../client-mod/src/main/resources/assets/neigeengine/models/crystal.geo.json) |
-| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的线性数值或表达式关键帧、pre/post、rotation、position 和 scale | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
+| 骨骼动画 | 正数 animation_length、布尔 loop、按秒排列的关键帧，rotation、position 和 scale 各轴可用数字或 [MoLang 表达式](#model-molang) | [crystal.animation.json](../client-mod/src/main/resources/assets/neigeengine/animations/crystal.animation.json) |
 | [Bedrock particle](particles.md) | 瞬发与稳态、循环、点球盘盒、局部空间、运动和碰撞、尺寸与着色曲线、序列帧 | [sparks.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/sparks.particle.json) |
 
-定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。[MoLang 表达式](#model-molang)用于模型动画和模型内的初始化及预处理脚本。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
+对于需要逐帧切换的模型，NeigeEngine 另支持在动作的各骨骼通道内写 `"visible": {"0": false, "0.2": true, "0.5": false}`。也可写固定布尔值。第一个时间点之前默认可见，到达时间点时立即切换。隐藏会跳过该骨骼及其子树的网格绘制，定位器和时间轴继续更新。
 
-每个客户端同时最多 128 个主实例，其中附加场景最多 16 个。合计 32 个动画子效果，每个主实例最多 16 个子效果。超出子效果额度会跳过新事件。每个发射器最多 256 个粒子。距离相机超过 128 方块的附加实例跳过绘制。[替换生物外观](living-models.md)使用原版生物的可见范围，资源失效时恢复原版外观。
+#### 基岩关键帧 {#bedrock-keyframes}
+
+下面是 `bones.root.position` 的值。第一秒线性移向 X = 4。恰好到第 1 秒时跳到 8，保持到第 2 秒再从 12 沿曲线移向 16。
+
+```json
+{
+  "0": [0, 0, 0],
+  "1": {"pre": [4, 0, 0], "post": [8, 0, 0], "lerp_mode": "step"},
+  "2": {"post": [12, 0, 0], "lerp_mode": "catmullrom"},
+  "3": [16, 0, 0]
+}
+```
+
+前一段以 `pre` 为目标，时间到点及之后使用 `post`。只填一侧时两侧共用它。两侧都可以用模型表达式。默认线性插值。起点的 `lerp_mode` 为 `step` 时保持到下一帧，否则只要区间任一端设为 `catmullrom` 就使用曲线。某个骨骼通道无效时，加载器记录警告并单独降级，其他有效通道继续播放。
+
+定向点源的写法见 [tip.particle.json](../client-mod/src/main/resources/assets/neigeengine/particles/tip.particle.json)。粒子只支持[受限数值表达式](particles.md)。模型还支持[初始化和动画前脚本](#model-molang)。动态选择资源用 NeigeItems 条件或 JS 分支。运行时按预设缓存网格和排序后的关键帧。资源重载会先核对模型、动作、定位器和活跃子效果。粒子所在组校验失败时释放，成功时粒子从头发射，模型保留时间进度，单次声音不会重新开始。
+
+每个客户端同时最多 128 个主实例，其中附加场景最多 16 个。默认合计 32 个动画子效果，每个主实例最多 16 个子效果。超出子效果额度会跳过新事件。每个发射器最多 256 个粒子。距离相机超过 128 方块的附加实例跳过绘制。[替换生物外观](living-models.md)使用原版生物的可见范围，资源失效时恢复原版外观。
+
+### 基岩动画事件上限
+
+在启动器的**客户端 JVM 参数**中按需添加选项，重启生效。无效值恢复该项默认值。服务端预设和资源包无法提高这些上限。
+
+| 参数示例 | 用途 | 允许的整数范围 | 默认值 |
+| --- | --- | --- | --- |
+| `-Dneigeengine.bedrock.maxAnimationEvents=256` | 单个动作的粒子与声音事件总数 | 1–512 | 128 |
+| `-Dneigeengine.bedrock.maxParticleChildrenPerModel=32` | 每个主实例的同时活动子效果 | 1–512 | 16 |
+| `-Dneigeengine.bedrock.maxParticleChildren=64` | 客户端同时活动的动画子效果合计 | 1–1024 | 32 |
+
+同一时间的数组按元素计数。事件总数超限时严格解析会拒绝该动作。游戏中的容错加载会发出警告，保留骨骼动画并跳过该动作的所有粒子与声音事件。播放时两个活动额度同时生效，声音与粒子共用额度，只有粒子能使用新增的名额。提高额度会增加模拟和渲染开销，尤其是很多模型同时播放或发射器持续时间较长时。
 
 ### Blockbench
 
@@ -425,7 +457,7 @@ total_emitter_count total_particle_count touch_only_affects_hotbar
 
 参考[基岩粒子碰撞组件](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/particlesreference/particlecomponents/minecraftparticle_motion_collision?view=minecraft-bedrock-stable)。在粒子 JSON 的 components 下设置 `minecraft:particle_motion_collision`。见[反弹示例](../client-mod/src/main/resources/assets/neigeengine/particles/bounce.particle.json)和[接触消失示例](../client-mod/src/main/resources/assets/neigeengine/particles/expire.particle.json)。没有该组件或 enabled 为 false 时沿用原有解析运动，不查询方块。
 
-启用后，客户端按每秒 20 步模拟独立粒子，使用已加载地形的方块碰撞形状，画面在两步之间插值。collision_radius 为包围盒半径，范围 0 到 0.5 格。coefficient_of_restitution 控制反弹速度，collision_drag 在接触时减速，expire_on_contact 可直接移除粒子。数值应为有限非负数。客户端限制初速和反弹后速度到每秒 80 格，限制加速度长度为 160。单次不会补算超过四刻的不可见历史，超出时舍弃过期粒子。该子集不执行 MoLang 或碰撞事件脚本，也不模拟与其他实体的碰撞。
+启用后，客户端按每秒 20 步模拟独立粒子，使用已加载地形的方块碰撞形状，画面在两步之间插值。collision_radius 为包围盒半径，范围 0 到 0.5 格。coefficient_of_restitution 控制反弹速度，collision_drag 在接触时减速，expire_on_contact 可直接移除粒子。数值应为有限非负数。客户端限制初速和反弹后速度到每秒 80 格，限制加速度长度为 160。单次不会补算超过四刻的不可见历史，超出时舍弃过期粒子。粒子只支持[列出的数值运算](particles.md)，不执行碰撞事件脚本，也不模拟与其他实体的碰撞。
 
 ## 扩展接口
 

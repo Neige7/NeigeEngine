@@ -4,6 +4,10 @@
 
 ## 选择子系统
 
+基岩动作的[分段关键帧](../../../../docs/effects.md#bedrock-keyframes)查 `client-mod:client.effect.AnimationClip#track` 和 `client-mod:client.effect.AnimationClip#visible`。逐个验证到点前的 `pre`、到点的 `post`、出段插值和仅出现在入帧的查询。隐藏骨骼及子树时定位器仍要更新。对照 `client-mod:client.effect.world.BedrockEventLimits#accepts`、`client-mod:client.effect.world.WorldEffects#attach` 与 `client-mod:client.effect.world.ParticleAnchor#capture`，检查同一刻两次触发的独立位置、跟随、父实例销毁和声音共享额度。动画事件总数超过解析上限时容错加载应保留骨骼、跳过整组事件。
+
+粒子表达式和轨迹查 `client-mod:client.effect.particle.ParticleMath`、`client-mod:client.effect.particle.ParticlePath#sample`、`client-mod:client.effect.particle.ParticleGradient` 与 `client-mod:client.effect.particle.ParticleFacing`。通过 `client-mod:client.effect.particle.BedrockParticles#locator` 对照模型单位和 `locator-block-units`。两版分别核对单粒寿命、渐变与朝向。对同路径的两个预设，检查换包、单停和全停后 `client-mod:client.effect.particle.ParticleTexture` 的引用及像素计数。
+
 两端的 [Blockbench 自由模型](../../../../docs/effects.md#blockbench) 由 `client-mod:client.effect.world.BedrockModel` 按 `geometry` 的 `.bbmodel` 后缀分派。先核对 `meta.model_format=free` 和 4.x/5.x 版本，再查 `client-mod:client.effect.world.blockbench.BlockbenchProject` 的层级、`client-mod:client.effect.world.blockbench.Geometry` 的网格与 UV、`client-mod:client.effect.world.blockbench.TextureSheet` 的贴图资源、`client-mod:client.effect.world.blockbench.Animations` 的 UUID 与关键帧。4.x 的动画位移 X、旋转 X/Y 需换向，5.x 的组定义与层级分离。禁止执行工程脚本或读取作者电脑路径。
 
 对照 [1.2 动画与材质](../../../../docs/effects.md#model-animation) 和同目录的 `aurora.bbmodel`。四元数采样查 `client-mod:client.effect.AnimationClip`，全局旋转、分层与定位器查 `client-mod:client.effect.world.ModelTransforms`。检查静态绑定及每顶点最高四权重归一化时读 `client-mod:client.effect.world.blockbench.Skin`。用静态原姿态、不同父旋转、跨 180°、重复顶点和无权重顶点作对照。

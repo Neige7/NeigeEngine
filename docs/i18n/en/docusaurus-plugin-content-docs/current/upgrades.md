@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.4.0](../../../../../server-plugin/src/main/resources/migrations/1.4.0.md)** adds [split Bedrock keyframes](effects.md#bedrock-keyframes), bone visibility and [particle channels](particles.md). No manual migration is required. An upgrade from 1.3.0 prints a notice without creating a directory. At the exact timestamp a split key now uses `post`. Update clients and check clip transitions, locator motion and resource reloads. Locator offsets still default to model units.
+
 **[1.3.0](../../../../../server-plugin/src/main/resources/migrations/1.3.0.md)** adds optional [shader materials](effects.md#pbr-study) and [model expressions](effects.md#model-molang). No manual migration is required. An upgrade from 1.2.0 prints a notice without creating a directory. After updating clients, check previously ignored animations, normal direction and resource reloads. Players install shader mods separately.
 
 **[1.2.0](../../../../../server-plugin/src/main/resources/migrations/1.2.0.md)** adds [model animation and materials](effects.md#model-animation). No manual migration is required. Update the client mods and check existing vertical strips, `_e.png` siblings and model expressions. An upgrade from 1.1.0 prints a notice without creating a migration directory.

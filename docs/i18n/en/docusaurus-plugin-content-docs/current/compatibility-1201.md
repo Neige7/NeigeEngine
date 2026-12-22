@@ -19,6 +19,8 @@ Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and messa
 
 ## Support on 1.20.1
 
+Both 1.4.0 clients share [Bedrock keyframes](effects.md#bedrock-keyframes), visibility, particle events and [particle expressions](particles.md). Test attached and detached particles on the same locator. Check textures after a pack reload and confirm both kinds disappear when their parent stops. Update the clients to see these changes.
+
 Both 1.3.0 clients share [animation and skinning](effects.md#model-animation), [MoLang expressions](effects.md#model-molang) and material conversion. Preserve `_e.png` and grouped textures when copying resources. Optional [LabPBR shaders](effects.md#pbr-study) use Iris or Oculus. Verify both clients because available actor data and rendering backends differ.
 
 Forge 47.4.1 is the build baseline. If Forge 47.3.0 throws a `NoSuchMethodError` for `ResourceLocation.fromNamespaceAndPath` while initializing `WorldEffects`, update the client mod to 1.0.9 or later. No server configuration changes are needed. Both clients support local [Bedrock model limits](effects.md#bedrock-model-complexity-limits).

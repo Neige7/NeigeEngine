@@ -1,6 +1,6 @@
 # 基岩粒子
 
-点亮一圈粒子需要两份数据。服务端的 `particles/` 定义 ID 和播放方式，客户端资源包中的 JSON 描述发射、运动和外观。支持的基岩数据字段见下表。文件不能执行 MoLang 或任意第三方脚本。
+点亮一圈粒子需要两份数据。服务端的 `particles/` 定义 ID 和播放方式，客户端资源包中的 JSON 描述发射、运动和外观。支持的基岩数据字段见下表。部分字段可用下方列出的数值表达式。客户端不执行脚本。
 
 ![Forge 1.20.1 的环形发射器](./images/forge-particles.png)
 
@@ -48,7 +48,7 @@ rain:
 | 空间 | `emitter_local_space.position` 决定是否跟随平移。`rotation` 决定是否跟随实体偏航或骨骼旋转。`velocity` 在已有前次采样时继承发射器速度。省略整个组件时，普通粒子沿用局部空间，碰撞粒子沿用世界空间。碰撞粒子只在发射时取初始方向，此后可跟随平移 |
 | 运动 | `particle_initial_speed` 支持标量或速度向量。`particle_initial_spin` 支持 `rotation` 和 `rotation_rate`。`particle_motion_dynamic` 支持 `linear_acceleration` 和 `linear_drag_coefficient`。初速上限 80，加速度长度上限 160，阻力范围 0 到 100。`particle_lifetime_expression.max_lifetime` 在 0 到 120 秒之间且大于 0 |
 | 碰撞 | [反弹](../client-mod/src/main/resources/assets/neigeengine/particles/bounce.particle.json) 与 [触地消失](../client-mod/src/main/resources/assets/neigeengine/particles/expire.particle.json) 使用 `particle_motion_collision`。只处理已加载方块的碰撞形状，不查询未知区块或实体碰撞。见[碰撞字段](effects.md#地形碰撞) |
-| 外观 | `particle_appearance_billboard.size` 两个值是面片半宽和半高，分别限制在 0 到 16。面片朝向相机。`particle_appearance_tinting.color` 读取 RGBA 四通道，各限制在 0 到 1。尺寸和各通道均可填数值或曲线名 |
+| 外观 | `particle_appearance_billboard.size` 两个值是面片半宽和半高，分别限制在 0 到 16。朝向由 `facing_camera_mode` 指定，默认 `rotate_xyz`。`particle_appearance_tinting.color` 支持 0 到 1 的 RGBA 四通道、十六进制颜色和渐变。尺寸和各通道均可填数值、曲线名或受限表达式 |
 | 贴图 | 默认读取 `description.basic_render_parameters.texture`，可用预设 `texture` 覆盖。省略命名空间时用 `neigeengine`，缺少 `.png` 后缀时自动补上。贴图整张使用，或在 billboard 的 `uv` 指定 `texture_width`、`texture_height` 与像素坐标 `uv`、`uv_size` |
 | 序列帧 | `uv.flipbook` 指定 `base_UV`、`size_UV`、`step_UV` 两维像素向量、`max_frame` 帧数（1 到 256）、`frames_per_second`（大于 0，至多 120）和 `loop`。`stretch_to_lifetime` 为真时按粒子寿命完整播放一次。越界帧会拒绝加载 |
 
@@ -58,9 +58,28 @@ rain:
 
 ## 性能和释放
 
-每份 JSON 最多 128 KiB，单张 PNG 最多 1 MiB 且两边各不超过 512 像素。每个客户端的动态粒子贴图最多 48 个标识、合计 2,097,152 像素，相同预设的活跃实例共享。路径错误、文件丢失或超预算时使用原版 `glow` 整张贴图。缺失或解析失败的 JSON 无法创建实例，错误保存在 `neige-effects.error`。资源刷新会重新读取粒子，保留挂载与预设到期时间，从第一帧重新发射。包含解析失败粒子的活跃组会停止。
+每份 JSON 最多 128 KiB，单张 PNG 最多 1 MiB 且两边各不超过 512 像素。每个客户端的动态粒子贴图最多 48 个标识、合计 2,097,152 像素。不同预设使用相同路径时只计一次。路径错误、文件丢失或超预算时使用原版 `glow` 整张贴图。缺失或解析失败的 JSON 无法创建实例，错误保存在 `neige-effects.error`。资源刷新会重新读取粒子，保留挂载与预设到期时间，从第一帧重新发射。包含解析失败粒子的活跃组会停止。
 
 每个发射器保留最近 256 个粒子，开启碰撞后上限 64。局部空间普通粒子可直接按年龄推算位置。碰撞按每秒 20 步计算，在两步之间插值，每帧所有发射器合计最多 512 步，单粒子最多补四步，超出或穿过未加载区块时丢弃。距相机超过 128 格的发射器跳过绘制和碰撞。手动停止、实例到期、所属实体消失、隐形或断线时释放引用，最后一个引用结束时释放动态贴图。允许实体生成包最多迟到 20 刻。
+
+## 数值表达式和轨迹
+
+例如在 `components` 中加入下列轨迹，粒子相对发射器每秒转一圈。参数运动与动态运动、碰撞互斥。
+
+```json
+{
+  "minecraft:particle_motion_parametric": {
+    "relative_position": ["math.cos(360*v.particle_age)", 0, "math.sin(360*v.particle_age)"],
+    "rotation": "90*v.particle_age"
+  }
+}
+```
+
+- `relative_position` 每轴限制在 ±128。可选 `direction` 是方向向量，`rotation` 使用角度。预设加 `locator-block-units: true` 时，定位器上的位移与速度按方块计算，保留模型倍率。默认沿用模型像素单位。
+- 标量支持四则运算、括号、`math.sin`、`cos`、`abs`、`floor`、`min`、`max`、`pow`、`mod`、`clamp`、`lerp` 和 `random`，函数均带 `math.` 前缀。三角函数用度。可用 `v.particle_age`、`v.particle_lifetime`、`v.emitter_age` 和 `v.particle_random_1` 至 `v.particle_random_4`，也可将 `v.` 写成 `variable.`。
+- 寿命、初速度、初始旋转、角速度、发射方向和加速度按粒子槽预计算。随机量随槽复用。尺寸、颜色、轨迹和 UV 原点按帧采样。每条表达式最多 512 个字符、96 个项、16 层嵌套。只接受列出的数值语法，不支持赋值、语句或任意函数。除零和最终非有限值返回零。
+- 颜色可用 RGBA 数组、`#RRGGBB`、`#AARRGGBB` 或带 `interpolant` 和 `gradient` 的对象。最多 64 个渐变色标，按 0 到 1 排列。相同路径的活动纹理共享显存，重载后读取新资源。
+- 朝向支持 `rotate_xyz`、`rotate_y`、`lookat_xyz`、`lookat_y` 和 `lookat_direction`。最后一种沿速度或自定义方向在相机平面的投影对齐贴图横轴。
 
 ## 验证入口
 

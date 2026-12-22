@@ -98,8 +98,10 @@ class AdvancedModelTest {
         val output = new Vector3f();
         bone.position().sample(.5f, output);
         assertEquals(new Vector3f(1.25f, 2, 3), output);
+        bone.position().sample(Math.nextDown(1f), output);
+        assertTrue(output.equals(new Vector3f(2, 3, 4), 1e-6f));
         bone.position().sample(1, output);
-        assertEquals(new Vector3f(2, 3, 4), output);
+        assertEquals(new Vector3f(8, 9, 10), output);
         bone.position().sample(1.5f, output);
         assertEquals(new Vector3f(8, 9, 10), output);
         bone.scale().sample(0, output);

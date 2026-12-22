@@ -266,6 +266,8 @@ public final class BedrockModel implements EffectAsset {
                     dynamic = true;
                     for (val key : keys) if (key != null)
                         for (val expression : key) if (expression != null) inputs.addAll(expression.inputs());
+                    if (axis.incoming() != null) for (val key : axis.incoming()) if (key != null && key.axes() != null)
+                        for (val expression : key.axes()) if (expression != null) inputs.addAll(expression.inputs());
                 }
             }
             if (!clip.cues().isEmpty()) {
@@ -430,6 +432,7 @@ public final class BedrockModel implements EffectAsset {
         for (val bone : bones) {
             if (pose.hidden().contains(bone.name)) continue;
             val sample = pose.at(bone.name, inherited);
+            if (sample.clip() != null && !sample.clip().visible(bone.name, sample.time())) continue;
             matrix.pushMatrix();
             transforms.joint(matrix, bone.name, bone.pivot, bone.rotation, sample, context, depth, global);
             if (inverse != null && context != null && context.needsBone(bone.name))

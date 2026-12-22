@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.4.0](../server-plugin/src/main/resources/migrations/1.4.0.md)** 增加[基岩关键帧](effects.md#bedrock-keyframes)、骨骼显隐和[粒子通道](particles.md)。无需手动迁移，从 1.3.0 升级只提示，不创建迁移目录。关键帧到点即取 `post`。更新客户端后复核动作切换、定位器跟随和换包效果，原有粒子预设默认仍使用模型单位。
+
 **[1.3.0](../server-plugin/src/main/resources/migrations/1.3.0.md)** 增加[光影材质](effects.md#pbr-study)和[模型表达式](effects.md#model-molang)。无需手动迁移，从 1.2.0 升级只提示，不创建迁移目录。更新客户端后检查原先未识别的动画、法线方向和换包结果。光影组件由玩家按需安装。
 
 **[1.2.0](../server-plugin/src/main/resources/migrations/1.2.0.md)** 增加[模型动画与材质](effects.md#model-animation)。无需手动迁移。先更新玩家 Mod，再检查已有竖排贴图、同名 `_e.png` 和模型表达式。仅跨越本版本时控制台提示一次，不生成迁移目录。
