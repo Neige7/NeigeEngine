@@ -60,7 +60,9 @@
 
 ## GitHub 自动构建
 
-将提交推送到 `main` 后，[Release 工作流](.github/workflows/release.yml)会准备游戏编译库，用项目 Wrapper 执行 `buildBoth`。测试通过后，GitHub Release 提供两套插件和 Mod、共用的 Velocity 插件及独立的 MySQLSaferModified 前置。对应关系见[安装包对照表](docs/compatibility-1201.md)。
+推送到 `main` 时，如果所有改动都在根目录的 `README.md`、`README.en.md`、`docs/` 或 `.agents/skills/` 中，Pages 照常更新文档，跳过引擎构建和发布。
+
+只要同一次推送还改动了其他文件，[Release 工作流](.github/workflows/release.yml)就会准备游戏编译库，用项目 Wrapper 执行 `buildBoth`。测试通过后，GitHub Release 提供两套插件和 Mod、共用的 Velocity 插件及独立的 MySQLSaferModified 前置。对应关系见[安装包对照表](docs/compatibility-1201.md)。
 
 正式发布前请更新 `gradle.properties` 的 `version`。每个版本首次发布使用版本号作为标签，例如 `1.0.0`。同一版本的其他提交以 `1.0.0-build.<提交号>` 预发布，不覆盖正式版。重复运行已发布的提交会跳过发布。
 

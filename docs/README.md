@@ -25,6 +25,8 @@ MSYS2_ENV_CONV_EXCL=DOCS_BASE_URL DOCS_URL=https://neige7.github.io DOCS_BASE_UR
 
 ## GitHub Pages
 
+只改中英文 README、文档站或 Skill 时，推送到 `main` 仍会更新 Pages，无需升级引擎版本。[自动构建规则](../README.md#github-自动构建)列出了跳过 Release 的路径。
+
 1. 将 `main` 推送到 GitHub。等待 [NeigeEngine Pages](../.github/workflows/pages.yml) 成功，它会创建或更新独立的 `gh-pages` 分支。也可以把已有的本地 `gh-pages` 一起推送。
 2. 在仓库 **Settings → Pages → Build and deployment** 中选择 **Deploy from a branch**，分支选 `gh-pages`，目录选 `/(root)`，保存。站点地址以该页面显示的链接为准。
 3. 后续只需修改 `main` 中的文档、配置或资源。工作流用 Node.js 24 构建，按仓库所有者和名称计算网址，将静态文件及 `.nojekyll` 写到分支根目录，并请求 GitHub Pages 发布。不要在 `gh-pages` 手改生成文件。

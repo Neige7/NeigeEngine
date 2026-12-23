@@ -10,6 +10,7 @@
 - 文档导航栏和浏览器标签页共用 `docs/docusaurus.config.js` 的 `siteIcon`。替换 `docs/static/img/neige-engine.jpg` 后，检查子路径下两处图标都能加载，导航栏的缩放没有裁掉标志。
 - 文档导航栏与首页的 GitHub 入口共用 `docs/docusaurus.config.js` 中的 `repositoryUrl`。检查两种语言都直达 [NeigeEngine 仓库](https://github.com/Neige7/NeigeEngine)，安装页的下载链接仍指向 Releases。
 - 赞助致谢同步更新 `README.md`、`README.en.md` 和 `docs/src/pages/index.js` 中两种语言共用的 `sponsors` 名单。保留赞助者原名，核对每笔人民币金额，确认中英文 README 和文档首页的赞助链接都指向 [Neige 的爱发电主页](https://ifdian.net/a/Neige)。
+- 核对 [Release 工作流](../../../../.github/workflows/release.yml) 的路径过滤时，分别检查纯文档推送和混合推送。前者只更新 [Pages](../../../../.github/workflows/pages.yml)，后者仍要构建和发布引擎。服务端随包迁移指导也要触发发布，不要忽略所有 Markdown 文件。
 - 技能有新引用时运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py`。脚本只校验引用能定位、目录和手册覆盖，不能判断用法、重载签名和业务语义。
 
 ## 实机验证

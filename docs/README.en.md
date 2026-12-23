@@ -25,6 +25,8 @@ Publish the contents of `build/` together. Allow revalidation of HTML and search
 
 ## GitHub Pages
 
+Pushes to `main` that only update the READMEs, documentation site or skill still publish Pages. No engine version bump is needed. See [GitHub Actions](../README.en.md#github-actions) for the paths that skip the release workflow.
+
 1. Push `main` and wait for [NeigeEngine Pages](../.github/workflows/pages.yml) to create or update the separate `gh-pages` branch. You can also push an existing local `gh-pages` branch.
 2. In **Settings → Pages → Build and deployment** choose **Deploy from a branch**, select `gh-pages` and `/(root)`, then save. Use the address shown there.
 3. Make later changes on `main`. The workflow uses Node.js 24 and derives URLs from the repository owner and name. It publishes static files and `.nojekyll` at the branch root and requests a Pages build. Leave generated files on `gh-pages` to the workflow.

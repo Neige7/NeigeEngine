@@ -3,6 +3,12 @@ name: NeigeEngine Release
 on:
   push:
     branches: [main]
+    # 仅更新说明、文档站或 Skill 时跳过发版。插件内的迁移指导仍需打包。
+    paths-ignore:
+      - 'README.md'
+      - 'README.en.md'
+      - 'docs/**'
+      - '.agents/skills/**'
   workflow_dispatch:
 
 permissions:

@@ -60,7 +60,9 @@ If you find NeigeEngine useful, you can [support Neige on Afdian](https://ifdian
 
 ## GitHub Actions
 
-Pushing to `main` runs the [release workflow](.github/workflows/release.yml). It prepares game libraries and runs `buildBoth` with the Wrapper. After tests pass, the release includes both plugin and mod pairs, the shared Velocity plugin and a separate MySQLSaferModified JAR.
+If a push to `main` only changes the root `README.md`, `README.en.md`, or files under `docs/` or `.agents/skills/`, Pages still updates the site and GitHub Actions skips the engine build and release.
+
+If the push changes any other file, the [release workflow](.github/workflows/release.yml) prepares game libraries and runs `buildBoth` with the Wrapper. After tests pass, the release includes both plugin and mod pairs, the shared Velocity plugin and a separate MySQLSaferModified JAR.
 
 Update `version` in `gradle.properties` before a release. The first build of a version uses the version as its tag, for example `1.0.0`. Later commits for that version get prerelease tags like `1.0.0-build.<commit>`. Rerunning an already published commit skips publication.
 
