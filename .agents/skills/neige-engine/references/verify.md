@@ -9,7 +9,7 @@
 - 文档在 `docs/`。读 `docs/README.md`、`docs/sidebars.js`、`docs/scripts/catalog.js` 与 `docs/scripts/samples.js`。默认中文正文与 `docs/i18n/en/docusaurus-plugin-content-docs/current/` 下同名英文页一起更新。迁移原文取打包源文件，译文放 `docs/i18n/en/migrations/`。新增页面入侧栏，同步导航和首页词条。仓库介绍同时更新 `README.md` 与 `README.en.md`。用 Node.js 22 或以上执行 `npm ci`、`npm run build`，再从本机静态服务检查语言切换、双语搜索、锚点、手机布局和子路径。
 - 文档导航栏和浏览器标签页共用 `docs/docusaurus.config.js` 的 `siteIcon`。替换 `docs/static/img/neige-engine.jpg` 后，检查子路径下两处图标都能加载，导航栏的缩放没有裁掉标志。
 - 文档导航栏与首页的 GitHub 入口共用 `docs/docusaurus.config.js` 中的 `repositoryUrl`。检查两种语言都直达 [NeigeEngine 仓库](https://github.com/Neige7/NeigeEngine)，安装页的下载链接仍指向 Releases。
-- 赞助致谢同步更新 `README.md`、`README.en.md` 和 `docs/src/pages/index.js` 中两种语言共用的 `sponsors` 名单。同一位赞助者追加赞助时，在原条目上累加金额，保留原名和顺序。构建后对照两份 README 和中英文首页的 `#sponsors` 区域，逐项核对赞助者原名、顺序和人民币金额，确认四处赞助链接都指向 [Neige 的爱发电主页](https://ifdian.net/a/Neige)。
+- 赞助致谢同步更新 `README.md`、`README.en.md` 和 `docs/src/pages/index.js` 中两种语言共用的 `sponsors` 名单。同一位赞助者追加赞助时，在原条目上累加金额。新增或更新后按累计赞助金额从高到低排列，同额保留原有相对顺序。昵称原样保留，纯数字昵称也使用字符串。构建后对照两份 README 和中英文首页的 `#sponsors` 区域，逐项核对赞助者原名、顺序和人民币金额，确认四处赞助链接都指向 [Neige 的爱发电主页](https://ifdian.net/a/Neige)。
 - 核对 [Release 工作流](../../../../.github/workflows/release.yml) 的路径过滤时，分别检查纯文档推送和混合推送。前者只更新 [Pages](../../../../.github/workflows/pages.yml)，后者仍要构建和发布引擎。服务端随包迁移指导也要触发发布，不要忽略所有 Markdown 文件。
 - 技能有新引用时运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py`。脚本只校验引用能定位、目录和手册覆盖，不能判断用法、重载签名和业务语义。
 

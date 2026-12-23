@@ -50,6 +50,7 @@ Thank you for supporting NeigeEngine. Your donations help us develop and maintai
 | Sponsor | Contribution |
 | --- | ---: |
 | ki | CNY 2200 |
+| 11 | CNY 500 |
 | 今夕 | CNY 100 |
 | 扎啤奶蛙 | CNY 100 |
 | 云 | CNY 100 |
