@@ -21,6 +21,8 @@
 
 Forge 47.4.1 是构建基线。使用 47.3.0 时，如果启动日志在 `WorldEffects` 初始化处报 `ResourceLocation.fromNamespaceAndPath` 的 `NoSuchMethodError`，请把客户端 Mod 更新到 1.0.9 或更高版本。无需修改服务端配置。两个客户端都支持在本机调整[基岩模型上限](effects.md#基岩模型的复杂度上限)。
 
+从 1.5.0 起，26.3 和 1.20.1 共用[自适应界面、纹理裁切、动效和透明槽位](gui-schema.md#ui-stage)、[HUD 锚点和图层控制](overlays.md#ui-hud)、[本地音效](action-reference.md#客户端本地状态)及[浮点字号](resource-fonts.md#ui-text)。配置相同，字体采样和绘制接口由各自的客户端实现。
+
 - 插件复用主线服务端、配置加载、NeigeItems 动作和条件，单独适配 Paper v1_20_R1 的物品、实体、区块和挖掘接口。连接时等客户端注册消息通道，再下发资源和会话信息。
 - Paper 1.20.1 的插件消息上限为 32766 字节。超过上限的下行消息以 24 KiB 分片，按连接、序号和偏移重组。单条完整引擎消息仍以 1 MiB 为上限。资源文件由资源协议先分块，允许大于单条消息。
 - Forge 复用主线客户端代码。加载器事件、绘制、输入、缓存挂载和网络收发有各自的适配层。玩家使用同一套 YAML、Action、Nashorn、Evaluator 和 Node。两个客户端均随包携带内置模型、粒子和示例素材。

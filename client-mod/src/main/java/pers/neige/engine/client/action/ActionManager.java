@@ -20,6 +20,7 @@ import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.Minecraft;
 import pers.neige.engine.client.gui.ClientGuiSession;
+import pers.neige.engine.client.gui.sound.ClientUiSound;
 import pers.neige.engine.client.evaluator.EvaluationContext;
 import pers.neige.engine.client.evaluator.EvaluatorFactory;
 import pers.neige.engine.client.action.impl.*;
@@ -368,6 +369,10 @@ public final class ActionManager {
         registerSync("client-reset-transform", (context, content) -> {
             if (content.isBlank()) return ActionResult.STOP;
             context.client().resetTransform(content.trim());
+            return ActionResult.SUCCESS;
+        });
+        registerSync("client-sound", (context, content) -> {
+            ClientUiSound.playFromArgs(content);
             return ActionResult.SUCCESS;
         });
         registerSync("client-close", (context, content) -> { context.client().close(); return ActionResult.SUCCESS; });

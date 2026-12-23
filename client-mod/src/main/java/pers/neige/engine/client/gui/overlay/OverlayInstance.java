@@ -1,14 +1,18 @@
 package pers.neige.engine.client.gui.overlay;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import pers.neige.engine.client.gui.render.UiDraw;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -38,6 +42,11 @@ import pers.neige.engine.client.gui.component.GuiBounds;
 import pers.neige.engine.client.gui.component.GuiComponent;
 import pers.neige.engine.client.gui.component.GuiComponentContext;
 import pers.neige.engine.client.gui.component.GuiComponentFactory;
+import pers.neige.engine.client.gui.component.UiSlotStyle;
+import pers.neige.engine.client.gui.motion.UiMotionEngine;
+import pers.neige.engine.client.gui.render.UiRenderContext;
+import pers.neige.engine.client.gui.render.UiStageScaler;
+import pers.neige.engine.client.gui.render.UiTextureSpec;
 import pers.neige.engine.client.media.MediaManager;
 import pers.neige.engine.common.gui.GuiComponentData;
 import pers.neige.engine.common.gui.GuiData;
@@ -47,7 +56,57 @@ import pers.neige.engine.common.nbt.NbtCompound;
 
 /** One HUD or entity/world-bound GUI instance. */
 @Getter
-public final class OverlayInstance implements GuiComponentContext, ClientGuiSession {
+public final class OverlayInstance implements GuiComponentContext, ClientGuiSession, UiRenderContext {
+    private static final @NonNull Map<String, Set<Identifier>> HIDDEN_BY_OVERLAY = new ConcurrentHashMap<>();
+    private static final @NonNull Set<Identifier> ACTIVE_HIDDEN = ConcurrentHashMap.newKeySet();
+
+    public static boolean isVanillaLayerHidden(@NonNull Identifier id) {
+        return ACTIVE_HIDDEN.contains(id);
+    }
+
+    public static void clearHiddenLayers() {
+        HIDDEN_BY_OVERLAY.clear();
+        ACTIVE_HIDDEN.clear();
+    }
+
+    private static void rebuildActiveHidden() {
+        ACTIVE_HIDDEN.clear();
+        for (Set<Identifier> set : HIDDEN_BY_OVERLAY.values()) {
+            ACTIVE_HIDDEN.addAll(set);
+        }
+    }
+
+    private @NonNull String hiddenLayerKey() {
+        return guiId + ":" + sessionId;
+    }
+
+    private void syncHiddenLayers() {
+        if (!opened) return;
+        if (!"hud".equals(overlayType)) return;
+        String layerKey = hiddenLayerKey();
+        String spec = resolveClientValue("ne-hud-hide");
+        if (spec == null || spec.isBlank()) {
+            if (HIDDEN_BY_OVERLAY.remove(layerKey) != null) rebuildActiveHidden();
+            return;
+        }
+        Set<Identifier> hidden = new HashSet<>();
+        for (String raw : spec.split(",")) {
+            String key = raw.trim().toLowerCase(Locale.ROOT);
+            UiDraw.hide(hidden, key);
+        }
+        if (hidden.isEmpty()) HIDDEN_BY_OVERLAY.remove(layerKey);
+        else HIDDEN_BY_OVERLAY.put(layerKey, hidden);
+        rebuildActiveHidden();
+    }
+
+    private static float parseFloatVar(@Nullable String raw, float fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        try {
+            float v = Float.parseFloat(raw.trim());
+            return Float.isFinite(v) ? v : fallback;
+        } catch (NumberFormatException ignored) { return fallback; }
+    }
+
     private final @NonNull String guiId;
     private final @NonNull String sessionId;
     private final @NonNull String overlayType;
@@ -68,6 +127,9 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     private final @NonNull List<String> clientEvents = new ArrayList<>();
     private final @NonNull MediaManager media;
     private final @NonNull GuiRefreshController refresh;
+    private final @NonNull UiMotionEngine motionEngine;
+    private @Nullable UiStageScaler hudScaler;
+    private boolean opened;
     private final @NonNull ActionManager actions;
     private final @NonNull List<Action> openActions;
     private final @NonNull List<Action> closeActions;
@@ -130,6 +192,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
         variables.putAll(data.variables());
         slotStates.putAll(data.slotStates());
         sections.putAll(data.sections());
+        motionEngine = new UiMotionEngine(sectionMap("ui-motion"));
         centered = placement != null;
         val overlay = placement != null ? placement : data.overlay() == null
             ? new GuiOverlayData(overlayType, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, false, 1, 5, true)
@@ -154,7 +217,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
         fixedYaw = overlay.fixedYaw();
         fixedPitch = overlay.fixedPitch();
         for (GuiComponentData componentData : data.components()) {
-            val component = GuiComponentFactory.create(componentData, runtime, actions);
+            val component = GuiComponentFactory.create(componentData, runtime, actions, sectionMap("ui-text"));
             components.put(component.id(), component);
             if (isType(component, "checkbox")) {
                 checkedComponents.put(component.id(), component.checked(evaluationContext(component)));
@@ -189,10 +252,35 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     }
 
     void open() {
+        opened = true;
+        motionEngine.resetOpenClock();
+        syncHiddenLayers();
         if (!openActions.isEmpty()) actions.execute(openActions, this, "", "open", "");
     }
 
+    @Override
+    public @Nullable UiStageScaler stage() { return hudScaler; }
+
+    @Override
+    public @NonNull UiMotionEngine motionEngine() {
+        return motionEngine;
+    }
+
+    @Override
+    public @Nullable UiSlotStyle slotStyle() {
+        return null;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public @Nullable Map<String, Object> sectionMap(@NonNull String key) {
+        Object value = sections.get(key);
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
+    }
+
     public synchronized void close() {
+        opened = false;
+        if (HIDDEN_BY_OVERLAY.remove(hiddenLayerKey()) != null) rebuildActiveHidden();
         NeigeEngineMod.cancelPosts(this);
         if (!closeActions.isEmpty()) actions.execute(closeActions, this, "", "close", "");
         media.close();
@@ -208,6 +296,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
                 variables.put(key, value.asString(""));
             }
         });
+        syncHiddenLayers();
         NbtCompound slots = data.getCompound("slots");
         if (slots != null) {
             slots.values().forEach((key, value) -> {
@@ -220,21 +309,36 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
 
     public synchronized void render(@NonNull GuiGraphicsExtractor graphics, float partialTick) {
         refresh.frame();
+        motionEngine.tickFrame(System.nanoTime(), "", this::resolveClientValue);
         if ("world".equals(overlayType) && !resolveWorldOrigin(graphics, partialTick)) {
             renderable = false;
             return;
         }
+        hudScaler = null;
         if ("hud".equals(overlayType)) {
-            originX = hudX + (centered ? (graphics.guiWidth() - guiWidth()) / 2 : 0);
-            originY = hudY;
+            String anchor = resolveClientValue("ne-hud-anchor").trim();
+            String scaleSpec = resolveClientValue("ne-hud-scale").trim();
+            if (!anchor.isEmpty() || !scaleSpec.isEmpty()) {
+                float offsetX = parseFloatVar(resolveClientValue("ne-hud-offset-x"), 0.0F);
+                float offsetY = parseFloatVar(resolveClientValue("ne-hud-offset-y"), 0.0F);
+                hudScaler = UiStageScaler.anchor(anchor, scaleSpec, guiWidth(), guiHeight(), offsetX, offsetY);
+                originX = 0;
+                originY = 0;
+                renderScale = hudScaler.logicalScale();
+            } else {
+                originX = hudX + (centered ? (graphics.guiWidth() - guiWidth()) / 2 : 0);
+                originY = hudY;
+                renderScale = 1.0F;
+            }
             distance = 0.0D;
-            renderScale = 1.0F;
             occluded = false;
         }
         renderable = true;
         graphics.pose().pushMatrix();
         try {
-            if (renderScale != 1.0F) {
+            if (hudScaler != null) {
+                hudScaler.apply(graphics);
+            } else if (renderScale != 1.0F) {
                 graphics.pose().translate(originX, originY);
                 graphics.pose().scale(renderScale, renderScale);
                 graphics.pose().translate(-originX, -originY);
@@ -336,6 +440,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
         if (!isComponentVisible(component.id())) return;
         val bounds = bounds(component);
         val transform = componentTransform(component.id());
+        if (transform.alpha() <= 0.004F) return;
         val pose = graphics.pose();
         pose.pushMatrix();
         try {
@@ -349,11 +454,13 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
             component.render(this, graphics, bounds, -1, -1);
             val children = childrenOf(component.id());
             if (isType(component, "scroll")) {
-                val scissor = screenBounds(bounds);
-                graphics.enableScissor(scissor.x(), scissor.y(), scissor.x() + scissor.width(),
-                    scissor.y() + scissor.height());
-                for (GuiComponent child : children) renderComponent(graphics, child);
-                graphics.disableScissor();
+                // Both graphics adapters already apply the current pose to the clip rectangle.
+                graphics.enableScissor(bounds.x(), bounds.y(), bounds.x() + bounds.width(), bounds.y() + bounds.height());
+                try {
+                    for (GuiComponent child : children) renderComponent(graphics, child);
+                } finally {
+                    graphics.disableScissor();
+                }
             } else {
                 for (GuiComponent child : children) renderComponent(graphics, child);
             }
@@ -461,6 +568,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     @Override
     public void setClientVariable(@NonNull String key, @NonNull String value) {
         clientVariables.put(key, value);
+        if ("ne-hud-hide".equals(key)) syncHiddenLayers();
         invalidateEvaluators();
     }
 
@@ -484,7 +592,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
 
     @Override
     public boolean isComponentVisible(@NonNull String componentId) {
-        if (hiddenComponents.contains(componentId)) return false;
+        if (hiddenComponents.contains(componentId) || motionEngine.isHiddenByMotion(componentId)) return false;
         val component = components.get(componentId);
         if (component == null || component.parent().isEmpty()) return true;
         return isComponentVisible(component.parent());
@@ -532,7 +640,8 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
 
     @Override
     public @NonNull GuiComponentTransform componentTransform(@NonNull String componentId) {
-        return componentTransforms.getOrDefault(componentId, GuiComponentTransform.DEFAULT);
+        return motionEngine.applyTransform(componentId,
+            componentTransforms.getOrDefault(componentId, GuiComponentTransform.DEFAULT));
     }
 
     @Override
@@ -622,17 +731,60 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     @Override
     public void drawTexture(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiComponent component,
                             @NonNull GuiBounds bounds, @NonNull String path) {
+        if (path != null && path.startsWith("ring:")) {
+            drawProceduralRing(graphics, component, bounds, path);
+            return;
+        }
         val texture = texture(path);
         if (texture == null) {
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
             return;
         }
         try {
-            GuiComponentContext.blitTexture(graphics, texture, bounds);
+            UiTextureSpec.drawConfiguredTexture(graphics, this, component.id(), texture, bounds,
+                componentTransform(component.id()).alpha());
         } catch (Throwable error) {
             recordClientEvent("overlay-texture-error:" + component.id());
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
         }
+    }
+
+    private void drawProceduralRing(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiComponent component,
+                                    @NonNull GuiBounds bounds, @NonNull String spec) {
+        String[] parts = spec.split(":", 3);
+        String style = parts.length > 1 ? parts[1] : "norm";
+        double ratio = parts.length > 2 ? UiTextureSpec.resolveScalar(this, parts[2], 0.0F) : 0.0;
+        ratio = Math.max(0.0, Math.min(1.0, ratio));
+        float alpha = componentTransform(component.id()).alpha();
+        Map<String, Object> texCfg = sectionMap("ui-texture");
+        if (texCfg != null && texCfg.get(component.id()) instanceof Map<?, ?> cfgMap) {
+            alpha *= UiTextureSpec.resolveScalar(this, cfgMap.get("alpha"), 1.0F);
+        }
+        alpha = Math.max(0.0F, Math.min(1.0F, alpha));
+        if (alpha <= 0.004F) return;
+        int fgColor = switch (style) {
+            case "cyan" -> 0xF07CE0F5;
+            case "warn" -> 0xF5E54865;
+            case "dim" -> 0x458AA0AC;
+            default -> 0xF0EAF4F8;
+        };
+        int trackColor = "dim".equals(style) ? 0x22FFFFFF : 0x33FFFFFF;
+        fgColor = multiplyAlpha(fgColor, alpha);
+        trackColor = multiplyAlpha(trackColor, alpha);
+        float cx = bounds.x() + bounds.width() * 0.5F;
+        float cy = bounds.y() + bounds.height() * 0.5F;
+        float outerR = Math.min(bounds.width(), bounds.height()) * 0.5F - 0.4F;
+        float innerR = Math.max(1.0F, outerR - 1.7F);
+        if (outerR <= innerR) return;
+        UiDraw.ring(graphics, cx, cy, innerR, outerR, 1.0, trackColor);
+        if (ratio > 0.005) UiDraw.ring(graphics, cx, cy, innerR, outerR, ratio, fgColor);
+    }
+
+    private static int multiplyAlpha(int argb, float factor) {
+        int a = Math.round(((argb >>> 24) & 0xFF) * Math.max(0.0F, Math.min(1.0F, factor)));
+        return (argb & 0x00FFFFFF) | ((a & 0xFF) << 24);
     }
 
     @Override
@@ -641,10 +793,12 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
         val texture = media.texture(component.id(), component.type(), component.path(this),
             component.loop(this), component.autoplay(this));
         if (texture == null) {
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
             return;
         }
-        GuiComponentContext.blitTexture(graphics, texture, bounds);
+        UiTextureSpec.drawConfiguredTexture(graphics, this, component.id(), texture, bounds,
+            componentTransform(component.id()).alpha());
     }
 
     @Override
@@ -755,15 +909,6 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
 
     private int guiHeight() {
         return Math.max(1, cachedValue("gui:height", () -> guiHeight.getOrDefault(evaluationContext(null), 180)));
-    }
-
-    private @NonNull GuiBounds screenBounds(@NonNull GuiBounds bounds) {
-        return new GuiBounds(
-            Math.round(originX + (bounds.x() - originX) * renderScale),
-            Math.round(originY + (bounds.y() - originY) * renderScale),
-            scaledSize(bounds.width()),
-            scaledSize(bounds.height())
-        );
     }
 
     private int scaledSize(int value) {

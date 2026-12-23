@@ -19,15 +19,20 @@ public final class GuiGraphicsExtractor {
     @Getter private final @NonNull GuiGraphics graphics;
 
     public static void entity(@NonNull GuiGraphicsExtractor graphics, int x, int y, int right, int bottom, int scale,
-                              float mouseX, float mouseY, float offset, net.minecraft.world.entity.@NonNull LivingEntity entity) {
+                              float offset, float mouseX, float mouseY, net.minecraft.world.entity.@NonNull LivingEntity entity) {
         int center = (x + right) / 2;
-        graphics.enableScissor(x, y, right, bottom);
+        float middle = (y + bottom) * .5f;
+        int footY = Math.round(middle + (entity.getBbHeight() * .5f + offset) * scale);
+        val gui = graphics.getGraphics();
+        gui.enableScissor(x, y, right, bottom);
+        gui.pose().pushPose();
         try {
+            gui.pose().setIdentity();
             net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(
-                graphics.getGraphics(), center, (int) ((y + bottom + entity.getBbHeight() * scale) / 2),
-                scale, center - mouseX, (y + bottom) * .5f - mouseY, entity);
+                gui, center, footY, scale, center - mouseX, middle - mouseY, entity);
         } finally {
-            graphics.disableScissor();
+            gui.pose().popPose();
+            gui.disableScissor();
         }
     }
 
@@ -39,7 +44,15 @@ public final class GuiGraphicsExtractor {
     public void translate(double x, double y) { graphics.pose().translate(x, y, 0); }
     public void rotate(float radians) { graphics.pose().mulPose(Axis.ZP.rotation(radians)); }
     public void scale(float x, float y) { graphics.pose().scale(x, y, 1); }
-    public void enableScissor(int l, int t, int r, int b) { graphics.enableScissor(l, t, r, b); }
+    public void enableScissor(int l, int t, int r, int b) {
+        val m = graphics.pose().last().pose();
+        float cx = (l + r) * .5F, cy = (t + b) * .5F;
+        float x = cx * m.m00() + cy * m.m10() + m.m30();
+        float y = cx * m.m01() + cy * m.m11() + m.m31();
+        float dx = (Math.abs((r - l) * m.m00()) + Math.abs((b - t) * m.m10())) * .5F;
+        float dy = (Math.abs((r - l) * m.m01()) + Math.abs((b - t) * m.m11())) * .5F;
+        graphics.enableScissor(Math.round(x - dx), Math.round(y - dy), Math.round(x + dx), Math.round(y + dy));
+    }
     public void disableScissor() { graphics.disableScissor(); }
     public void fill(int x, int y, int r, int b, int color) { graphics.fill(x, y, r, b, color); }
     public void outline(int x, int y, int w, int h, int color) { graphics.renderOutline(x, y, w, h, color); }

@@ -23,6 +23,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
 import pers.neige.engine.client.NeigeEngineMod;
@@ -45,8 +47,14 @@ import pers.neige.engine.client.gui.component.GuiBounds;
 import pers.neige.engine.client.gui.component.GuiComponent;
 import pers.neige.engine.client.gui.component.GuiComponentContext;
 import pers.neige.engine.client.gui.component.GuiComponentFactory;
+import pers.neige.engine.client.gui.component.UiSlotStyle;
 import pers.neige.engine.client.gui.component.WidgetFont;
 import pers.neige.engine.client.gui.component.impl.InputComponent;
+import pers.neige.engine.client.gui.motion.UiMotionEngine;
+import pers.neige.engine.client.gui.render.UiRenderContext;
+import pers.neige.engine.client.gui.render.UiStageScaler;
+import pers.neige.engine.client.gui.render.UiTextureSpec;
+import pers.neige.engine.client.gui.sound.ClientUiSound;
 import pers.neige.engine.client.media.MediaManager;
 import lombok.Getter;
 import lombok.NonNull;
@@ -59,7 +67,7 @@ import org.jetbrains.annotations.Nullable;
  * input dispatch and the server/client protocol.
  */
 @Getter
-public final class GuiScreen extends Screen implements GuiComponentContext {
+public final class GuiScreen extends Screen implements GuiComponentContext, UiRenderContext {
     private static final @NonNull AtomicInteger CREATED = new AtomicInteger();
     private static final @NonNull AtomicInteger CLOSED = new AtomicInteger();
     private static final @NonNull AtomicInteger REMOVED = new AtomicInteger();
@@ -94,6 +102,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     private boolean disposed;
     private final @NonNull MediaManager media;
     private final @NonNull GuiRefreshController refresh;
+    private final @NonNull UiMotionEngine motionEngine;
+    private final @Nullable UiSlotStyle slotStyle;
     private @Nullable OriginalScreenInfo originalScreen;
     private final @NonNull List<InputComponent> inputs = new ArrayList<>();
     private @NonNull String hoveredComponent = "";
@@ -101,6 +111,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     private final long startedAt = System.nanoTime();
     private long lastUpdateSequence = -1L;
     private int originX;
+    private @Nullable UiStageScaler stage;
     private int originY;
     private int tooltipX;
     private int tooltipY;
@@ -149,8 +160,11 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         variables.putAll(data.variables());
         slotStates.putAll(data.slotStates());
         sections.putAll(data.sections());
+        motionEngine = new UiMotionEngine(sectionMap("ui-motion"));
+        val slotSection = sectionMap("ui-slots");
+        slotStyle = slotSection == null ? null : new UiSlotStyle(slotSection);
         for (GuiComponentData componentData : data.components()) {
-            val component = GuiComponentFactory.create(componentData, runtime, actions);
+            val component = GuiComponentFactory.create(componentData, runtime, actions, sectionMap("ui-text"));
             components.put(component.id(), component);
             val siblings = children.computeIfAbsent(component.parent(), ignored -> new ArrayList<>());
             cellIndices.put(component.id(), siblings.size());
@@ -416,8 +430,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
 
     @Override
     protected void init() {
-        originX = (width - guiWidth()) / 2;
-        originY = (height - guiHeight()) / 2;
+        updateStage();
         for (val input : inputs) layoutInput(input, bounds(input), true);
         openOnce();
     }
@@ -432,18 +445,109 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         super.tick();
     }
 
+    private void updateStage() {
+        int w = guiWidth(), h = guiHeight();
+        stage = "true".equalsIgnoreCase(resolveClientValue("ne-fit-screen")) ? UiStageScaler.fit(w, h) : null;
+        originX = stage == null ? (width - w) / 2 : 0;
+        originY = stage == null ? (height - h) / 2 : 0;
+    }
+
+    private @NonNull MouseButtonEvent localEvent(@NonNull MouseButtonEvent event) {
+        return stage == null ? event : new MouseButtonEvent(stage.toLocalX(event.x()), stage.toLocalY(event.y()), event.buttonInfo());
+    }
+
+    @Override
+    public @Nullable UiStageScaler stage() { return stage; }
+
+    @Override
+    public @NonNull UiMotionEngine motionEngine() {
+        return motionEngine;
+    }
+
+    @Override
+    public @Nullable UiSlotStyle slotStyle() {
+        return slotStyle;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public @Nullable Map<String, Object> sectionMap(@NonNull String key) {
+        Object value = sections.get(key);
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
+    }
+
+    @Override
+    public @Nullable ItemStack resolveSlotItem(@NonNull GuiComponent component) {
+        val identifier = component.identifier(this);
+        if (identifier.isBlank()) return null;
+        val live = resolveClientSlot(identifier);
+        if (live != null) return live;
+        val slot = slotStates.getOrDefault(component.id(), slotStates.get(identifier));
+        return slot == null ? null : slot.count() <= 0 ? ItemStack.EMPTY : itemStack(slot.item(), slot.count());
+    }
+
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                    float partialTick) {
         refresh.frame();
-        originX = (width - guiWidth()) / 2;
-        originY = (height - guiHeight()) / 2;
+        motionEngine.tickFrame(System.nanoTime(), hoveredComponent, this::resolveClientValue);
+        updateStage();
+        if (stage != null) {
+            val scaler = stage;
+            graphics.fill(0, 0, width, height, background());
+            for (GuiComponent component : components.values()) {
+                if (component.parent().isEmpty() && component.id().startsWith("bg-full-")) {
+                    if (!isComponentVisible(component.id())) continue;
+                    component.render(this, graphics, new GuiBounds(0, 0, width, height), mouseX, mouseY);
+                }
+            }
+            int lx = (int) Math.floor(scaler.toLocalX(mouseX));
+            int ly = (int) Math.floor(scaler.toLocalY(mouseY));
+            graphics.pose().pushMatrix();
+            try {
+                scaler.apply(graphics);
+                drawTitle(graphics, 0, 0);
+                for (GuiComponent component : components.values()) {
+                    if (component.parent().isEmpty() && !component.id().startsWith("bg-full-")) {
+                        renderComponent(graphics, component, lx, ly);
+                    }
+                }
+            } finally {
+                graphics.pose().popMatrix();
+            }
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            renderCursorAndTooltip(graphics, mouseX, mouseY, lx, ly);
+            return;
+        }
         graphics.fill(originX, originY, originX + guiWidth(), originY + guiHeight(), background());
         drawTitle(graphics, originX, originY);
         for (GuiComponent component : components.values()) {
             if (component.parent().isEmpty()) renderComponent(graphics, component, mouseX, mouseY);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if ("transparent".equalsIgnoreCase(resolveClientValue("ne-slot-frame"))) {
+            renderCursorAndTooltip(graphics, mouseX, mouseY, mouseX, mouseY);
+        }
+    }
+
+    private void renderCursorAndTooltip(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, int lx, int ly) {
+        val player = Minecraft.getInstance().player;
+        if (player == null) return;
+        val carried = player.containerMenu.getCarried();
+        if (!carried.isEmpty()) {
+            graphics.item(carried, mouseX - 8, mouseY - 8);
+            graphics.itemDecorations(clientFont(), carried, mouseX - 8, mouseY - 8);
+            return;
+        }
+        if ("transparent".equalsIgnoreCase(resolveClientValue("ne-slot-frame"))) {
+            GuiComponent hovered = componentAt(lx, ly);
+            if (hovered != null && isMappedSlot(hovered)) {
+                ItemStack stack = resolveSlotItem(hovered);
+                if (stack != null && !stack.isEmpty()) {
+                    graphics.setTooltipForNextFrame(clientFont(), stack, mouseX, mouseY);
+                }
+            }
+        }
     }
 
     /** Renders a non-Screen interface such as the player list into a GUI layer. */
@@ -549,6 +653,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     private void openOnce() {
         if (opened || disposed) return;
         opened = true;
+        motionEngine.resetOpenClock();
         if (!openActions.isEmpty()) NeigeEngineMod.actions().execute(openActions, this, "", "open", "");
     }
 
@@ -580,6 +685,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         if (!isComponentVisible(component.id())) return;
         val bounds = bounds(component);
         val transform = componentTransform(component.id());
+        if (transform.alpha() <= 0.004F) return;
         val pose = graphics.pose();
         pose.pushMatrix();
         try {
@@ -677,7 +783,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
 
     @Override
     public @NonNull GuiComponentTransform componentTransform(@NonNull String componentId) {
-        return componentTransforms.getOrDefault(componentId, GuiComponentTransform.DEFAULT);
+        return motionEngine.applyTransform(componentId,
+            componentTransforms.getOrDefault(componentId, GuiComponentTransform.DEFAULT));
     }
 
     @Override
@@ -711,14 +818,17 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
                             @NonNull GuiBounds bounds, @NonNull String path) {
         val texture = texture(path);
         if (texture == null) {
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
             return;
         }
         try {
-            GuiComponentContext.blitTexture(graphics, texture, bounds);
+            UiTextureSpec.drawConfiguredTexture(graphics, this, component.id(), texture, bounds,
+                componentTransform(component.id()).alpha());
         } catch (Throwable error) {
             recordClientEvent("texture-error:" + component.id());
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
         }
     }
 
@@ -728,14 +838,17 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         val texture = media.texture(component.id(), component.type(), component.path(this),
             component.loop(this), component.autoplay(this));
         if (texture == null) {
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
             return;
         }
         try {
-            GuiComponentContext.blitTexture(graphics, texture, bounds);
+            UiTextureSpec.drawConfiguredTexture(graphics, this, component.id(), texture, bounds,
+                componentTransform(component.id()).alpha());
         } catch (Throwable error) {
             recordClientEvent("media-render-error:" + component.id());
-            drawColor(graphics, bounds, component.color(this), component.endColor(this));
+            drawColor(graphics, bounds, applyAlpha(component, component.color(this)),
+                applyAlpha(component, component.endColor(this)));
         }
     }
 
@@ -800,8 +913,13 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
+        event = localEvent(event);
         for (GuiComponent component : reverseComponents()) {
-            if (!isComponentVisibleAt(component, event.x(), event.y()) || !isInteractive(component)) continue;
+            if (!isComponentVisibleAt(component, event.x(), event.y())) continue;
+            if (!isInteractive(component)) {
+                if (isType(component, "slot") && (readOnlySlot(component) || slotStyle != null && slotStyle.isDropOnOutside())) return false;
+                continue;
+            }
             if (component instanceof InputComponent input) {
                 val widget = input.getWidget();
                 if (widget == null || !widget.active || !widget.mouseClicked(event, doubleClick)) return false;
@@ -815,6 +933,9 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
                 return true;
             }
             String action = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? "click" : "right";
+            if (isMappedSlot(component) && slotStyle != null && !slotStyle.getClickSound().isEmpty()) {
+                ClientUiSound.play(slotStyle.getClickSound(), 1.0F, 1.0F, slotStyle.getClickSoundCooldownMs());
+            }
             if (isMappedSlot(component) && !shiftDown()
                 && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
                 // Wait until release to distinguish a click from a multi-slot drag.
@@ -829,11 +950,44 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
             return true;
         }
         setFocused(null);
+        if (slotStyle != null && slotStyle.isDropOnOutside() && dragButton < 0 && originalScreen == null
+            && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
+            val client = Minecraft.getInstance();
+            val player = client.player;
+            if (player != null && client.gui.screen() == this && !player.containerMenu.getCarried().isEmpty()) {
+                String cmd = slotStyle.getDropCommand();
+                if (!cmd.isEmpty()) {
+                    if (player.connection == null) return false;
+                    if (cmd.startsWith("/")) cmd = cmd.substring(1);
+                    if (cmd.isBlank() || cmd.length() > 256 || cmd.chars().anyMatch(Character::isISOControl)) return false;
+                    player.connection.sendCommand(cmd);
+                } else if (client.gameMode != null) {
+                    client.gameMode.handleContainerInput(
+                        player.containerMenu.containerId,
+                        AbstractContainerMenu.SLOT_CLICKED_OUTSIDE,
+                        event.button(),
+                        ContainerInput.PICKUP,
+                        player
+                    );
+                } else {
+                    return false;
+                }
+                if (!slotStyle.getClickSound().isEmpty()) {
+                    ClientUiSound.play(slotStyle.getClickSound(), 1.0F, 1.0F, slotStyle.getClickSoundCooldownMs());
+                }
+                return true;
+            }
+        }
         return false;
     }
 
     @Override
     public boolean mouseDragged(@NonNull MouseButtonEvent event, double deltaX, double deltaY) {
+        event = localEvent(event);
+        if (stage != null) {
+            deltaX /= stage.logicalScale();
+            deltaY /= stage.logicalScale();
+        }
         if (dragButton == event.button() && dragButton >= 0) {
             GuiComponent component = componentAt(event.x(), event.y());
             if (component != null && isMappedSlot(component)) {
@@ -846,6 +1000,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
 
     @Override
     public boolean mouseReleased(@NonNull MouseButtonEvent event) {
+        event = localEvent(event);
         if (dragButton == event.button() && dragButton >= 0) {
             // A server update or local action may have hidden or rebound a slot during the gesture.
             for (val entry : dragComponents.entrySet()) {
@@ -907,6 +1062,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
+        if (stage != null) { mouseX = stage.toLocalX(mouseX); mouseY = stage.toLocalY(mouseY); }
         String next = "";
         for (GuiComponent component : reverseComponents()) {
             if (isComponentVisibleAt(component, mouseX, mouseY) && isInteractive(component)) {
@@ -920,11 +1076,18 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
             if (previous != null) trigger(previous, "leave", "");
         }
         hoveredComponent = next;
-        if (!next.isEmpty()) trigger(components.get(next), "hover", "");
+        if (!next.isEmpty()) {
+            GuiComponent entered = components.get(next);
+            if (entered != null && isMappedSlot(entered) && slotStyle != null && !slotStyle.getHoverSound().isEmpty()) {
+                ClientUiSound.play(slotStyle.getHoverSound(), 1.0F, 1.0F, slotStyle.getHoverSoundCooldownMs());
+            }
+            trigger(entered, "hover", "");
+        }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
+        if (stage != null) { mouseX = stage.toLocalX(mouseX); mouseY = stage.toLocalY(mouseY); }
         for (GuiComponent component : reverseComponents()) {
             if (component instanceof InputComponent input && input.getWidget() instanceof MultiLineEditBox box
                 && isComponentVisibleAt(input, mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, xAmount, yAmount)) {
@@ -998,6 +1161,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
             .append(",\"scroll-offsets\":").append(integerMapJson(scrollOffsets))
             .append(",\"hidden-components\":").append(listJson(hiddenComponents))
             .append(",\"client-events\":").append(listJson(clientEvents))
+            .append(",\"ui-sounds\":").append(ClientUiSound.recentJson())
             .append(",\"media-pack-revision\":").append(media.getPackRevision())
             .append(",\"last-update-sequence\":").append(lastUpdateSequence)
             .append(",\"input-focused\":").append(activeInput() != null)
@@ -1013,7 +1177,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
         int index = 0;
         for (GuiComponent component : components.values()) {
             if (index++ > 0) result.append(',');
-            val cell = bounds(component);
+            val cell = screenBounds(component);
             result.append("{\"id\":\"").append(escape(component.id())).append("\",\"parent\":\"")
                 .append(escape(component.parent())).append("\",\"type\":\"").append(escape(component.type()))
                 .append("\",\"implementation\":\"").append(escape(component.getClass().getName()))
@@ -1242,7 +1406,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     }
 
     public boolean isComponentVisible(@NonNull String componentId) {
-        if (hiddenComponents.contains(componentId)) return false;
+        if (hiddenComponents.contains(componentId) || motionEngine.isHiddenByMotion(componentId)) return false;
         GuiComponent component = components.get(componentId);
         if (component == null || component.parent().isEmpty()) return true;
         return isComponentVisible(component.parent());
@@ -1370,7 +1534,15 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
 
     public @Nullable GuiBounds componentBounds(@NonNull String id) {
         val component = components.get(id);
-        return component == null || !isComponentVisible(id) ? null : bounds(component);
+        return component == null || !isComponentVisible(id) ? null : screenBounds(component);
+    }
+
+    private @NonNull GuiBounds screenBounds(@NonNull GuiComponent component) {
+        val box = bounds(component);
+        if (stage == null) return box;
+        if (component.parent().isEmpty() && component.id().startsWith("bg-full-")) return new GuiBounds(0, 0, width, height);
+        return new GuiBounds(Math.round(stage.toScreenGuiX(box.x())), Math.round(stage.toScreenGuiY(box.y())),
+            Math.round(box.width() * stage.logicalScale()), Math.round(box.height() * stage.logicalScale()));
     }
 
     public @Nullable GuiBounds nativeBounds(@NonNull String id) {
@@ -1437,6 +1609,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     }
 
     private boolean isInteractive(@NonNull GuiComponent component) {
+        if (readOnlySlot(component)) return false;
         if (component instanceof InputComponent) return component.interact(this) && component.acceptsPointer(this);
         boolean mappedSlot = isType(component, "slot") && !component.identifier(this).isBlank();
         return (component.acceptsPointer(this) || mappedSlot)
@@ -1444,7 +1617,13 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
     }
 
     private boolean isMappedSlot(@NonNull GuiComponent component) {
-        return isType(component, "slot") && !component.identifier(this).isBlank();
+        if (!isType(component, "slot")) return false;
+        String ident = component.identifier(this);
+        return !ident.isBlank() && !"player_held".equalsIgnoreCase(ident);
+    }
+
+    private boolean readOnlySlot(@NonNull GuiComponent component) {
+        return isType(component, "slot") && "player_held".equalsIgnoreCase(component.identifier(this));
     }
 
     @Override
@@ -1556,7 +1735,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext {
             return ItemStack.EMPTY;
         }
         return switch (value.toLowerCase(java.util.Locale.ROOT)) {
-            case "current", "selected" -> inventory.getSelectedItem().copy();
+            case "current", "selected", "held" -> inventory.getSelectedItem().copy();
             case "mainhand", "main-hand", "main_hand" -> client.player.getMainHandItem().copy();
             case "offhand", "off-hand", "off_hand", "shield" -> client.player.getOffhandItem().copy();
             case "head", "helmet", "armor_helmet", "armour_helmet"

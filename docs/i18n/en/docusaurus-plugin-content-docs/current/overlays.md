@@ -107,6 +107,49 @@ Use `neigeengine:main`.
 
 In client `/state`, `neige-overlays` reports `renderable`, `projection`, `distance`, `scale`, `through-world`, `occluded` and `layer`. A projected panel must be in view and pass occlusion checks. Assert these independently of screenshots.
 
+## HUD anchors, layers and rings {#ui-hud}
+
+Both 26.3 and 1.20.1 HUDs support [textures and motion](gui-schema.md#ui-stage) and [text styles](resource-fonts.md#ui-text). This example places a half-filled ring in the upper left.
+
+```yaml
+# Design width.
+width: 56
+# Design height.
+height: 52
+# Variables the server can update.
+variables:
+  # Place in the upper left.
+  ne-hud-anchor: top-left
+  # Fit a reference resolution.
+  ne-hud-scale: fit-960x540
+  # Move eight design units right.
+  ne-hud-offset-x: "8"
+  # Move six units down.
+  ne-hud-offset-y: "6"
+  # Initial progress.
+  ratio: "0.5"
+# HUD content.
+components:
+  # Clockwise progress starting at the top.
+  arc:
+    # A procedural texture.
+    type: texture
+    # Horizontal position within the HUD.
+    x: 8
+    # Vertical position within the HUD.
+    y: 6
+    # Ring width.
+    width: 40
+    # Ring height.
+    height: 40
+    # A cyan ring controlled by ratio.
+    path: "ring:cyan:var:ratio"
+```
+
+- Setting `ne-hud-anchor` or `ne-hud-scale` enables anchoring. Use `left`, `center` or `right` with a `top-` or `bottom-` prefix such as `bottom-center`. Omit the prefix for vertical centering. Offsets scale with the HUD. Negative offsets move it up or left. `fit` means `fit-960x540`. Use `fit-WxH` for another reference resolution or a numeric multiplier relative to the game's GUI scale.
+- `ne-hud-hide` accepts comma-separated layers, for example `"health,armor,food,air,exp,hotbar,boss,crosshair"`. Aliases include `player_health`, `armor_level`, `food_level`, `air_level`, `experience_bar`, `experience` and `boss_event_progress`. A layer remains hidden until the last requesting HUD closes or withdraws its request. Disconnecting clears all requests.
+- `ring:<style>:<progress>` accepts `norm`, `cyan`, `warn` or `dim`. Set progress to a value between 0 and 1, `var:name` or `motion:channel`. The matching `alpha` in `sections.ui-texture` applies to both the track and the filled part.
+
 ## Boundaries
 
 Overlays share `GuiComponent` and `GuiComponentContext` with normal screens without taking focus or blocking movement. Local actions affect only instance variables, visibility, checked state and test events. Use server actions to change server state. A world GUI is a 2D projection. Use model or particle facilities for 3D content.

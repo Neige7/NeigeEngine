@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.5.0](../../../../../server-plugin/src/main/resources/migrations/1.5.0.md)** adds [adaptive screens](gui-schema.md#ui-stage), [HUD layer controls](overlays.md#ui-hud), [font scaling](resource-fonts.md#ui-text) and [local sounds](action-reference.md#client-state) on both platforms. No manual migration is required. Update the clients, opt in per screen and recheck existing entity previews and custom fonts.
+
 **[1.4.1](../../../../../server-plugin/src/main/resources/migrations/1.4.1.md)** fixes missing [tooltip](tooltips.md) item data, stale content during continuous hover, inventory icons showing through tooltips on Forge and extra clicks when dragging across [mapped slots](storage.md). Update the client mod. No manual migration is required. Upgrading from 1.4.0 prints a notice without creating a directory.
 
 **[1.4.0](../../../../../server-plugin/src/main/resources/migrations/1.4.0.md)** adds [split Bedrock keyframes](effects.md#bedrock-keyframes), bone visibility and [particle channels](particles.md). No manual migration is required. An upgrade from 1.3.0 prints a notice without creating a directory. At the exact timestamp a split key now uses `post`. Update clients and check clip transitions, locator motion and resource reloads. Locator offsets still default to model units.

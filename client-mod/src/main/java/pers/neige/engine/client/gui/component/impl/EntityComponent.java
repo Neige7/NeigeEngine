@@ -20,6 +20,8 @@ import pers.neige.engine.client.action.ScriptRuntime;
 import pers.neige.engine.client.gui.component.GuiBounds;
 import pers.neige.engine.client.gui.component.GuiComponent;
 import pers.neige.engine.client.gui.component.GuiComponentContext;
+import pers.neige.engine.client.gui.render.UiRenderContext;
+import pers.neige.engine.client.gui.render.UiTextureSpec;
 import lombok.NonNull;
 import lombok.val;
 import org.jetbrains.annotations.Nullable;
@@ -47,12 +49,39 @@ public final class EntityComponent extends GuiComponent {
         val centerY = bounds.y() + height / 2;
         val targetX = followMouse(context) && mouseX >= 0 ? mouseX : centerX;
         val targetY = followMouse(context) && mouseY >= 0 ? mouseY : centerY;
-        entity.setYRot(entityYaw(context));
-        entity.setXRot(entityPitch(context));
-        entity.setYHeadRot(entity.getYRot());
-        InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, bounds.x(), bounds.y(),
-            bounds.x() + width, bounds.y() + height,
-            Math.max(1, entityScale(context)), targetX, targetY, 0.0F, entity);
+        int x = bounds.x(), y = bounds.y(), right = x + width, bottom = y + height;
+        int scale = Math.max(1, entityScale(context));
+        float offset = 0, lookX = targetX, lookY = targetY;
+        // Inventory previews take absolute GUI coordinates, independently of the 2D pose.
+        if (context instanceof UiRenderContext ui && ui.stage() != null) {
+            val stage = ui.stage();
+            val config = ui.sectionMap("ui-entity");
+            float ratio = UiTextureSpec.resolveScalar(context, config == null ? null : config.get("foot-ratio"), 0.94F);
+            ratio = Math.max(0.5F, Math.min(1.15F, ratio));
+            x = Math.round(stage.toScreenGuiX(x));
+            y = Math.round(stage.toScreenGuiY(y));
+            right = Math.max(x + 1, Math.round(stage.toScreenGuiX(right)));
+            bottom = Math.max(y + 1, Math.round(stage.toScreenGuiY(bottom)));
+            scale = Math.max(1, Math.round(scale * stage.logicalScale()));
+            offset = (ratio - 0.5F) * (bottom - y) / scale - entity.getBbHeight() * 0.5F;
+            lookX = stage.toScreenGuiX(targetX);
+            lookY = stage.toScreenGuiY(targetY);
+        }
+        float yaw = entity.getYRot(), pitch = entity.getXRot(), head = entity.getYHeadRot();
+        float body = entity.yBodyRot, previousHead = entity.yHeadRotO;
+        try {
+            entity.setYRot(entityYaw(context));
+            entity.setXRot(entityPitch(context));
+            entity.setYHeadRot(entity.getYRot());
+            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, x, y, right, bottom,
+                scale, offset, lookX, lookY, entity);
+        } finally {
+            entity.setYRot(yaw);
+            entity.setXRot(pitch);
+            entity.setYHeadRot(head);
+            entity.yBodyRot = body;
+            entity.yHeadRotO = previousHead;
+        }
         val name = displayName(context);
         if (!hideName(context) && !name.isBlank()) {
             graphics.centeredText(context.fontRenderer(), Component.literal(name), centerX, bounds.y() - 10,

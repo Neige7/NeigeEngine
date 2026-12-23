@@ -4,9 +4,11 @@ import lombok.NonNull;
 import lombok.val;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
+import pers.neige.engine.client.gui.overlay.OverlayInstance;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
 import pers.neige.engine.client.network.GuiActionPayload;
 import pers.neige.engine.client.network.GuiPayload;
@@ -23,6 +25,9 @@ final class ClientBootstrap {
         bus.addListener(overlays::registerLayer);
         bus.addListener(interfaces::registerLayer);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> tick.accept(event));
+        NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
+            if (OverlayInstance.isVanillaLayerHidden(event.getName())) event.setCanceled(true);
+        });
     }
 
     private static void registerPayloads(@NonNull RegisterPayloadHandlersEvent event) {
@@ -34,6 +39,7 @@ final class ClientBootstrap {
     }
 
     static void disconnect() {
-        // NeoForge delivers complete messages.
+        OverlayInstance.clearHiddenLayers();
+        pers.neige.engine.client.gui.sound.ClientUiSound.clear();
     }
 }

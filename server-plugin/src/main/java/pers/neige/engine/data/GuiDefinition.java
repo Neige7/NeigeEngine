@@ -274,7 +274,7 @@ public final class GuiDefinition {
                 val input = GuiInputData.read(component.type, componentSection.get("max-length"));
                 component.getStyle().put("max-length", input.maxLength());
             }
-            for (val key : List.of("layout", "fill", "hover-fill", "checked-fill", "font", "align", "wrap", "clip")) {
+            for (val key : List.of("layout", "fill", "hover-fill", "checked-fill", "font", "font-scale", "align", "wrap", "clip")) {
                 if (componentSection.contains(key)) component.getStyle().put(key, value(componentSection, key, Map.of()));
             }
             target.put(id, component);

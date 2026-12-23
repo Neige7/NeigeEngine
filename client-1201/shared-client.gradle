@@ -3,6 +3,9 @@
 def source = rootProject.file('client-mod/src/main/java')
 def local = file('src/main/java')
 def aliases = [
+    'net.minecraft.world.inventory.ContainerInput': 'net.minecraft.world.inventory.ClickType',
+    'ContainerInput.PICKUP': 'ClickType.PICKUP',
+    'gameMode.handleContainerInput(': 'gameMode.handleInventoryMouseClick(',
     'net.neoforged.neoforge.client.event.RegisterGuiLayersEvent': 'net.minecraftforge.client.event.RegisterGuiOverlaysEvent',
     'RegisterGuiLayersEvent': 'RegisterGuiOverlaysEvent',
     'net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent': 'net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent',

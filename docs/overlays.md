@@ -108,6 +108,49 @@ Overlay 复用 `neigeengine:main` payload：
 
 客户端 `/state` 的 `neige-overlays` 会返回每个实例的 `renderable`、`projection`、`distance`、`scale`、`through-world`、`occluded` 和 `layer` 状态。世界 Overlay 只有在投影计算完成、目标位于当前视野内且未被遮挡时才会变为可渲染；这些字段也可用于自动化测试，不需要读取屏幕像素。
 
+## HUD 锚点、图层和圆环 {#ui-hud}
+
+26.3 和 1.20.1 的 HUD 都能使用[纹理与动效](gui-schema.md#ui-stage)及[文字样式](resource-fonts.md#ui-text)。下面的示例将半圈进度固定在左上角。
+
+```yaml
+# 设计宽度。
+width: 56
+# 设计高度。
+height: 52
+# 可由服务端更新的变量。
+variables:
+  # 在左上角定位。
+  ne-hud-anchor: top-left
+  # 按参考分辨率等比缩放。
+  ne-hud-scale: fit-960x540
+  # 向右偏移八个设计单位。
+  ne-hud-offset-x: "8"
+  # 向下偏移六个设计单位。
+  ne-hud-offset-y: "6"
+  # 初始进度。
+  ratio: "0.5"
+# HUD 内容。
+components:
+  # 从顶部沿顺时针方向绘制进度。
+  arc:
+    # 使用纹理组件绘制圆环。
+    type: texture
+    # 相对 HUD 左边缘的位置。
+    x: 8
+    # 相对 HUD 顶部的位置。
+    y: 6
+    # 圆环宽度。
+    width: 40
+    # 圆环高度。
+    height: 40
+    # 颜色为青色，变量为 ratio。
+    path: "ring:cyan:var:ratio"
+```
+
+- 设置 `ne-hud-anchor` 或 `ne-hud-scale` 会启用锚点定位。水平位置支持 `left`、`center`、`right`，垂直位置用 `top-` 或 `bottom-` 前缀指定，例如 `bottom-center`。无前缀时垂直居中。偏移随缩放变化，负值向左或向上。`fit` 等于 `fit-960x540`，也可写 `fit-宽x高`。纯数字倍率相对游戏当前 GUI 缩放。
+- `ne-hud-hide` 用逗号分隔需要隐藏的原版图层，如 `"health,armor,food,air,exp,hotbar,boss,crosshair"`。还可用 `player_health`、`armor_level`、`food_level`、`air_level`、`experience_bar`、`experience`、`boss_event_progress`。多个 HUD 的隐藏请求会合并。只有最后一个请求关闭或撤销后才恢复该层，断开连接时清空请求。
+- `ring:<样式>:<进度>` 支持 `norm`、`cyan`、`warn`、`dim`。进度可以是 0～1 的数值、`var:变量名` 或 `motion:通道名`。`sections.ui-texture` 中同 ID 的 `alpha` 会同时调整底环和进度的透明度。
+
 ## 设计边界
 
 - Overlay 不抢夺 Screen 焦点，不阻塞玩家移动和原版界面。

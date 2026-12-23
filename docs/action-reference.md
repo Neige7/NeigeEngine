@@ -54,6 +54,7 @@
 | `client-translate: icon 12 -4` | 写入 X、Y 位移。别名 `client-move`，再次调用设置新偏移 |
 | `client-scale: icon 1.2 1.1` | X、Y 缩放，省略第二个数时等比缩放 |
 | `client-rotate: icon 30`、`client-alpha: icon 0.5` | 旋转角度、透明度。`client-reset-transform: icon` 清除变换 |
+| `client-sound: minecraft:ui.button.click 1 1 70` | 两版均在客户端播放本地界面音效。按顺序填写事件 ID、音量（默认 1，范围 0～4）、音高（默认 1，范围 0.5～2）和同一事件的最小间隔毫秒数（默认 0）。省略命名空间时用 `neigeengine:`。缺失事件或冷却中会跳过。脚本可调用 `client.playSound(id)` 或 `client.playSound(id, volume, pitch, cooldownMs)` |
 | `client-close`、`client-record: marker` | 关闭当前屏幕，或写入客户端诊断事件 |
 | `map: toggle` | 另有 `show`、`hide`、`zoom 4`。需先获得[地图授权](map.md) |
 | `delay: 20` | 延迟 20 刻，约一秒。会话或订阅取消后应丢弃旧回调 |

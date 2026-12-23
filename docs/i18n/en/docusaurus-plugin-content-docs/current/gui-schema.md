@@ -177,6 +177,7 @@ The component key becomes `component` in client callbacks.
 | `height` | Integer Evaluator | `0` | Height |
 | `text` | String Evaluator | `""` | Label, button or input content |
 | `font` | String Evaluator | `minecraft:default` | [Resource font](resource-fonts.md) for labels, buttons, checkboxes and inputs with per-glyph fallback |
+| `font-scale` | Float | `1.0` | Font scale for labels, buttons and checkboxes (0.25–4.0). Also configurable through `sections.ui-text`. |
 | `align` | String | Center for buttons, left otherwise | Horizontal alignment. Choose left, center or right |
 | `wrap` | Boolean | `false` | Wrap by glyph width |
 | `clip` | Boolean | `false` | Clip text to bounds |
@@ -540,7 +541,7 @@ client.setChecked("choice", true);
 client.record("client-click");
 ```
 
-Built-ins include `client-set-variable`, `client-set-checked`, `client-show`, `client-hide`, `client-toggle`, `client-record` and `client-close`.
+Built-ins include `client-set-variable`, `client-set-checked`, `client-show`, `client-hide`, `client-toggle`, `client-sound`, `client-record` and `client-close`.
 
 ### Button
 
@@ -580,6 +581,82 @@ guiManager.setVariable(player, "status", "clicked");
 
 For an active `GuiSession`, update the server map, send `update`, replace client variables, reevaluate labels and fields and record `gui-variable:<player>:<key>=<value>`. Without a session the update is ignored.
 
-## 8. Common mistakes
+## 8. Adaptive screens, textures and motion {#ui-stage}
+
+26.3 and 1.20.1 read the same configuration. This example centers a 320 × 180 canvas and displays a progress bar. Change `progress` from `0.5` to `0.2` to see the transition.
+
+```yaml
+# Design width.
+width: 320
+# Design height.
+height: 180
+# Per-screen variables.
+variables:
+  # Fit the physical window while preserving aspect ratio.
+  ne-fit-screen: "true"
+  # Progress from 0 to 1.
+  progress: "0.5"
+# Style bindings by component ID.
+sections:
+  # Frame-driven values.
+  ui-motion:
+    # Channels shared across components.
+    channels:
+      # Ease towards the current value.
+      fill:
+        # Interpolate between values.
+        type: smooth
+        # Read the progress variable.
+        source: progress
+        # Time in milliseconds.
+        duration-ms: 160
+  # Texture clipping and color.
+  ui-texture:
+    # Match the bar component below.
+    bar:
+      # Keep the left side visible.
+      clip: left
+      # Use the interpolated value.
+      progress: "motion:fill"
+      # Light blue multiplier.
+      tint: "#48D6FF"
+# Rendered components.
+components:
+  # Clip a light vanilla texture.
+  bar:
+    # Image component.
+    type: texture
+    # Left edge.
+    x: 80
+    # Top edge.
+    y: 82
+    # Width at full progress.
+    width: 160
+    # Bar height.
+    height: 16
+    # Vanilla snow texture.
+    path: minecraft:textures/block/snow.png
+```
+
+### Coordinates and text
+
+`ne-fit-screen` uses the physical framebuffer, keeping pointer coordinates aligned when the GUI scale changes. Root components whose IDs start with `bg-full-` draw full-screen backgrounds. `sections.ui-entity.foot-ratio` places the preview entity's feet relative to the top of its box (default `0.94`, clamped to `0.5`–`1.15`). Overflow is clipped. See [font scaling](resource-fonts.md#ui-text) and [HUD anchors](overlays.md#ui-hud).
+
+### Textures and motion
+
+- `sections.ui-texture.<component ID>` accepts `alpha`, `tint` (`"#RRGGBB"`), `blend` (`normal`, `add`, `screen`), offsets `dx`, `dy` and draw sizes `exact-width`, `exact-height`. The renderer multiplies style opacity by `client-alpha`.
+- `clip` retains the `left`, `right`, `top` or `bottom` edge. `radial` starts at twelve o'clock and advances clockwise. `progress` ranges from 0 to 1. `hide-when-zero` hides the texture at zero. `progress`, `alpha`, `dx` and `dy` accept numbers, `var:name` or `motion:channel`. `show-if` accepts `&&` and comparisons such as `var:enabled && motion:loss > motion:fill`.
+- Under `ui-motion.channels`, `smooth` interpolates the variable named by `source`. `trail` delays movement in the specified `mode` (`decrease` or `increase`) and snaps in the other direction. Read `.active`, `.target`, `.delta` (last direction), `.delta-alpha` and `.delta-offset`. `pulse` cycles between `min` and `max` over `period-ms` while `condition-var` is true, otherwise it returns `idle`.
+- Under `ui-motion.components.<component ID>`, configure `open`, `hover` and `leave` with `delay-ms`, `duration-ms` and `easing` (e.g. `linear` or `out-cubic`). `open` accepts `from-alpha`, `to-alpha`, `from-x`, `to-x` and corresponding pairs for `y`, `scale-x` and `scale-y`. `hide-after: true` hides the component when opening finishes. Hover and leave transitions start at the current value and move toward `to-*`. Set `trigger-by` to follow another component. Visual movement and scaling preserve the layout hit area.
+
+### Transparent slots
+
+Set `variables.ne-slot-frame: "transparent"`. In `sections.ui-slots`, set `empty-texture`, `filled-texture`, `focus-texture` and `focus-duration-ms`. Use `groups` to override empty and filled textures by longest matching component ID prefix. `selected-var` names a variable whose value `0` to `8` applies `selected-texture` to `player_0` through `player_8`. `identifier: player_held` previews the main hand and rejects item transfers.
+
+`hover-sound` and `click-sound` use [local sound events](action-reference.md#client-state). `hover-sound-cooldown-ms` and `click-sound-cooldown-ms` default to 70 and 120 milliseconds respectively.
+
+`drop-on-outside` defaults to false. When enabled on a regular screen, clicking empty space with a carried stack drops all items on left click or one on right click. Setting `drop-command` sends that command as the player instead. Enforce permissions and item checks on the server. Test with disposable items on a test server.
+
+## 9. Common mistakes
 
 Check top-level indentation, components nested under `components`, valid NeigeItems action structures and item IDs present on the client. Unknown items appear empty. Close and reopen existing screens after reload.

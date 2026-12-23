@@ -59,12 +59,29 @@ public final class GuiComponentFactory {
     /** Adapts the shared NBT-decoded model to the existing component implementations. */
     public static @NonNull GuiComponent create(@NonNull GuiComponentData data, @NonNull ScriptRuntime runtime,
                                                @NonNull ActionManager actions) {
+        return create(data, runtime, actions, null);
+    }
+
+    public static @NonNull GuiComponent create(@NonNull GuiComponentData data, @NonNull ScriptRuntime runtime,
+                                               @NonNull ActionManager actions, @Nullable Map<String, Object> text) {
         val object = new JsonObject();
         object.addProperty("id", data.id());
         object.addProperty("parent", data.parent());
         object.addProperty("type", data.type());
         for (Map.Entry<String, Object> entry : data.values().entrySet()) {
             object.add(entry.getKey(), jsonValue(entry.getValue()));
+        }
+        if (text != null && ("label".equals(data.type()) || "button".equals(data.type()) || "checkbox".equals(data.type()))) {
+            if (!object.has("font") && text.get("default-font") != null) object.add("font", jsonValue(text.get("default-font")));
+            if (!object.has("font-scale") && text.get("default-scale") != null) object.add("font-scale", jsonValue(text.get("default-scale")));
+            if (text.get("default-shadow") != null) object.add("shadow", jsonValue(text.get("default-shadow")));
+            if (text.get(data.id()) instanceof Map<?, ?> spec) {
+                if (spec.get("scale") != null) object.add("font-scale", jsonValue(spec.get("scale")));
+                for (String key : java.util.List.of("font", "font-scale", "shadow", "valign", "dx", "dy")) {
+                    if (spec.get(key) != null) object.add(key, jsonValue(spec.get(key)));
+                }
+                object.addProperty("ui-text", true);
+            } else if (object.has("shadow")) object.addProperty("ui-text", true);
         }
         if (!data.clientActions().isEmpty()) {
             val clientActions = new JsonObject();

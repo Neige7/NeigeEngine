@@ -54,6 +54,7 @@ Send through declared channels only. Recheck permission, count, price and invent
 | `client-translate: icon 12 -4` | Set X and Y offsets. Alias `client-move`. Repeated calls replace offsets |
 | `client-scale: icon 1.2 1.1` | Scale X and Y. Omit Y for uniform scale |
 | `client-rotate: icon 30`, `client-alpha: icon 0.5` | Degrees and opacity. Clear with `client-reset-transform: icon` |
+| `client-sound: minecraft:ui.button.click 1 1 70` | Both clients play a local UI sound. Supply the event ID, volume (0–4, default 1), pitch (0.5–2, default 1) and minimum interval for this event in milliseconds (default 0). Unqualified IDs use `neigeengine:`. Missing events and repeats during cooldown are skipped. Scripts can call `client.playSound(id)` or `client.playSound(id, volume, pitch, cooldownMs)`. |
 | `client-close`, `client-record: marker` | Close screen or record a diagnostic event |
 | `map: toggle` | Also `show`, `hide`, `zoom 4`. Requires [map access](map.md) |
 | `delay: 20` | Wait 20 ticks, about a second. Discard callbacks on cancellation |

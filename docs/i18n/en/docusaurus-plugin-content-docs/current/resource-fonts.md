@@ -79,6 +79,35 @@ score:
 - Each component caches its latest layout. Text, font, wrap width or glyph source changes recalculate it. Measurement and drawing share glyphs, even after refreshing an open HUD.
 - Labels with `image-replacements` use the selected font for text runs and separate icon dimensions. Mixed labels, single-line inputs and titles retain their own layouts. Plain `align`, `wrap` and `clip` do not affect these paths.
 
+## Fractional font sizes and styles {#ui-text}
+
+On both 26.3 and 1.20.1, `label`, `button` and `checkbox` accept `font-scale` from `0.25` to `4`. Set defaults and exceptions under `sections.ui-text` for screens with multiple text components.
+
+```yaml
+# Screen extensions.
+sections:
+  # Label, button and checkbox text.
+  ui-text:
+    # Replace with an installed font ID if needed.
+    default-font: "minecraft:default"
+    # Default size multiplier.
+    default-scale: 0.75
+    # Disable shadows by default.
+    default-shadow: false
+    # Override the component named title-label.
+    title-label:
+      # Increase text size.
+      font-scale: 1.1
+      # Center vertically.
+      valign: center
+      # Move text down by half a design unit.
+      dy: 0.5
+```
+
+Overrides by ID take priority over the component's own `font` and `font-scale`, followed by defaults. An explicit scale of `1` also overrides the default. Per-ID styles also accept `scale` (alias for `font-scale`), `shadow`, `valign` (`top`, `center`, `middle`, `bottom`), `dx` and `dy`. Wrapping accounts for the scale and clipping stays within the component bounds.
+
+Unscaled text on regular screens retains its original sampling. For scaled custom fonts or adaptive screens, 26.3 uses a linear sampler for custom glyphs. Forge 1.20.1 temporarily enables linear filtering for the line's draw batch and restores it afterwards. Check the result with pixel fonts and mixed fallback glyphs.
+
 ## Tests and limits
 
 ### TrueType

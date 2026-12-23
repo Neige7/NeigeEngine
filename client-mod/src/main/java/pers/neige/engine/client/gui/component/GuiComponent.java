@@ -85,7 +85,8 @@ public abstract class GuiComponent {
         id = stringValue(object, "id", "");
         parent = stringValue(object, "parent", "");
         type = stringValue(object, "type", "label");
-        resourceText = (object.has("font") || object.has("align") || object.has("wrap") || object.has("clip"))
+        resourceText = (object.has("font") || object.has("align") || object.has("wrap") || object.has("clip")
+            || object.has("font-scale") || object.has("ui-text"))
             && ("label".equals(type) || "button".equals(type) || "checkbox".equals(type))
             ? new ResourceText(object, runtime, "button".equals(type)) : null;
         widgetFont = object.has("font") && ("input".equals(type) || "textbox".equals(type) || "textarea".equals(type)

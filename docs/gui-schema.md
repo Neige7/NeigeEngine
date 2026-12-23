@@ -181,6 +181,7 @@ components:
 | `height` | 整数 Evaluator | `0` | 高度 |
 | `text` | 字符串 Evaluator | `""` | 标签、按钮或文本框内容 |
 | `font` | 字符串 Evaluator | `minecraft:default` | 标签、按钮、复选框和输入框的[资源字体](resource-fonts.md)，缺字逐字符回退 |
+| `font-scale` | 浮点数 | `1.0` | 标签、按钮、复选框的字号倍率（0.25～4.0），也可在 `sections.ui-text` 中统一配置 |
 | `align` | 字符串 | 按钮居中，其余靠左 | 水平对齐，可选 left、center、right |
 | `wrap` | 布尔 | `false` | 依照字形实际宽度折行 |
 | `clip` | 布尔 | `false` | 将文字裁剪在有效宽高内 |
@@ -552,7 +553,7 @@ client.setChecked("choice", true);
 client.record("client-click");
 ```
 
-客户端内置动作有 `client-set-variable`、`client-set-checked`、`client-show`、`client-hide`、`client-toggle`、`client-record` 和 `client-close`。
+客户端内置动作有 `client-set-variable`、`client-set-checked`、`client-show`、`client-hide`、`client-toggle`、`client-sound`、`client-record` 和 `client-close`。
 
 ### 按钮
 
@@ -601,7 +602,83 @@ guiManager.setVariable(player, "status", "clicked");
 
 没有当前 GUI 会话时，更新会被忽略。
 
-## 8. 常见配置错误
+## 8. 自适应界面、纹理与动效 {#ui-stage}
+
+26.3 和 1.20.1 使用同一份配置。以下示例把 320 × 180 的画布等比居中，并显示一条带缓动的进度条。把 `progress` 从 `0.5` 改为 `0.2` 即可观察变化。
+
+```yaml
+# 设计宽度。
+width: 320
+# 设计高度。
+height: 180
+# 控制当前界面的变量。
+variables:
+  # 按实际窗口像素等比居中，保留长宽比。
+  ne-fit-screen: "true"
+  # 取值为 0 到 1 的比例。
+  progress: "0.5"
+# 按组件 ID 关联样式。
+sections:
+  # 逐帧更新的数值。
+  ui-motion:
+    # 可供多个组件共用的通道。
+    channels:
+      # 平滑过渡到当前进度。
+      fill:
+        # 使用插值通道。
+        type: smooth
+        # 读取同名变量。
+        source: progress
+        # 过渡时间，单位为毫秒。
+        duration-ms: 160
+  # 贴图裁切与颜色。
+  ui-texture:
+    # 对应下面的 bar 组件。
+    bar:
+      # 保留左侧的可见部分。
+      clip: left
+      # 使用平滑值作为裁切比例。
+      progress: "motion:fill"
+      # 乘上浅蓝色。
+      tint: "#48D6FF"
+# 需要绘制的组件。
+components:
+  # 使用浅色原版纹理演示裁切。
+  bar:
+    # 贴图组件。
+    type: texture
+    # 横坐标。
+    x: 80
+    # 纵坐标。
+    y: 82
+    # 完整进度宽度。
+    width: 160
+    # 高度。
+    height: 16
+    # 原版雪块纹理。
+    path: minecraft:textures/block/snow.png
+```
+
+### 坐标与文字
+
+`ne-fit-screen` 以物理窗口尺寸计算缩放。调整游戏的 GUI 缩放后，画布和点击位置依旧对齐。根组件 ID 以 `bg-full-` 开头时作为全屏背景绘制。`sections.ui-entity.foot-ratio` 是预览实体脚底距顶部的比例，默认 `0.94`，限制在 `0.5` 到 `1.15`。超出组件的部分会裁掉。文字见[字体缩放](resource-fonts.md#ui-text)，HUD 见[锚点和图层](overlays.md#ui-hud)。
+
+### 纹理和动效
+
+- `sections.ui-texture.<组件 ID>` 支持 `alpha`、`tint`（`"#RRGGBB"`）、`blend`（`normal`、`add`、`screen`）、偏移 `dx`、`dy` 以及绘制尺寸 `exact-width`、`exact-height`。`client-alpha` 与样式透明度相乘。
+- `clip` 选择保留的边 `left`、`right`、`top` 或 `bottom`。`radial` 从十二点方向顺时针展开。`progress` 取 0 到 1，`hide-when-zero` 可在零进度时隐藏整张贴图。`progress`、`alpha`、`dx`、`dy` 可写数值、`var:变量名` 或 `motion:通道名`。`show-if` 支持 `&&` 和比较符，例如 `var:enabled && motion:loss > motion:fill`。
+- `ui-motion.channels` 中 `smooth` 平滑跟随 `source` 指定的变量。`trail` 按 `mode` 在 `decrease` 或 `increase` 方向延迟追随，反向立即同步。可读 `.active`、`.target`、`.delta`（最近一次变化方向）、`.delta-alpha` 和 `.delta-offset`。`pulse` 在 `condition-var` 为真时按 `period-ms` 在 `min` 和 `max` 间波动，停用时取 `idle`。
+- `ui-motion.components.<组件 ID>` 下的 `open`、`hover`、`leave` 使用 `delay-ms`、`duration-ms` 和 `easing`（如 `linear`、`out-cubic`）控制过渡。`open` 可设 `from-alpha`、`to-alpha`、`from-x`、`to-x` 等，支持 `y`、`scale-x` 和 `scale-y`，`hide-after: true` 会在结束后隐藏组件。悬停和离开从当前显示值过渡到 `to-*`，用 `trigger-by` 指定关联组件。装饰位移与缩放不改变布局热区。
+
+### 透明槽位
+
+设置 `variables.ne-slot-frame: "transparent"` 后，可在 `sections.ui-slots` 中配置 `empty-texture`、`filled-texture`、`focus-texture`、`focus-duration-ms`。`groups` 下按组件 ID 的最长匹配前缀覆盖空槽和有物品的底图。`selected-var` 填变量名，变量值 `0` 到 `8` 分别为 `player_0` 到 `player_8` 叠加 `selected-texture`。`identifier: player_held` 只预览主手物品，不接受取放操作。
+
+`hover-sound` 和 `click-sound` 使用[客户端音效事件](action-reference.md#客户端本地状态)，`hover-sound-cooldown-ms` 和 `click-sound-cooldown-ms` 默认分别为 70 和 120 毫秒。
+
+`drop-on-outside` 默认关闭。开启后，普通界面中手持光标物品点击空白区域会触发丢弃。未设 `drop-command` 时左键丢整组、右键丢一个。指定命令后由玩家发送该命令，服务端仍需检查权限和物品。只在测试服使用临时物品验证。
+
+## 9. 常见配置错误
 
 - `title`、`width` 等顶层字段多缩进一级，导致整个 YAML 无法解析。
 - `components` 下的组件键没有缩进到 `components` 的子级。

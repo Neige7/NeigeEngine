@@ -4,12 +4,14 @@ import java.io.IOException;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
+import pers.neige.engine.client.gui.overlay.OverlayInstance;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
 import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.client.resource.ClientResourceManager;
@@ -34,6 +36,11 @@ final class ClientBootstrap {
         NeigeEngineMod.registered();
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) tick.accept(event);
+        });
+        MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre event) -> {
+            if (OverlayInstance.isVanillaLayerHidden(event.getOverlay().id())) {
+                event.setCanceled(true);
+            }
         });
     }
 
@@ -62,5 +69,9 @@ final class ClientBootstrap {
         });
     }
 
-    static void disconnect() { FRAMES.reset(); }
+    static void disconnect() {
+        FRAMES.reset();
+        OverlayInstance.clearHiddenLayers();
+        pers.neige.engine.client.gui.sound.ClientUiSound.clear();
+    }
 }

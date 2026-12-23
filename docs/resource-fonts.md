@@ -79,6 +79,35 @@ score:
 - 每个组件只缓存最近一次排版。文字、字体、折行宽度或实际字形来源变化时重新计算。测宽和绘制使用同一组字形。更换资源后已打开的 HUD 会自动使用新字宽。
 - 带有非空 `image-replacements` 的标签按指定字体测量并绘制文字片段，图标保留独立宽高。图文混排、单行输入框和标题使用各自原有布局，仅支持切换字体。普通文字的 `align`、`wrap` 和 `clip` 不作用于这三条路径。
 
+## 浮点字号和文字样式 {#ui-text}
+
+26.3 和 1.20.1 的 `label`、`button`、`checkbox` 可直接设置 `font-scale`，范围为 `0.25` 到 `4`。同一界面有多个组件时，可在 `sections.ui-text` 指定默认样式和例外。
+
+```yaml
+# 界面扩展配置。
+sections:
+  # 标签、按钮和复选框的文字样式。
+  ui-text:
+    # 可换成已安装的资源字体 ID。
+    default-font: "minecraft:default"
+    # 默认字号倍率。
+    default-scale: 0.75
+    # 默认不显示阴影。
+    default-shadow: false
+    # 单独覆盖 ID 为 title-label 的组件。
+    title-label:
+      # 放大文字。
+      font-scale: 1.1
+      # 使文字垂直居中。
+      valign: center
+      # 将文字下移半个设计单位。
+      dy: 0.5
+```
+
+按组件 ID 配置的 `font` 和 `font-scale` 优先，其次是组件自身的字段，最后才使用默认值。显式倍率 `1` 也能覆盖默认倍率。独立样式还支持 `scale`（`font-scale` 的别名）、`shadow`、`valign`（`top`、`center`、`middle`、`bottom`）、`dx` 和 `dy`。自动换行会计入倍率，裁剪范围仍然是组件边界。
+
+普通界面的原字号保持原有采样。缩放自定义字体或启用自适应画布时，26.3 对自定义字形使用线性采样器，Forge 1.20.1 在该行的文字绘制批次中临时启用线性过滤并在绘制后还原。使用像素字体或混合缺字回退时请核对实际画面。
+
 ## 实测与边界
 
 ### TrueType 验收

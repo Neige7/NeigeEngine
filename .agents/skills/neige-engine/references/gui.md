@@ -5,7 +5,12 @@
 1. 先读[第一个菜单](../../../../docs/first-menu.md)和[组件参考](../../../../docs/gui-schema.md)，核对 `gui/` 和 `component-templates/`。模板参数的展开看 `server-plugin:data.ComponentTemplates#resolve`。定义读取看 `server-plugin:data.GuiDefinition#loadSection`、`server-plugin:data.GuiDefinition#loadComponents`。检查模板循环、重复 ID、加载顺序与嵌套 ID。
 2. `server-plugin:manager.GuiManager#open` 创建玩家会话，`server-plugin:user.GuiInstance#matchesSession` 判断活动实例。对照 `server-plugin:gui.GuiComponent#toData`、`common:common.gui.GuiData`、`common:common.gui.GuiComponentData` 与 `client-mod:client.resource.GuiTemplateCache`。静态模板可以复用，输入和动作状态不可串到新窗口。
 3. 客户端看 `client-mod:client.gui.GuiScreen#decode`、`client-mod:client.gui.component.GuiComponentFactory#create`，再查具体实现所在的 `client-mod:client.gui.component.impl` 包。布局、裁剪和点击从 `client-mod:client.gui.component.CellLayout`、`client-mod:client.gui.component.GuiBounds`、`client-mod:client.gui.GuiComponentTransform`、`client-mod:client.gui.component.impl.ScrollComponent` 入手。对照滚动前后、穿透与遮挡、缩放后可见区和点击区。
-4. [字体](../../../../docs/resource-fonts.md)看 `client-mod:client.gui.component.ResourceText#draw` 和两个端的 `client-mod:client.gui.component.WidgetFont`、`client-1201:client.gui.component.WidgetFont`。动图与视频查 `client-mod:client.media.MediaManager`、`client-mod:client.media.impl.GifDecoder`、`client-mod:client.media.impl.Mp4Decoder`。检查素材、资源包刷新、下一帧变化和关闭释放。
+4. [字体](../../../../docs/resource-fonts.md)看 `client-mod:client.gui.component.GuiComponentFactory#create`、`client-mod:client.gui.component.ResourceText#draw` 和两个端的 `client-mod:client.gui.component.WidgetFont`、`client-1201:client.gui.component.WidgetFont`。动图与视频查 `client-mod:client.media.MediaManager`、`client-mod:client.media.impl.GifDecoder`、`client-mod:client.media.impl.Mp4Decoder`。检查素材、资源包刷新、下一帧变化和关闭释放。
+
+### 自适应界面和 HUD
+
+- 两版共用 `client-mod:client.gui.render.UiStageScaler`、`client-mod:client.gui.render.UiTextureSpec`、`client-mod:client.gui.motion.UiMotionEngine` 和 `client-mod:client.gui.component.UiSlotStyle`。优先改共享源码。平台绘制分别看 `client-mod:client.gui.render.UiDraw` 和 `client-1201:client.gui.render.UiDraw`，实体坐标还需核对 `client-mod:client.gui.component.impl.EntityComponent#render` 和 `client-1201:client.platform.GuiGraphicsExtractor#entity`。
+- 按[界面配置](../../../../docs/gui-schema.md#ui-stage)配置设计画布，在两档 GUI 缩放下比对实际截图、点击与拖放。`client-mod:client.gui.GuiScreen#mouseClicked` 必须挡住只读主手预览。默认关闭空白处丢弃，验证时使用临时物品。检查 `client-mod:client.gui.overlay.OverlayInstance#syncHiddenLayers` 对多个 HUD 的合并以及更新、关闭和断开连接后的还原。
 
 ## 输入、提交与同步
 

@@ -6,6 +6,7 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import pers.neige.engine.client.platform.ClientAccess;
 import pers.neige.engine.client.gui.ClientGuiSession;
+import pers.neige.engine.client.gui.sound.ClientUiSound;
 import lombok.val;
 import org.jetbrains.annotations.Nullable;
 
@@ -82,6 +83,14 @@ public final class ActionApi {
     public boolean resetTransform(@NonNull String componentId) {
         session().resetComponentTransform(componentId);
         return true;
+    }
+
+    public boolean playSound(@NonNull String soundId) {
+        return ClientUiSound.play(soundId, 1.0F, 1.0F, 0L);
+    }
+
+    public boolean playSound(@NonNull String soundId, float volume, float pitch, long cooldownMs) {
+        return ClientUiSound.play(soundId, volume, pitch, cooldownMs);
     }
 
     @NonNull
