@@ -50,7 +50,7 @@
 .sections section div { display: flex; gap: .3rem 1rem; flex-wrap: wrap; font-size: .94rem; font-weight: 600; }
 .sponsors { padding-bottom: 4rem; }
 .sponsors h2 { scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem); }
-.sponsors dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin: 1.5rem 0; }
+.sponsors dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
 .sponsors dl div { border-top: 1px solid var(--ifm-color-emphasis-300); padding-top: 1rem; }
 .sponsors dt { font-size: 1.15rem; font-weight: 700; }
 .sponsors dd { margin: 0; color: var(--ifm-color-primary); font-variant-numeric: tabular-nums; }

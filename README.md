@@ -49,6 +49,7 @@
 | 今夕 | 100 元 |
 | 扎啤奶蛙 | 100 元 |
 | 云 | 100 元 |
+| 午夜 | 100 元 |
 
 如果 NeigeEngine 对你有帮助，欢迎[在爱发电支持 Neige](https://ifdian.net/a/Neige)。
 
