@@ -6,7 +6,11 @@
 
 [中文手册](docs/README.md) · [快速安装](docs/getting-started.md) · [第一个菜单](docs/first-menu.md) · [实机图鉴](docs/gallery.md) · [Codex Skill](.agents/skills/neige-engine/SKILL.md) · [赞助致谢](#赞助致谢) · [GPLv3](LICENSE)
 
-![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
+[![NeoForge 26.3 实机中的羽翼工坊，选择月潮配色试穿](docs/images/sunfall-atelier-zh.png)](https://neige7.github.io/NeigeEngine/gallery/#wing-atelier)
+
+**[下载羽翼工坊示例](https://neige7.github.io/NeigeEngine/downloads/NeigeEngine-Sunfall-Atelier.zip)** · [看振翅和光影实机对照](https://neige7.github.io/NeigeEngine/gallery/#wing-skinning) · [看 Forge 的贴地导航](docs/images/forge-navigation.png)
+
+在测试服合并示例配置和资源，重载并重连后执行 `/neigeengine open sun-atelier-zh`。选择配色、摘下日轮，再切换第三人称看羽翼动作。两个游戏版本共用同一份示例，光影可选。
 
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 

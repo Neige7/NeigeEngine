@@ -277,6 +277,8 @@ wings:
 
 ### 模型动画与材质 {#model-animation}
 
+[羽翼工坊实机对照](gallery.md#wing-skinning)提供可下载的 `pinion.bbmodel`。对照同一轮振翅的两个姿态，再切到 [Iris 与 Oculus 实拍](gallery.md#wing-shaders)看发光和光影材质。
+
 1.2.0 的两种客户端内置 [aurora.bbmodel](../client-mod/src/main/resources/assets/neigeengine/models/aurora.bbmodel)。在 `plugins/NeigeEngine/models/aurora.yml` 写入以下内容，执行 `neigeengine reload`，再用已绑定的客户端动作 `play-effect: aurora` 试播。用 `animate-model: aurora pulse` 切换动作，`stop-effect: aurora` 停止。
 
 ```yaml

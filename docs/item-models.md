@@ -38,6 +38,8 @@
 
 ### 自定义时装槽与局部染色 {#costume-layers}
 
+[羽翼工坊](gallery.md#wing-atelier)提供两版通用的模型、遮罩和菜单。试穿后点「摘下日轮」可以检查单层撤回，点「全部卸下」可恢复原装备外观。
+
 1.6.0 起，1.20.1 和 26.3 的客户端均支持扩展能力 `COSTUME_LAYERS`（32）。先在 `item-models/` 定义 `hair` 和 `hat` 的 `views.head`。以下动作按顺序执行，骨骼名需要与模型一致。
 
 ```yaml

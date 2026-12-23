@@ -6,7 +6,11 @@
 
 [English manual](https://neige7.github.io/NeigeEngine/en/) · [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [First menu](docs/i18n/en/docusaurus-plugin-content-docs/current/first-menu.md) · [Gallery](docs/i18n/en/docusaurus-plugin-content-docs/current/gallery.md) · [Codex skill](.agents/skills/neige-engine/SKILL.md#english) · [Sponsors](#sponsors) · [GPLv3](LICENSE)
 
-![A navigation arrow and ground route on Forge 1.20.1](docs/images/forge-navigation.png)
+[![Trying Moon tide in the Wing Atelier on NeoForge 26.3](docs/images/sunfall-atelier-en.png)](https://neige7.github.io/NeigeEngine/en/gallery/#wing-atelier)
+
+**[Download the Wing Atelier](https://neige7.github.io/NeigeEngine/downloads/NeigeEngine-Sunfall-Atelier.zip)** · [Compare wing poses and shaders](https://neige7.github.io/NeigeEngine/en/gallery/#wing-skinning) · [See ground navigation on Forge](docs/images/forge-navigation.png)
+
+Merge the sample files on a test server, reload, reconnect and run `/neigeengine open sun-atelier-en`. Pick a palette, remove the halo and switch to third person to see the wings move. Both versions use the same files. Shaders are optional.
 
 Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 

@@ -604,6 +604,8 @@ guiManager.setVariable(player, "status", "clicked");
 
 ## 8. 自适应界面、纹理与动效 {#ui-stage}
 
+想看可点击的例子，可以[下载羽翼工坊](gallery.md#wing-atelier)。九个宝石组件使用同一张灰度 PNG，各自用 `tint` 乘色，移入按钮时三颗宝石一起放大。组件的颜色只改变菜单，试穿由按钮的 `costume` 动作完成。
+
 26.3 和 1.20.1 使用同一份配置。以下示例把 320 × 180 的画布等比居中，并显示一条带缓动的进度条。把 `progress` 从 `0.5` 改为 `0.2` 即可观察变化。
 
 ```yaml

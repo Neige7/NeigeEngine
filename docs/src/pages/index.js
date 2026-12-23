@@ -7,6 +7,16 @@ import health from '../../images/health-damaged.png';
 import nav from '../../images/navigation-style-open.png';
 import furnace from '../../images/native-furnace.png';
 import align from '../../images/image-map-drag.png';
+import tideZh from '../../images/sunfall-atelier-zh.png';
+import tideEn from '../../images/sunfall-atelier-en.png';
+import violetZh from '../../images/sunfall-violet-zh.png';
+import violetEn from '../../images/sunfall-violet-en.png';
+import emberZh from '../../images/sunfall-unhalo-zh.png';
+import emberEn from '../../images/sunfall-unhalo-en.png';
+import wings from '../../images/sunfall-flight.png';
+import lift from '../../images/sunfall-lift.png';
+import iris from '../../images/sunfall-iris.png';
+import oculus from '../../images/sunfall-oculus.png';
 import styles from './index.module.css';
 
 const scenes = [
@@ -14,7 +24,24 @@ const scenes = [
   [translate({message: '玩家导航'}), nav, translate({message: '青色地线给出拐点，金色箭头指向行进方向'}), 'navigation'],
   [translate({message: '原版熔炉'}), furnace, translate({message: '保留熔炉菜单，由自定义界面显示槽位与进度'}), 'native-gui'],
   [translate({message: '地图校准'}), align, translate({message: '管理员对照地形，拖动图片并保存坐标偏移'}), 'image-map'],
-];
+].map(([name, image, text, page]) => ({name, path: '/' + page + '/', shots: [['', image, text]]}));
+
+function gallery(en) {
+  return [
+    {name: translate({message: '羽翼工坊'}), path: '/gallery/#wing-atelier', shots: [
+      [translate({message: '月潮'}), en ? tideEn : tideZh, translate({message: '试穿青色羽翼与金色日轮，保留身上的盔甲'})],
+      [translate({message: '夜鸢'}), en ? violetEn : violetZh, translate({message: '同一张遮罩，换成紫色羽面与粉色镶边'})],
+      [translate({message: '流火'}), en ? emberEn : emberZh, translate({message: '单独摘下日轮，红色羽翼仍在'}), '1.20.1'],
+    ]},
+    {name: translate({message: '蒙皮与光影'}), path: '/gallery/#wing-skinning', shots: [
+      [translate({message: '展翼'}), wings, translate({message: '关闭光影，观察流火羽翼展开时的轮廓'})],
+      [translate({message: '抬翼'}), lift, translate({message: '同一轮振翅中，翼根和翼尖共同带动中段顶点'})],
+      ['Iris', iris, translate({message: '同一机位开启 LabPBR，对照羽饰亮点和地面阴影'}), '26.3', '/gallery/#wing-shaders'],
+      ['Oculus', oculus, translate({message: '黄昏的月潮，点亮羽毛上的嵌饰'}), '1.20.1', '/gallery/#wing-shaders'],
+    ]},
+    ...scenes,
+  ];
+}
 
 const sponsors = [
   ['ki', 2000],
@@ -64,9 +91,12 @@ const sections = [
 ];
 
 export default function Home() {
-  const {siteConfig} = useDocusaurusContext();
+  const {siteConfig, i18n} = useDocusaurusContext();
+  const previews = gallery(i18n.currentLocale === 'en');
   const [selected, select] = useState(0);
-  const [name, image, text, page] = scenes[selected];
+  const [shot, setShot] = useState(0);
+  const {name, path, shots} = previews[selected];
+  const [, image, text, version, detail = path] = shots[shot];
   const sponsorTitle = translate({message: '赞助致谢'});
   return (
     <Layout title={translate({message: '使用手册'})} description={translate({message: '安装 NeigeEngine，为 Minecraft 服务器配置界面、模型、按键和地图，查阅双端 API 与实机示例。'})}>
@@ -89,13 +119,19 @@ export default function Home() {
             </div>
             <div className={styles.preview}>
               <div className={styles.choices} role="group" aria-label={translate({message: '切换实机截图'})}>
-                {scenes.map(([label], i) => <button key={label} aria-pressed={selected === i}
-                  onClick={() => select(i)}>{label}</button>)}
+                {previews.map(({name: label}, i) => <button key={label} aria-pressed={selected === i}
+                  onClick={() => {select(i); setShot(0);}}>{label}</button>)}
               </div>
-              <Link to={'/' + page + '/'} aria-label={translate({message: '查看{scene}的配置'}, {scene: name})}>
+              <Link to={detail} aria-label={translate({message: '查看{scene}的配置'}, {scene: name})}>
                 <img src={image} width="854" height="480" alt={text}/>
               </Link>
-              <div className={styles.caption} aria-live="polite"><span>{translate({message: '26.3 实机'})}</span>{text}</div>
+              {shots.length > 1 && <div className={styles.variants} role="group" aria-label={name}>
+                {shots.map(([label], i) => <button key={label} aria-pressed={shot === i}
+                  onClick={() => setShot(i)}>{label}</button>)}
+              </div>}
+              <div className={styles.caption} aria-live="polite">
+                <span>{version === '1.20.1' ? translate({message: '1.20.1 实机'}) : translate({message: '26.3 实机'})}</span>{text}
+              </div>
             </div>
           </div>
         </section>

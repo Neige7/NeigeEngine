@@ -4,6 +4,53 @@ These 854 × 480 captures come from clients connected to an isolated test server
 
 For a one-file project, try the [before and after menu example](first-menu.md#check-both-sides).
 
+## Sunfall · Wing Atelier {#wing-atelier}
+
+**<a href="pathname:///downloads/NeigeEngine-Sunfall-Atelier.zip" download>Download the Wing Atelier</a>** for NeigeEngine 1.6.0. The ZIP contains the English and Chinese menus, two Blockbench Generic Models, textures and an RGB mask. It leaves the hotbar alone. The castle, armor and third-party shaders in the screenshots are separate.
+
+![Moon tide on NeoForge 26.3, with turquoise wings and a gold halo over the armor](../../../../images/sunfall-atelier-en.png)
+
+1. Back up `plugins/NeigeEngine/` on a test server. Check names and IDs, then merge `gui/`, `models/`, `item-models/` and `resources/` from the ZIP. Keep your existing files. Use matching plugin and mod versions and [allow server resources](resources.md).
+2. Run `/neigeengine reload` and reconnect. Once assets are ready, run `/neigeengine open sun-atelier-en` as a player with permission. For Chinese, open `sun-atelier-zh`.
+3. Pick a row. The left pane shows your character. Close the screen and switch to third person to watch the wings move. Reopen the menu and choose **No halo** to remove one layer, or **Reset** to clear both. To uninstall, remove only the files you added, reload and reconnect.
+
+Only the wearer sees this client-side preview. Armor stats stay the same and the wings grant no flight. To show the outfit to others, [set the target and layers for each viewer](item-models.md#costume-layers) on the server.
+
+### From one gem to a pair of wings
+
+![Night iris on the same character, with violet feathers, pink trim and cyan jewels](../../../../images/sunfall-violet-en.png)
+
+All nine gems on the right share the grayscale image `cabochon.png`. Each component ID gets its own [`tint` in `sections.ui-texture`](gui-schema.md#ui-stage). From left to right, the gems preview the feathers, trim and inlays. To change a palette, edit both the swatches and their button in `gui/sun-atelier-en.yml`. These two Moon tide actions go under `components.tide.actions.client.click`.
+
+```yaml
+# Dye the red, green and blue regions of one mask.
+- "costume: chest:wings@1 sun-wings @r=23E6E1 @g=DDF5FF @b=FFE059"
+# Color the rim and gems by their model group names.
+- "costume: head:halo@2 sun-halo rim=FFDF70 jewel=45FFEF"
+```
+
+![Sunfire on Forge 1.20.1 after removing just the halo, leaving the wings and armor visible](../../../../images/sunfall-unhalo-en.png)
+
+**Forge 1.20.1.** The button ran `costume: head:halo@2 restore`. The `chest:wings@1` layer stayed in place. In `item-models/sun-atelier.yml`, the 64 × 64 `plume-mask.png` matches the size of a single frame of texture 0.
+
+### Watch the tips bend {#wing-skinning}
+
+![Sunfire spread wide on NeoForge 26.3 with shaders off](../../../../images/sunfall-flight.png)
+
+![The tips lift while the roots stay close to the chestplate in the same camera view](../../../../images/sunfall-lift.png)
+
+**NeoForge 26.3, shaders off.** These are two poses from one cycle of `flight`. Open `resources/assets/neigeengine/models/sunfall/pinion.bbmodel`. Each wing has twelve feathers, a root joint and a tip joint. Vertices between the two joints share weights. The joints use quaternion interpolation over a three-second loop. [Skinning](effects.md#model-animation) moves the vertices, while the mask controls their colors.
+
+### Switch on shaders {#wing-shaders}
+
+![Sunfire in daylight at the Amber Gate with Iris on NeoForge 26.3](../../../../images/sunfall-iris.png)
+
+**NeoForge 26.3 · Iris 1.12.3 + Sodium 0.9.4.** Compare the feather highlights, gate and paving with the spread wings above. The camera and time of day are the same.
+
+![Moon tide and glowing inlays at dusk with Oculus on Forge 1.20.1](../../../../images/sunfall-oculus.png)
+
+**Forge 1.20.1 · Oculus 1.8.0 + Embeddium 0.3.31.** Here the player chose Moon tide at dusk. Both clients used Complementary Reimagined r5.10.1 with RP Support set to labPBR. The wings supply color, normal, MER and separate emissive textures. The outfit and animation still work with shaders off. Other packs can handle entity materials differently. See [LabPBR](effects.md#pbr-study).
+
 ## Sunfall · The Amber Gate
 
 ![A pixel knight and the Amber Gate on the NeigeEngine title screen](../../../../images/sunfall-banner-en.png)

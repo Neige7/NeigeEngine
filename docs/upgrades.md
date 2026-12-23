@@ -2,6 +2,8 @@
 
 **[1.6.0](../server-plugin/src/main/resources/migrations/1.6.0.md)** 为 26.3 和 1.20.1 增加[多层时装、骨骼与 RGB 遮罩染色](item-models.md#costume-layers)。无需手动迁移。从 1.5.0 升级只显示提示。保留原四槽动作，启用新语法时同步更新客户端。
 
+升级后可在测试服选装[羽翼工坊](gallery.md#wing-atelier)，按指导的第 3 步验证原装备、叠穿、染色和逐层撤回。示例单独下载，安装插件不会自动写入这些文件。
+
 **[1.5.0](../server-plugin/src/main/resources/migrations/1.5.0.md)** 为两个版本增加[自适应界面](gui-schema.md#ui-stage)、[HUD 图层控制](overlays.md#ui-hud)、[字体缩放](resource-fonts.md#ui-text)和[本地音效](action-reference.md#客户端本地状态)。无需手动迁移。同步更新客户端后按需启用，复核已有实体预览与自定义字体。
 
 **[1.4.1](../server-plugin/src/main/resources/migrations/1.4.1.md)** 修复[提示框](tooltips.md)物品数据丢失、连续悬停未刷新、Forge 背包物品遮挡提示框和[映射槽位](storage.md)拖拽重复触发单击。更新客户端 Mod 即可生效。无需手动迁移，从 1.4.0 升级时只提示，不创建迁移目录。

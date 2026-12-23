@@ -1,4 +1,19 @@
 {
+  "羽翼工坊": {"message": "Wing Atelier"},
+  "月潮": {"message": "Moon tide"},
+  "流火": {"message": "Sunfire"},
+  "夜鸢": {"message": "Night iris"},
+  "试穿青色羽翼与金色日轮，保留身上的盔甲": {"message": "Try turquoise wings and a gold halo over your armor."},
+  "同一张遮罩，换成紫色羽面与粉色镶边": {"message": "The same mask colors the feathers violet and the trim pink."},
+  "单独摘下日轮，红色羽翼仍在": {"message": "Remove just the halo and keep the red wings."},
+  "蒙皮与光影": {"message": "Skinning & shaders"},
+  "展翼": {"message": "Spread"},
+  "抬翼": {"message": "Lift"},
+  "关闭光影，观察流火羽翼展开时的轮廓": {"message": "See the spread of the Sunfire wings with shaders off."},
+  "同一轮振翅中，翼根和翼尖共同带动中段顶点": {"message": "Vertices bend between the root and tip during the same flap."},
+  "同一机位开启 LabPBR，对照羽饰亮点和地面阴影": {"message": "Same view with LabPBR. Compare the inlays and the shadows on the path."},
+  "黄昏的月潮，点亮羽毛上的嵌饰": {"message": "The inlays glow on Moon tide at dusk."},
+  "1.20.1 实机": {"message": "In game · 1.20.1"},
   "首领血条": {
     "message": "Boss HP"
   },

@@ -36,6 +36,8 @@ Head overrides hide the vanilla helmet, ordinary item and skull layers. Equipmen
 
 ### Named costume layers and local colors {#costume-layers}
 
+The [Wing Atelier](gallery.md#wing-atelier) includes the menu, models and mask for both versions. Try a color, choose **No halo** to remove one layer, then **Reset** to clear the other.
+
 Starting with 1.6.0, both 1.20.1 and 26.3 clients support `COSTUME_LAYERS` (32). Define `views.head` for both `hair` and `hat` in the item model catalog. Use the exact bone names from your model.
 
 ```yaml

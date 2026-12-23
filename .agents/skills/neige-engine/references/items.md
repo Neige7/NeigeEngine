@@ -14,6 +14,8 @@
 
 ## 外观、装备和战斗
 
+- [羽翼工坊](../../../../docs/gallery.md#wing-atelier)是独立的[演示包](../../../../docs/static/downloads/NeigeEngine-Sunfall-Atelier.zip)。使用同版 Mod，先检查合并的四个目录，重载重连后打开 `sun-atelier-zh` 或 `sun-atelier-en`。检查三处颜色来源。宝石图标读 `sections.ui-texture`，羽面、镶边和嵌饰读 `sun-wings` 的遮罩，日轮读 `sun-halo` 的 `rim` 和 `jewel` 分组。两个客户端动作只供本人预览。逐层撤回后复核原装备。蒙皮看 `pinion.bbmodel` 的 `vertex_weights` 和 `flight`，对照[场景绘制](scenes.md)检查光影开启与关闭。示例不随插件安装，勿把演示包当作迁移文件。
+
 - [多层时装](../../../../docs/item-models.md#costume-layers)的动作和观察者 API 走 `common:common.item.CostumeCommand#parse`、`server-plugin:effect.EffectManager#costume` 和 `client-mod:client.effect.world.ItemModels#costume`。原装备槽会屏蔽原显示，命名槽只叠加。按完整键撤回，检查 32 层上限、同键替换与同层排序。发送前查 `server-plugin:effect.catalog.ItemModelCatalog#acceptsCostume`。旧端只能收原四槽无染色指令，扩展语法需要 `ITEM_MODELS` 与 `COSTUME_LAYERS`。
 - 颜色分离查 `client-mod:client.effect.world.CostumeLayer#put`，父子骨骼查 `client-mod:client.effect.world.BedrockModel#drawBones`，遮罩权重查 `client-mod:client.effect.world.RgbDye#apply`。对照两版的 EquipmentFrame 和 ModelView，核对 `client-1201/shared-client.gradle` 的 ARGB 与 ABGR 转换。用相同遮罩配色、不同骨骼颜色验证 `client-mod:client.effect.world.CostumeTextures#tick` 共享贴图，核对 `costume-textures`、`costume-pixels` 在刷新、单层撤回和卸载时的变化。
 

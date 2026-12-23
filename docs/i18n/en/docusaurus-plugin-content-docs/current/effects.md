@@ -281,6 +281,8 @@ Run `neigeengine resources reload` and `neigeengine reload`. Wait for the resour
 
 ### Model animation and materials {#model-animation}
 
+Download `pinion.bbmodel` from the [Wing Atelier](gallery.md#wing-atelier). Compare [two poses from the same flap](gallery.md#wing-skinning), then see the material in game with [Iris and Oculus](gallery.md#wing-shaders).
+
 Both 1.2.0 clients include [aurora.bbmodel](../../../../../client-mod/src/main/resources/assets/neigeengine/models/aurora.bbmodel). Save the following preset in `plugins/NeigeEngine/models/aurora.yml`, run `neigeengine reload`, then bind `play-effect: aurora` to a client key. Switch with `animate-model: aurora pulse` and stop with `stop-effect: aurora`.
 
 ```yaml

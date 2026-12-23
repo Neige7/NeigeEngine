@@ -583,6 +583,8 @@ For an active `GuiSession`, update the server map, send `update`, replace client
 
 ## 8. Adaptive screens, textures and motion {#ui-stage}
 
+[Download the Wing Atelier](gallery.md#wing-atelier) for a working example. Nine gem components use one grayscale PNG and individual `tint` values. Hovering over a button enlarges its three gems together. The tint affects the menu. The button's `costume` actions dress the player.
+
 26.3 and 1.20.1 read the same configuration. This example centers a 320 × 180 canvas and displays a progress bar. Change `progress` from `0.5` to `0.2` to see the transition.
 
 ```yaml
