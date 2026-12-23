@@ -50,6 +50,8 @@
 | 扎啤奶蛙 | 100 元 |
 | 云 | 100 元 |
 
+如果 NeigeEngine 对你有帮助，欢迎[在爱发电支持 Neige](https://ifdian.net/a/Neige)。
+
 ## 开发
 
 - 用 JDK 25 和仓库内的 Gradle Wrapper 编译。按[构建说明](docs/getting-started.md#5-从源码构建)准备游戏库后，执行 `bash gradlew buildBoth`，Windows 使用 `gradlew.bat buildBoth`。客户端和服务端各自从模块的 `build/libs/` 取包。

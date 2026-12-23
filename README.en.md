@@ -50,6 +50,8 @@ Thank you for supporting NeigeEngine. Your donations help us develop and maintai
 | 扎啤奶蛙 | CNY 100 |
 | 云 | CNY 100 |
 
+If you find NeigeEngine useful, you can [support Neige on Afdian](https://ifdian.net/a/Neige).
+
 ## Development
 
 - Use JDK 25 and the repository's Gradle Wrapper. [Prepare the game libraries](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md#5-build-from-source) and run `bash gradlew buildBoth` or `gradlew.bat buildBoth` on Windows. Each module writes JARs to `build/libs/`.

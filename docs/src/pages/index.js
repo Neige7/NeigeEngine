@@ -117,6 +117,9 @@ export default function Home() {
               <dd>{translate({message: '{amount} 元'}, {amount: String(amount)})}</dd>
             </div>)}
           </dl>
+          <Link className="button button--outline button--primary" href="https://ifdian.net/a/Neige">
+            {translate({message: '在爱发电支持 Neige'})} <span aria-hidden="true">↗</span>
+          </Link>
         </section>
       </main>
     </Layout>
