@@ -44,7 +44,7 @@ function gallery(en) {
 }
 
 const sponsors = [
-  ['ki', 2000],
+  ['ki', 2200],
   ['今夕', 100],
   ['扎啤奶蛙', 100],
   ['云', 100],
