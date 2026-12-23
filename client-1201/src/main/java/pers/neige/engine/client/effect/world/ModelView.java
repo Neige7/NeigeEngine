@@ -3,6 +3,8 @@ package pers.neige.engine.client.effect.world;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderType;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,7 +20,9 @@ import pers.neige.engine.common.nbt.NbtCompound;
 final class ModelView {
     final @NonNull String id;
     final @NonNull String part;
-    private final @NonNull EffectAsset asset;
+    final @NonNull EffectAsset asset;
+    final @NonNull String mask;
+    final int maskIndex;
     private final @Nullable AnimationClip clip;
     private final @NonNull Matrix4f transform;
     private volatile int frames, vertices;
@@ -28,6 +32,8 @@ final class ModelView {
               @NonNull NbtCompound view) {
         this.id = rule + "/" + name;
         this.asset = asset;
+        mask = view.getString("dye-mask", "");
+        maskIndex = view.getInt("dye-texture", 0);
         val placement = ItemPlacement.parse(name, view);
         part = placement.part();
         transform = placement.transform();
@@ -41,13 +47,19 @@ final class ModelView {
     }
 
     void draw(@NonNull PoseStack stack, @NonNull MultiBufferSource buffers, float time, int light, int overlay) {
-        val type = asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
+        draw(stack, buffers, time, light, overlay, java.util.Map.of(), null);
+    }
+
+    void draw(@NonNull PoseStack stack, @NonNull MultiBufferSource buffers, float time, int light, int overlay,
+              @NonNull java.util.Map<String, Integer> dyes, @Nullable ResourceLocation texture) {
+        val type = texture != null ? RenderType.entityCutoutNoCull(texture, false)
+            : asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
         val output = buffers.getBuffer(type);
         val matrix = new Matrix4f(stack.last().pose()).mul(transform);
         if (asset instanceof BedrockModel model) {
             val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "",
                 java.util.Map.of(), light, overlay, time, null, null);
-            vertices = model.drawModel(matrix, output, sample);
+            vertices = model.drawModel(matrix, output, sample, false, dyes);
             if (model.emissive()) model.drawModel(matrix, buffers.getBuffer(model.emissionType()), sample, true);
         } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
         lastTime = time;

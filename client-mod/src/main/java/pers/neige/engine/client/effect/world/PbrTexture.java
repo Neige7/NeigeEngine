@@ -25,6 +25,16 @@ final class PbrTexture extends DynamicTexture {
     static int loads() { return LOADS.get(); }
     static int failures() { return FAILURES.get(); }
 
+    /** Albedo variants share the immutable normal and specular maps. */
+    PbrTexture(@NonNull Identifier id, @NonNull NativeImage image, @NonNull PbrTexture source) {
+        super(id::toString, image);
+        this.getTexture();
+        width = source.width;
+        height = source.height;
+        normals = source.normals;
+        specular = source.specular;
+    }
+
     PbrTexture(@NonNull Identifier id, @NonNull NativeImage image, @NonNull TextureSheet sheet) {
         super(id::toString, image);
         // Iris tracks getTexture(), while normal entity submission can use just the view.

@@ -844,11 +844,12 @@ public final class EffectManager {
         val session = sessions.get(viewer.getUniqueId());
         if (session == null || session.player != viewer || session.catalog != catalog || !session.link.ready()
             || !session.link.supports(ClientCapabilities.ITEM_MODELS)) return false;
-        val parts = command.trim().split("\\s+");
-        if (parts.length != 2 || !ItemModelCatalog.SLOTS.contains(parts[0])) return false;
-        if (!parts[1].equals("restore")) {
-            val def = session.catalog.items.forClient(session.link).getCompound(parts[1]);
-            if (def == null || !def.getCompound("views").contains(parts[0])) return false;
+        val layer = pers.neige.engine.common.item.CostumeCommand.parse(command);
+        if (layer == null || layer.extended() && !ClientCapabilities.supportsExtra(
+            session.extraCapabilities, ClientCapabilities.COSTUME_LAYERS)) return false;
+        if (!layer.model().equals("restore")) {
+            val def = session.catalog.items.forClient(session.link).getCompound(layer.model());
+            if (def == null || !def.getCompound("views").contains(layer.anchor())) return false;
         }
         plugin.sendPayload(viewer, "costume", "effects", new NbtCompound().putString("revision", session.revision)
             .putString("target", target.toString()).putString("command", command.trim()));

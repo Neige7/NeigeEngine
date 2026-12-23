@@ -2,6 +2,8 @@ package pers.neige.engine.client.effect.world;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.resources.ResourceLocation;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.model.HumanoidModel;
@@ -13,7 +15,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import pers.neige.engine.client.platform.ResourceLocations;
 import pers.neige.engine.client.platform.WorldFrame.ContextKey;
 
-public record EquipmentFrame(@NonNull List<ModelView> pieces, float time) {
+public record EquipmentFrame(@NonNull List<Piece> pieces, float time) {
+    record Piece(@NonNull ModelView view, @NonNull java.util.Map<String, Integer> dyes, @Nullable ResourceLocation texture) {}
     static final @NonNull ContextKey<EquipmentFrame> KEY = new ContextKey<>(
         ResourceLocations.fromNamespaceAndPath("neigeengine", "equipment"));
 
@@ -34,9 +37,10 @@ public record EquipmentFrame(@NonNull List<ModelView> pieces, float time) {
                               @NonNull MultiBufferSource collector, @NonNull Object renderer) {
         val frame = state.getRenderData(KEY);
         if (frame == null || !(renderer instanceof HumanoidModel<?> model)) return;
-        for (val view : frame.pieces) {
-            if ("both-legs".equals(view.part)) frame.draw(model.leftLeg, view, state, stack, collector);
-            if ("both-arms".equals(view.part)) frame.draw(model.leftArm, view, state, stack, collector);
+        for (val piece : frame.pieces) {
+            val view = piece.view();
+            if ("both-legs".equals(view.part)) frame.draw(model.leftLeg, piece, state, stack, collector);
+            if ("both-arms".equals(view.part)) frame.draw(model.leftArm, piece, state, stack, collector);
             val part = switch (view.part) {
                 case "body" -> model.body;
                 case "left-arm" -> model.leftArm;
@@ -45,18 +49,18 @@ public record EquipmentFrame(@NonNull List<ModelView> pieces, float time) {
                 case "right-leg", "both-legs" -> model.rightLeg;
                 default -> model.head;
             };
-            frame.draw(part, view, state, stack, collector);
+            frame.draw(part, piece, state, stack, collector);
         }
     }
 
-    private void draw(@NonNull ModelPart part, @NonNull ModelView view, @NonNull LivingSnapshot state,
+    private void draw(@NonNull ModelPart part, @NonNull Piece piece, @NonNull LivingSnapshot state,
                       @NonNull PoseStack stack, @NonNull MultiBufferSource collector) {
         if (!part.visible) return;
         stack.pushPose();
         try {
             part.translateAndRotate(stack);
             stack.scale(-1, -1, 1);
-            view.draw(stack, collector, time, state.lightCoords, OverlayTexture.NO_OVERLAY);
+            piece.view().draw(stack, collector, time, state.lightCoords, OverlayTexture.NO_OVERLAY, piece.dyes(), piece.texture());
         } finally {
             stack.popPose();
         }

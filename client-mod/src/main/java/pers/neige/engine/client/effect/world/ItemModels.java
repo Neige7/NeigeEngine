@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import pers.neige.engine.client.NeigeEngineMod;
 import pers.neige.engine.client.gui.tooltip.ClientItemCondition;
 import pers.neige.engine.common.item.ItemRule;
+import pers.neige.engine.common.item.CostumeCommand;
 import pers.neige.engine.common.nbt.NbtCompound;
 import pers.neige.engine.item.ItemComponentView;
 
@@ -61,7 +62,8 @@ public final class ItemModels {
 
     private final @NonNull Map<String, List<Candidate>> byView = new HashMap<>();
     private final @NonNull Map<String, ModelView> views = new LinkedHashMap<>();
-    private final @NonNull Map<UUID, Map<String, String>> costumes = new HashMap<>();
+    private final @NonNull Map<UUID, Map<String, CostumeCommand>> costumes = new HashMap<>();
+    private final CostumeTextures textures = new CostumeTextures();
     private @NonNull NbtCompound source = new NbtCompound();
     private boolean modern;
     private int rejected, fallback;
@@ -74,9 +76,11 @@ public final class ItemModels {
 
     public void clearCostumes() {
         costumes.clear();
+        textures.clear();
     }
 
     private void clearRules() {
+        textures.clear();
         byView.clear();
         views.clear();
         rejected = fallback = 0;
@@ -125,31 +129,48 @@ public final class ItemModels {
 
     public void refresh(@NonNull WorldEffects world, @NonNull NbtCompound presets) {
         load(world, presets, source, modern);
-        for (val slots : costumes.values()) slots.values().removeIf(id -> !views.containsKey(id));
+        for (val slots : costumes.values()) slots.values().removeIf(layer -> !views.containsKey(layer.view()));
         costumes.values().removeIf(Map::isEmpty);
     }
 
     public void tick(float time) {
         this.time = time;
-        if (costumes.isEmpty()) return;
         val level = Minecraft.getInstance().level;
-        costumes.keySet().removeIf(id -> level == null || !(pers.neige.engine.client.platform.ClientAccess.entity(level, id) instanceof LivingEntity target) || !target.isAlive());
+        if (costumes.keySet().removeIf(id -> level == null || !(pers.neige.engine.client.platform.ClientAccess.entity(level, id) instanceof LivingEntity target) || !target.isAlive()))
+            textures.dirty = true;
+        textures.tick(costumes.values(), views);
     }
 
     public boolean costume(@NonNull UUID target, @NonNull String slot, @NonNull String id) {
-        if (id.equals("restore")) {
+        val layer = CostumeCommand.parse(slot + " " + id);
+        return layer != null && costume(target, layer);
+    }
+
+    public boolean costume(@NonNull UUID target, @NonNull CostumeCommand layer) {
+        if (layer.model().equals("restore")) {
             val slots = costumes.get(target);
             if (slots != null) {
-                slots.remove(slot);
+                if (slots.remove(layer.slot()) != null) textures.dirty = true;
                 if (slots.isEmpty()) costumes.remove(target);
             }
             return true;
         }
         val level = Minecraft.getInstance().level;
-        val view = id + "/" + slot;
+        val view = layer.view();
         if (level == null || !(pers.neige.engine.client.platform.ClientAccess.entity(level, target) instanceof LivingEntity entity) || !entity.isAlive()
             || !views.containsKey(view) || !costumes.containsKey(target) && costumes.size() >= 128) return false;
-        costumes.computeIfAbsent(target, ignored -> new HashMap<>()).put(slot, view);
+        val slots = costumes.computeIfAbsent(target, ignored -> new LinkedHashMap<>());
+        if (layer.custom() && !slots.containsKey(layer.slot())
+            && slots.values().stream().filter(CostumeCommand::custom).count() >= 32) return false;
+        slots.put(layer.slot(), layer);
+        textures.dirty = true;
+        if (layer.custom()) {
+            // Sort only on changes. Equal priorities have stable ordering across observers.
+            val sorted = new ArrayList<>(slots.values());
+            sorted.sort(java.util.Comparator.comparingInt(CostumeCommand::layer).thenComparing(CostumeCommand::slot));
+            slots.clear();
+            for (val entry : sorted) slots.put(entry.slot(), entry);
+        }
         return true;
     }
 
@@ -158,15 +179,23 @@ public final class ItemModels {
     void equipment(@NonNull LivingEntity entity, @NonNull HumanoidRenderState state) {
         if (views.isEmpty() || !LivingModel.visible(entity, state) || state.getRenderData(LivingFrame.MODEL) != null) return;
         val slots = costumes.get(entity.getUUID());
-        List<ModelView> pieces = null;
+        List<EquipmentFrame.Piece> pieces = null;
         for (val slot : SLOTS) {
             val name = slot.getName();
-            val selected = slots == null ? null : views.get(slots.get(name));
+            val layer = slots == null ? null : slots.get(name);
+            val selected = layer == null ? null : views.get(layer.view());
             val view = selected == null ? lookup(entity.getItemBySlot(slot), name) : selected;
             if (view == null) continue;
             if (pieces == null) pieces = new ArrayList<>(4);
-            pieces.add(view);
+            pieces.add(new EquipmentFrame.Piece(view, selected == null ? Map.of() : layer.dyes(), textures.texture(layer)));
             EquipmentFrame.mask(state, slot);
+        }
+        if (slots != null) for (val layer : slots.values()) {
+            if (!layer.custom()) continue;
+            val view = views.get(layer.view());
+            if (view == null) continue;
+            if (pieces == null) pieces = new ArrayList<>(slots.size());
+            pieces.add(new EquipmentFrame.Piece(view, layer.dyes(), textures.texture(layer)));
         }
         if (pieces != null) state.setRenderData(EquipmentFrame.KEY, new EquipmentFrame(pieces, time));
     }
@@ -208,6 +237,7 @@ public final class ItemModels {
         views.forEach((key, value) -> results.add(key, value.state()));
         data.add("views", results);
         data.addProperty("costumes", costumes.size());
+        data.addProperty("costume-textures", textures.size());
         data.addProperty("rejected", rejected);
         data.addProperty("fallback", fallback);
         return data;

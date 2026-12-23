@@ -120,6 +120,7 @@ data: compact NBT-like compound bytes
 | `CUSTOM_BLOCK_MODELS` | 4 | 按区块同步自定义方块模型，需同时支持 `ITEM_MODELS`，遮罩还需 `BLOCK_REPLACEMENT` |
 | `CUSTOM_BLOCK_SPEED` | 8 | 已登记石头的变速采集。独立于物品外观、方块模型和网格替换 |
 | `NAVIGATION_STYLES` | 16 | 导航样式目录和指令中的样式 ID，需同时支持基础能力 `NAVIGATION` |
+| `COSTUME_LAYERS` | 32 | [自定义时装槽与骨骼染色](item-models.md)，需同时支持基础能力 `ITEM_MODELS` |
 
 服务端只接受扩展字段的 NBT `INT` 类型，缺失、负数或其他类型均按 0 处理。未知位被忽略，同一正数中已知的位继续有效。基础协商未通过时，扩展能力为 0。未报告扩展字段时仍能使用已协商的基础能力。
 
@@ -129,7 +130,7 @@ data: compact NBT-like compound bytes
 
 ### 导航样式
 
-双端启用全部扩展时，扩展值为 31。服务端在玩家就绪且同时支持基础导航和样式时，才会在 `effect-data/effects` 中附上非空的 `navigations`。目录按样式 ID 索引，每项为一个 `COMPOUND`。目录最多 128 项，单独编码最多 64 KiB。
+双端启用全部扩展时，扩展值为 63。服务端在玩家就绪且同时支持基础导航和样式时，才会在 `effect-data/effects` 中附上非空的 `navigations`。目录按样式 ID 索引，每项为一个 `COMPOUND`。目录最多 128 项，单独编码最多 64 KiB。
 
 | 字段 | NBT 类型 | 含义 |
 | --- | --- | --- |
