@@ -25,6 +25,8 @@ Both 1.3.0 clients share [animation and skinning](effects.md#model-animation), [
 
 Forge 47.4.1 is the build baseline. If Forge 47.3.0 throws a `NoSuchMethodError` for `ResourceLocation.fromNamespaceAndPath` while initializing `WorldEffects`, update the client mod to 1.0.9 or later. No server configuration changes are needed. Both clients support local [Bedrock model limits](effects.md#bedrock-model-complexity-limits).
 
+Since 1.6.0, Forge and NeoForge both support [named costume slots, layers, bone colors and RGB masks](item-models.md#costume-layers). Use the same mask and RGB values on both. Forge converts pixel formats internally. Keep the red and blue channels in their original order.
+
 Since 1.5.0, 26.3 and 1.20.1 share [adaptive screens, clipping, motion and transparent slots](gui-schema.md#ui-stage), [HUD anchors and layer controls](overlays.md#ui-hud), [local sounds](action-reference.md#client-state) and [fractional font scales](resource-fonts.md#ui-text). Both clients read the same settings and use their respective rendering and font sampling APIs.
 
 - Paper reuses server logic, configuration, NeigeItems actions and conditions with v1_20_R1 adapters for items, entities, chunks and mining. Resource and session delivery waits for channel registration.

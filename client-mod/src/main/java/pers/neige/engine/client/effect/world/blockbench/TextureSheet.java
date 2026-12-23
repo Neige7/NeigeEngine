@@ -61,6 +61,17 @@ public final class TextureSheet {
     }
 
     record Material(@NonNull Tile tile, float width, float height) {}
+    public record Region(int x, int y, int width, int height, int frameHeight) {}
+
+    /** Only keep the packed rectangles, never the encoded project images. */
+    public Map<Integer, Region> colorRegions() {
+        var regions = new HashMap<Integer, Region>();
+        materials.forEach((index, material) -> {
+            var tile = material.tile();
+            if (tile.png != null) regions.put(index, new Region(tile.x, tile.y, tile.width, tile.height, tile.frameHeight()));
+        });
+        return Map.copyOf(regions);
+    }
     private final @NonNull JsonArray textures;
     private final @NonNull String resource, override;
     private final @NonNull BlockbenchProject.PngSource source;

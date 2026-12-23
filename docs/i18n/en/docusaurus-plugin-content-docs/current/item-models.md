@@ -34,6 +34,53 @@ After enabling the example, use `costume: head crystal-gear` on either side to e
 
 Head overrides hide the vanilla helmet, ordinary item and skull layers. Equipment can change underneath. Restoring selects the current equipment. Entities considered invisible by vanilla and spectators keep vanilla handling. See [render verification](render-load.md) for item frames and costume changes.
 
+### Named costume layers and local colors {#costume-layers}
+
+Starting with 1.6.0, both 1.20.1 and 26.3 clients support `COSTUME_LAYERS` (32). Define `views.head` for both `hair` and `hat` in the item model catalog. Use the exact bone names from your model.
+
+```yaml
+- "costume: head:hair@1 hair"
+- "costume: head:hat@2 hat"
+- "costume: head:hair@1 hair Left=FF8080 Right=80C0FF"
+- "costume: head:hat@2 restore"
+```
+
+Use `view:name@layer model bone=RRGGBB ...`. Choose head, chest, legs or feet and set the attachment with the existing `part` option. Omitting @layer selects zero. Explicit layers range from 1 to 255. Slot and bone names accept 1–48 letters, digits, underscores, periods or hyphens. The full key includes view and layer. Reuse a key to replace its model or specify another layer to stack models. Restore each key separately.
+
+Each target accepts 32 extra layers. They submit after standard equipment in ascending layer order, then by full key. Depth testing still applies. Offset overlapping surfaces in the view. Extra layers preserve armor. Original slots retain their masking behavior. Full entity replacements still take precedence.
+
+Supply up to 16 distinct bone colors per command. Six hexadecimal RGB digits multiply the base texture and preserve alpha and separate emission. Children inherit their nearest ancestor’s color unless overridden. Reissue a model without colors to reset. Bedrock and free models use geometry groups for coloring, independent of skin weights. Missing bone names have no effect. Original slots also support colors. The server only sends plain original commands to older clients.
+
+#### Per-pixel RGB masks
+
+Use three colors for areas on the same bone. Supply a PNG through the resource pack or the server's `resources/assets/neigeengine/textures/` directory.
+
+```yaml
+hat:
+  views:
+    head:
+      preset: my-hat
+      dye-mask: neigeengine:textures/hat_mask.png
+      dye-texture: 0
+```
+
+Send `costume: head:hat@2 hat @r=80FFFF @g=FF80FF @b=FFFF80`. Each mask channel weights a six-digit RGB multiplier. Omitted channels keep the original color. Reissue the model without channel colors to reset. Bone colors multiply the result across the entire group.
+
+- Black or fully transparent pixels preserve the base texture. Weights exceeding 255 in total are normalized. Mask alpha scales coverage and base alpha stays intact. Use a light grayscale base for brighter dyes.
+- Match the base PNG dimensions for Bedrock. For free models, select one zero-based texture index per view with `dye-texture` (default 0). Match the pixel dimensions of one source frame. The same mask repeats on each frame. Separate emission remains unchanged.
+- Use a string for `dye-mask` and a nonnegative integer for `dye-texture`. The server rejects invalid types and negative indices on reload, keeping the previous configuration. A missing texture, mismatched mask size or exhausted budget leaves the base texture visible.
+- The client creates up to one variant per tick. Layers with the same view and mask colors share one texture even if their bone colors differ. Limits are 64 variants and 8,388,608 pixels total, counting PBR three times. Removing the last reference releases the variant. A resource refresh rebuilds worn variants. Leaving the session clears them all.
+
+#### In-game comparison
+
+The armor stand keeps its helmet model. Two extra layers are offset to either side. On the left, a solid red mask selects `@r=00FF00`, turning the main shape green. On the right, `root=FF0000 ring=0000FF` colors the body and ring separately.
+
+![Bedrock models on NeoForge 26.3 with a helmet and two tinted layers](../../../../images/costume-layers.png)
+
+The free model on 1.20.1 uses the same colors. On the left, only the main texture at index 0 changes. The ring uses a different texture and keeps its gold color.
+
+![Free models on Forge 1.20.1 with separate colors for the ring and body](../../../../images/forge-costume-layers.png)
+
 ![Appearance on NeoForge 26.3](../../../../images/appearance.png)
 
 ## Block coordinates

@@ -14,6 +14,9 @@
 
 ## 外观、装备和战斗
 
+- [多层时装](../../../../docs/item-models.md#costume-layers)的动作和观察者 API 走 `common:common.item.CostumeCommand#parse`、`server-plugin:effect.EffectManager#costume` 和 `client-mod:client.effect.world.ItemModels#costume`。原装备槽会屏蔽原显示，命名槽只叠加。按完整键撤回，检查 32 层上限、同键替换与同层排序。发送前查 `server-plugin:effect.catalog.ItemModelCatalog#acceptsCostume`。旧端只能收原四槽无染色指令，扩展语法需要 `ITEM_MODELS` 与 `COSTUME_LAYERS`。
+- 颜色分离查 `client-mod:client.effect.world.CostumeLayer#put`，父子骨骼查 `client-mod:client.effect.world.BedrockModel#drawBones`，遮罩权重查 `client-mod:client.effect.world.RgbDye#apply`。对照两版的 EquipmentFrame 和 ModelView，核对 `client-1201/shared-client.gradle` 的 ARGB 与 ABGR 转换。用相同遮罩配色、不同骨骼颜色验证 `client-mod:client.effect.world.CostumeTextures#tick` 共享贴图，核对 `costume-textures`、`costume-pixels` 在刷新、单层撤回和卸载时的变化。
+
 - [物品外观](../../../../docs/item-models.md)。查 `item-models/`、`server-plugin:effect.catalog.ItemModelCatalog`、`client-mod:client.effect.world.ItemModels#lookup`、`client-mod:client.effect.world.ItemPlacement`。分别测背包、手持、掉落、展示框、穿戴和时装。手动撤销、缺资源和未命中的视角都要检查原版绘制。
 - [生物外观](../../../../docs/living-models.md)。查 `entity-models/`、`server-plugin:effect.catalog.EntityModelCatalog`、`client-mod:client.effect.world.EntityModelSelector#refresh`、`client-mod:client.effect.world.WorldEffects#model`、`client-mod:client.effect.world.LivingModel`。检验按优先级选择、手动覆盖和还原。控制显示不应改变碰撞和伤害。
 - [武器连招](../../../../docs/weapons.md)在 `weapons/`。查 `server-plugin:effect.weapon.WeaponListener`、`server-plugin:effect.weapon.WeaponRules#input`、`server-plugin:effect.weapon.WeaponRules#sameWeapon` 和 `server-plugin:effect.EffectManager#interruptWeapon`。对照冷却、输入时限、换手、换物、正常耐久损耗、取消和重复触发。另查[挥动动画](../../../../docs/weapon-animations.md)的 `weapon-animations/`、`server-plugin:effect.weapon.WeaponAnimationCatalog`、`client-mod:client.effect.world.WeaponAnimations` 和两端 SwingTracker。

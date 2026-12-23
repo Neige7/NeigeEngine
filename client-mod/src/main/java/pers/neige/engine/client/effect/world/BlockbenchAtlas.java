@@ -17,8 +17,11 @@ final class BlockbenchAtlas {
     private static int pixels;
     private final int slot, size;
     final @NonNull Identifier id;
+    final @NonNull DynamicTexture original;
+    final @NonNull java.util.Map<Integer, TextureSheet.Region> regions;
 
     BlockbenchAtlas(@NonNull TextureSheet sheet) throws IOException {
+        regions = sheet.colorRegions();
         int area = sheet.width * sheet.height;
         boolean pbr = sheet.pbr && PbrTexture.available() && pixels + area * 3 <= 32 * 1024 * 1024;
         size = pbr ? area * 3 : area;
@@ -57,6 +60,7 @@ final class BlockbenchAtlas {
             throw failure;
         }
         SLOTS.set(slot);
+        original = texture;
         pixels += size;
     }
 

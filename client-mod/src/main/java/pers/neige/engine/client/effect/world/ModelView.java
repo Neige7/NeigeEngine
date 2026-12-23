@@ -3,6 +3,8 @@ package pers.neige.engine.client.effect.world;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Set;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import java.util.function.Consumer;
 import lombok.NonNull;
 import lombok.val;
@@ -24,7 +26,10 @@ final class ModelView implements SpecialModelRenderer<Float> {
     static final @NonNull Vector3fc[] EXTENTS = {new Vector3f(), new Vector3f(1)};
     final @NonNull String id;
     final @NonNull String part;
-    private final @NonNull EffectAsset asset;
+    final @NonNull EffectAsset asset;
+    final @NonNull String mask;
+    final int maskIndex;
+    final @NonNull EquipmentFrame.Piece plain = new EquipmentFrame.Piece(this, java.util.Map.of(), null);
     private final @Nullable AnimationClip clip;
     private final @NonNull Matrix4f transform;
     private volatile int frames, vertices;
@@ -34,6 +39,8 @@ final class ModelView implements SpecialModelRenderer<Float> {
               @NonNull NbtCompound view) {
         this.id = rule + "/" + name;
         this.asset = asset;
+        mask = view.getString("dye-mask", "");
+        maskIndex = view.getInt("dye-texture", 0);
         val placement = ItemPlacement.parse(name, view);
         part = placement.part();
         transform = placement.transform();
@@ -77,13 +84,19 @@ final class ModelView implements SpecialModelRenderer<Float> {
     }
 
     void draw(@NonNull PoseStack stack, @NonNull SubmitNodeCollector collector, float time, int light, int overlay) {
-        val type = asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
+        draw(stack, collector, time, light, overlay, java.util.Map.of(), null);
+    }
+
+    void draw(@NonNull PoseStack stack, @NonNull SubmitNodeCollector collector, float time, int light, int overlay,
+              @NonNull java.util.Map<String, Integer> dyes, @Nullable Identifier texture) {
+        val type = texture != null ? RenderTypes.entityCutout(texture, false)
+            : asset instanceof WorldSprite sprite ? sprite.renderType(sprite.frame(time)) : asset.renderType();
         val sample = asset instanceof BedrockModel ? new ModelPose(clip, clip == null ? time : clip.time(time), null,
             Set.of(), "", java.util.Map.of(), light, overlay, time, null, null) : null;
         collector.submitCustomGeometry(stack, type, (pose, output) -> {
             val matrix = new Matrix4f(pose.pose()).mul(transform);
             if (asset instanceof BedrockModel model) {
-                vertices = model.drawModel(matrix, output, sample);
+                vertices = model.drawModel(matrix, output, sample, false, dyes);
             } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
             lastTime = time;
             frames++;

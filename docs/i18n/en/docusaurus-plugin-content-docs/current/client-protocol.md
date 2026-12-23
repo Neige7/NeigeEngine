@@ -120,6 +120,7 @@ Protocol 1 uses the 31 non-sign bits of `capabilities` in `client-report` and an
 | `CUSTOM_BLOCK_MODELS` | 4 | Synchronize custom block models per chunk. Also requires `ITEM_MODELS` and for masks `BLOCK_REPLACEMENT` |
 | `CUSTOM_BLOCK_SPEED` | 8 | Modified mining speed for registered stone, independent of item appearances, models or mesh replacement |
 | `NAVIGATION_STYLES` | 16 | Navigation style catalog and command style ID. Also requires base `NAVIGATION` |
+| `COSTUME_LAYERS` | 32 | [Named costume layers and bone colors](item-models.md). Also requires base `ITEM_MODELS` |
 
 The server accepts only NBT `INT`. Missing, negative or mistyped extra values become 0. Unknown bits are ignored while known bits in a positive mask remain effective. Base negotiation failure clears extras. Missing extras preserve negotiated base features.
 
@@ -129,7 +130,7 @@ Extra flags belong to the current player session. Before readiness, after depart
 
 ### Navigation styles
 
-All current extra bits total 31. A ready player supporting both navigation and styles receives a nonempty `navigations` in `effect-data/effects` when available. Style IDs index `COMPOUND` values. Limit this catalog to 128 entries and 64 KiB encoded independently.
+All current extra bits total 63. A ready player supporting both navigation and styles receives a nonempty `navigations` in `effect-data/effects` when available. Style IDs index `COMPOUND` values. Limit this catalog to 128 entries and 64 KiB encoded independently.
 
 | Field | NBT type | Meaning |
 | --- | --- | --- |

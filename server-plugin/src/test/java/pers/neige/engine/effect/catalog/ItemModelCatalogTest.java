@@ -19,6 +19,48 @@ import pers.neige.engine.config.ConfigFolder;
 import pers.neige.engine.manager.ItemConditionManager;
 
 class ItemModelCatalogTest {
+    @Test
+    void onlyReadyClientsWithBothBitsCanReceiveExtendedCostumes() throws IOException {
+        val config = new MemoryConfiguration();
+        config.set("hat.views.head.preset", "prism");
+        val models = ItemModelCatalog.load(config, Map.of());
+        val ready = client(ClientCapabilities.SUPPORTED);
+        val missingBase = new ClientLink("ready", "1.6.0", 0, ClientCapabilities.SUPPORTED & ~ClientCapabilities.ITEM_MODELS);
+        val waiting = new ClientLink("waiting", "1.6.0", 0, ClientCapabilities.SUPPORTED);
+        for (val command : List.of("head hat", "head restore")) {
+            assertTrue(models.acceptsCostume(ready, 0, command));
+            assertTrue(models.acceptsCostume(ready, 31, command));
+        }
+        for (val command : List.of("head:hat@2 hat", "head:hat@2 restore", "head hat @r=00FF00", "head hat ring=FF0000")) {
+            assertFalse(models.acceptsCostume(ready, 31, command));
+            assertFalse(models.acceptsCostume(waiting, 63, command));
+            assertFalse(models.acceptsCostume(missingBase, 63, command));
+            assertTrue(models.acceptsCostume(ready, 32, command));
+        }
+        for (val command : List.of("feet:hat hat", "head:hat absent", "head:hat hat @r=fff", "head restore ring=000000"))
+            assertFalse(models.acceptsCostume(ready, 63, command));
+    }
+
+    @Test
+    void dyeTextureIndexCannotSilentlySelectAnotherTexture() throws IOException {
+        val config = new MemoryConfiguration();
+        config.set("hat.views.head.preset", "prism");
+        config.set("hat.views.head.dye-mask", "test:hat.png");
+        for (val invalid : List.of(-1, 0.5, 4294967296L, true, "first")) {
+            config.set("hat.views.head.dye-texture", invalid);
+            val error = assertThrows(IOException.class, () -> ItemModelCatalog.load(config, Map.of()), invalid.toString());
+            assertTrue(error.getMessage().contains("hat") && error.getMessage().contains("views.head.dye-texture"));
+        }
+        config.set("hat.views.head.dye-texture", 1);
+        val item = ItemModelCatalog.load(config, Map.of()).all().getCompound("hat");
+        val head = NbtCodec.decode(NbtCodec.encode(item)).getCompound("views").getCompound("head");
+        assertEquals(1, head.getInt("dye-texture", -1));
+        assertEquals("test:hat.png", head.getString("dye-mask", ""));
+        config.set("hat.views.head.dye-mask", 123);
+        assertTrue(assertThrows(IOException.class, () -> ItemModelCatalog.load(config, Map.of()))
+            .getMessage().contains("views.head.dye-mask"));
+    }
+
     private static @NonNull ClientLink client(int flags) {
         return new ClientLink("ready", "", 0, ClientCapabilities.ITEM_MODELS | flags);
     }

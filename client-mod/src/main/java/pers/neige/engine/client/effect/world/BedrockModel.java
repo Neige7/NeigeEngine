@@ -196,7 +196,7 @@ public final class BedrockModel implements EffectAsset {
         return context;
     }
 
-    private static byte @NonNull [] bytes(@NonNull String path) throws IOException {
+    static byte @NonNull [] bytes(@NonNull String path) throws IOException {
         try (val input = Minecraft.getInstance().getResourceManager().open(Identifier.parse(path))) {
             val data = input.readNBytes(BlockbenchProject.MAX_BYTES + 1);
             if (data.length > BlockbenchProject.MAX_BYTES) throw new IllegalArgumentException("resource exceeds 16 MiB");
@@ -405,11 +405,16 @@ public final class BedrockModel implements EffectAsset {
     }
 
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
+        return drawModel(pose, out, sample, glow, Map.of());
+    }
+
+    int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow,
+                  @NonNull Map<String, Integer> dyes) {
         val matrix = MATRICES.get().clear();
         matrix.set(pose).scale(scale);
         val inverse = orientations && !glow ? new Matrix4f(matrix).invert() : null;
         return drawBones(roots, matrix, out, sample, sample, new Vector3f(), TRANSFORMS.get(),
-            dynamic ? context(sample) : null, 0, glow, inverse);
+            dynamic ? context(sample) : null, 0, glow, inverse, dyes, -1);
     }
 
     private static void captureBone(Molang.@NonNull Context context, @NonNull String name, @NonNull Matrix4f transform) {
@@ -426,7 +431,8 @@ public final class BedrockModel implements EffectAsset {
     private int drawBones(@NonNull List<Bone> bones, @NonNull Matrix4fStack matrix,
                                  @NonNull VertexConsumer out, @NonNull ModelPose pose,
                                  @NonNull ModelPose inherited, @NonNull Vector3f scratch, @NonNull ModelTransforms transforms,
-                                 Molang.@Nullable Context context, int depth, boolean glow, @Nullable Matrix4f inverse) {
+                                 Molang.@Nullable Context context, int depth, boolean glow, @Nullable Matrix4f inverse,
+                                 @NonNull Map<String, Integer> dyes, int inheritedColor) {
         int count = 0;
         int tick = (int) (pose.elapsed() * 20);
         for (val bone : bones) {
@@ -437,6 +443,7 @@ public final class BedrockModel implements EffectAsset {
             transforms.joint(matrix, bone.name, bone.pivot, bone.rotation, sample, context, depth, global);
             if (inverse != null && context != null && context.needsBone(bone.name))
                 captureBone(context, bone.name, inverse.mul(matrix, new Matrix4f()));
+            int color = dyes.isEmpty() ? -1 : dyes.getOrDefault(bone.name, inheritedColor);
             for (val base : bone.cubes) {
                 if (glow && !bone.glow) continue;
                 val mesh = bone.skin == null ? base : transforms.skin(bone.skin, base, pose, sample, context, depth + 1);
@@ -450,13 +457,14 @@ public final class BedrockModel implements EffectAsset {
                     if (scratch.lengthSquared() > 0) scratch.normalize();
                     for (int j = 0; j < 4; j++) {
                         pers.neige.engine.client.effect.Vertices.texture(out, matrix, mesh[i++], mesh[i++], mesh[i++],
-                            mesh[i++] + u, mesh[i++] + v, -1, sample.overlay(), glow ? 0xF000F0 : sample.light(),
+                            mesh[i++] + u, mesh[i++] + v, color, sample.overlay(), glow ? 0xF000F0 : sample.light(),
                             scratch.x, scratch.y, scratch.z);
                     }
                     count += 4;
                 }
             }
-            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch, transforms, context, depth + 1, glow, inverse);
+            if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch,
+                transforms, context, depth + 1, glow, inverse, dyes, color);
             matrix.popMatrix();
         }
         return count;

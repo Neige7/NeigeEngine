@@ -1,4 +1,4 @@
-# NeigeEngine 1.5.0
+# NeigeEngine 1.6.0
 
 [简体中文](README.md) · **English**
 

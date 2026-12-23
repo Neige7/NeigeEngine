@@ -19,6 +19,7 @@
 | `stop-effect: <ID>` | `stop-effect: crystal`。星号批量停止，通常只停止自己创建的预设 |
 | `entity-model: <操作>` | `entity-model: set guardian`。还有 `restore`、`hide`、`show`、`animate`、`layer`、`layer-set`、`layer-clear`。详见[骨骼与分层](living-models.md) |
 | `costume: <部位> <外观或 restore>` | `costume: head crystal-gear`。改[穿戴外观](item-models.md)，不写玩家装备栏 |
+| `costume: <部位:名称@层号> <外观或 restore> [颜色...]` | `costume: head:hat@2 hat ring=FF8844 @r=00FFFF`。使用[命名槽和局部染色](item-models.md#costume-layers)，用 `costume: head:hat@2 restore` 单独撤回 |
 | `block-model: <模型或 restore> <x> <y> <z> [replace]` | `block-model: crystal 10 65 20 replace`。隐藏原版网格，仅改外观 |
 | `block-animation: play <x> <y> <z> <动作>` | `block-animation: reset 10 65 20` 恢复[方块默认动作](item-models.md#方块坐标) |
 | `camera: <操作>` | `camera: focus look-at 10.5 72 -31.5`。还可用 `record`、`mark`、`finish`、`edit`、`remove`、`play`、`stop`、`clear`。[录制与对焦](camera.md) |

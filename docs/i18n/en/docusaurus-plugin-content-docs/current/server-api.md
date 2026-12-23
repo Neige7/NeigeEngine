@@ -29,6 +29,7 @@ A scene result of `true` means the session accepted dispatch. Assets, distance, 
 | Scenes | `play`, `playAt`, `attach`, `animate`, `stop`, `stopAll`. Choose position or attachment by [preset type](effects.md#presets-and-playback). Access checks still apply |
 | Entity models | `setModel`, `animateEntity`, `setBoneVisible`, `setLayer`, `clearLayer`, `restoreModel`. Specify a bone, clip, blend ticks, speed and duration |
 | Costumes | `costume(uuid, EnginePlayer.CostumeSlot.HEAD, modelId)` supports HEAD, CHEST, LEGS and FEET. Pass null to restore equipment |
+| [Costume layers and colors](item-models.md#costume-layers) | Call `plugin.getEffects().costume(viewer, uuid, "head:hat@2 hat ring=FF8844 @r=00FFFF")` on the viewer's owning thread using the NeigeEngine plugin instance. Send `"head:hat@2 restore"` to remove that layer. A return value of `true` confirms dispatch. The client checks the target and resources |
 | Blocks | `setBlockModel`, `animateBlock`, `restoreBlock` change only the current view. Use [api.blocks()](custom-blocks-api.md) on the chunk's thread for persistent identities |
 | Navigation | `navigate`, `follow`, `stopNavigation` with a Location or target UUID, arrival radius 0.25–32 and null style for the default route |
 | Client events | `emit`, `subscribe`, `unsubscribe`, `cancelEvent`. See [client events](events.md) |

@@ -427,9 +427,8 @@ public final class ClientEffects {
             if ("client-event".equals(kind)) return events.control(request.getString("command", ""));
             if ("entity-model".equals(kind)) return world.model(presets, request);
             if ("costume".equals(kind)) {
-                val args = request.getString("command", "").split("\\s+");
-                return args.length == 2 && world.items.costume(java.util.UUID.fromString(request.getString("target", "")),
-                    args[0], args[1]);
+                val layer = pers.neige.engine.common.item.CostumeCommand.parse(request.getString("command", ""));
+                return layer != null && world.items.costume(java.util.UUID.fromString(request.getString("target", "")), layer);
             }
             if ("block-model".equals(kind)) return world.block(presets, request.getString("command", ""));
             if ("block-animation".equals(kind)) return world.blockAnimation(request);

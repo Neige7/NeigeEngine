@@ -29,6 +29,7 @@ view.setOverlayVariable("quest", "target-name", "前往目标");
 | 场景预设 | `play`、`playAt`、`attach`、`animate`、`stop`、`stopAll`。按[预设类别](effects.md#预设与播放)选择位置或挂载方式，访问条件照常检查 |
 | 实体外观 | `setModel`、`animateEntity`、`setBoneVisible`、`setLayer`、`clearLayer`、`restoreModel`。动画层按骨骼指定，参数依次为动作、混合刻数、速度和持续刻数 |
 | 时装 | `costume(uuid, EnginePlayer.CostumeSlot.HEAD, modelId)`。可选 HEAD、CHEST、LEGS、FEET。传入空引用恢复原装备 |
+| [时装叠穿与染色](item-models.md#costume-layers) | 在观察者所属线程通过 NeigeEngine 插件实例调用 `plugin.getEffects().costume(viewer, uuid, "head:hat@2 hat ring=FF8844 @r=00FFFF")`。用 `"head:hat@2 restore"` 撤回。`true` 表示指令已发出，客户端另行检查目标和资源 |
 | 方块 | `setBlockModel`、`animateBlock`、`restoreBlock` 只改变当前观察者的外观。持久方块身份使用 [api.blocks()](custom-blocks-api.md)，在区块所属线程操作 |
 | 导航 | `navigate`、`follow`、`stopNavigation`。目的地是 Location 或目标 UUID。到达半径 0.25 至 32，样式传入空引用使用默认路线 |
 | 客户端事件 | `emit`、`subscribe`、`unsubscribe`、`cancelEvent`。参见[客户端事件](events.md) |

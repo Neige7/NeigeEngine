@@ -19,6 +19,7 @@ Scene actions affect the current observer. Server calls check player and capabil
 | `stop-effect: <ID>` | `stop-effect: crystal`. Wildcard `*` stops many. Prefer stopping only your own effects |
 | `entity-model: <operation>` | `entity-model: set guardian`. Also `restore`, `hide`, `show`, `animate`, `layer`, `layer-set`, `layer-clear`. See [bones and layers](living-models.md) |
 | `costume: <part> <appearance or restore>` | `costume: head crystal-gear` changes [appearance](item-models.md) without writing equipment |
+| `costume: <part:name@layer> <appearance or restore> [colors...]` | `costume: head:hat@2 hat ring=FF8844 @r=00FFFF` uses [named slots and local tinting](item-models.md#costume-layers). Remove that layer with `costume: head:hat@2 restore` |
 | `block-model: <model or restore> <x> <y> <z> [replace]` | `block-model: crystal 10 65 20 replace` hides the vanilla mesh visually |
 | `block-animation: play <x> <y> <z> <clip>` | `block-animation: reset 10 65 20` restores the [default clip](item-models.md#block-coordinates) |
 | `camera: <operation>` | `camera: focus look-at 10.5 72 -31.5`. Also `record`, `mark`, `finish`, `edit`, `remove`, `play`, `stop`, `clear`. See [recording and focus](camera.md) |
