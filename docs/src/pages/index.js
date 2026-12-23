@@ -16,6 +16,13 @@ const scenes = [
   [translate({message: '地图校准'}), align, translate({message: '管理员对照地形，拖动图片并保存坐标偏移'}), 'image-map'],
 ];
 
+const sponsors = [
+  ['ki', 2000],
+  ['今夕', 100],
+  ['扎啤奶蛙', 100],
+  ['云', 100],
+];
+
 const sections = [
   [translate({message: '界面与交互'}), translate({message: '用同一套组件搭建窗口、HUD 与世界投影。'}), [
     [translate({message: '组件字段'}),'gui-schema'],
@@ -59,6 +66,7 @@ export default function Home() {
   const {siteConfig} = useDocusaurusContext();
   const [selected, select] = useState(0);
   const [name, image, text, page] = scenes[selected];
+  const sponsorTitle = translate({message: '赞助致谢'});
   return (
     <Layout title={translate({message: '使用手册'})} description={translate({message: '安装 NeigeEngine，为 Minecraft 服务器配置界面、模型、按键和地图，查阅双端 API 与实机示例。'})}>
       <main>
@@ -74,7 +82,9 @@ export default function Home() {
                 <Link href={siteConfig.customFields.repositoryUrl}>GitHub <span aria-hidden="true">↗</span></Link>
               </div>
               <Link className={styles.versions} to="/compatibility-1201/">{translate({message: '26.3 NeoForge　/　1.20.1 Forge 功能对照 ↗'})}</Link>
-              <div className={styles.community}>{translate({message: '交流 QQ 群'})} <strong>1136761585</strong>　·　<Link to="/source-guide/">{translate({message: '向自己的 Agent 提问'})}</Link></div>
+              <div className={styles.community}>
+                {translate({message: '交流 QQ 群'})} <strong>1136761585</strong>　·　<Link to="/source-guide/">{translate({message: '向自己的 Agent 提问'})}</Link>　·　<a href="#sponsors">{sponsorTitle}</a>
+              </div>
             </div>
             <div className={styles.preview}>
               <div className={styles.choices} role="group" aria-label={translate({message: '切换实机截图'})}>
@@ -97,6 +107,16 @@ export default function Home() {
               <div>{links.map(([label, id]) => <Link key={id} to={'/' + id + '/'}>{label}</Link>)}</div>
             </section>)}
           </div>
+        </section>
+        <section className={styles.sponsors} aria-labelledby="sponsors">
+          <h2 id="sponsors">{sponsorTitle}</h2>
+          <p>{translate({message: '感谢以下朋友无偿赞助 NeigeEngine，支持这个免费开源项目的开发与维护！'})}</p>
+          <dl>
+            {sponsors.map(([sponsor, amount]) => <div key={sponsor}>
+              <dt>{sponsor}</dt>
+              <dd>{translate({message: '{amount} 元'}, {amount: String(amount)})}</dd>
+            </div>)}
+          </dl>
         </section>
       </main>
     </Layout>

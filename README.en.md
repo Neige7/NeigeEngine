@@ -4,7 +4,7 @@
 
 **NeigeEngine is a free, open source Minecraft engine for 26.3 and 1.20.1.** Define gameplay on the server with YAML, NeigeItems actions and conditions. A matching client mod renders menus, models, particles and routes, and handles player input.
 
-[English manual](https://neige7.github.io/NeigeEngine/en/) · [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [First menu](docs/i18n/en/docusaurus-plugin-content-docs/current/first-menu.md) · [Gallery](docs/i18n/en/docusaurus-plugin-content-docs/current/gallery.md) · [Codex skill](.agents/skills/neige-engine/SKILL.md#english) · [GPLv3](LICENSE)
+[English manual](https://neige7.github.io/NeigeEngine/en/) · [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md) · [First menu](docs/i18n/en/docusaurus-plugin-content-docs/current/first-menu.md) · [Gallery](docs/i18n/en/docusaurus-plugin-content-docs/current/gallery.md) · [Codex skill](.agents/skills/neige-engine/SKILL.md#english) · [Sponsors](#sponsors) · [GPLv3](LICENSE)
 
 ![A navigation arrow and ground route on Forge 1.20.1](docs/images/forge-navigation.png)
 
@@ -38,6 +38,17 @@ Backends report [basic usage statistics](docs/i18n/en/docusaurus-plugin-content-
 The author recommends frontier models from OpenAI, Anthropic or Google for reading source and editing configuration, and advises against using DeepSeek (DS), Doubao or GLM for this project.
 
 If the engine cannot support your use case, [open an issue](https://github.com/Neige7/NeigeEngine/issues) with the scenario, expected behavior and what you tried. For bugs, include versions, minimal reproduction steps and redacted errors.
+
+## Sponsors
+
+Thank you for supporting NeigeEngine. Your donations help us develop and maintain this free, open source project.
+
+| Sponsor | Contribution |
+| --- | ---: |
+| ki | CNY 2000 |
+| 今夕 | CNY 100 |
+| 扎啤奶蛙 | CNY 100 |
+| 云 | CNY 100 |
 
 ## Development
 

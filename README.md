@@ -4,7 +4,7 @@
 
 **免费开源的 Minecraft 双端引擎，支持 26.3 和 1.20.1。** 在服务端用 YAML、NeigeItems 动作与条件定义玩法，在客户端显示界面、模型、粒子与导航，并响应玩家操作。
 
-[中文手册](docs/README.md) · [快速安装](docs/getting-started.md) · [第一个菜单](docs/first-menu.md) · [实机图鉴](docs/gallery.md) · [Codex Skill](.agents/skills/neige-engine/SKILL.md) · [GPLv3](LICENSE)
+[中文手册](docs/README.md) · [快速安装](docs/getting-started.md) · [第一个菜单](docs/first-menu.md) · [实机图鉴](docs/gallery.md) · [Codex Skill](.agents/skills/neige-engine/SKILL.md) · [赞助致谢](#赞助致谢) · [GPLv3](LICENSE)
 
 ![Forge 1.20.1 实机中的导航箭头与贴地路线](docs/images/forge-navigation.png)
 
@@ -38,6 +38,17 @@
 建议选用 OpenAI、Anthropic 或 Google 的前沿模型来读源码和修改配置。不建议使用 DeepSeek（DS）、豆包、GLM 等模型操作本项目。
 
 如果现有功能确实无法满足需求，请在本仓库的 **Issues** 提交使用场景、预期行为和已尝试的方案。报告故障时附上版本、最小复现步骤和脱敏后的报错。
+
+## 赞助致谢
+
+感谢以下朋友无偿赞助 NeigeEngine，支持这个免费开源项目的开发与维护！
+
+| 赞助者 | 赞助金额 |
+| --- | ---: |
+| ki | 2000 元 |
+| 今夕 | 100 元 |
+| 扎啤奶蛙 | 100 元 |
+| 云 | 100 元 |
 
 ## 开发
 

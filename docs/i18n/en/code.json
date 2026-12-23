@@ -169,5 +169,14 @@
   },
   "按功能查阅": {
     "message": "Explore by feature"
+  },
+  "赞助致谢": {
+    "message": "Sponsors"
+  },
+  "感谢以下朋友无偿赞助 NeigeEngine，支持这个免费开源项目的开发与维护！": {
+    "message": "Thank you for supporting NeigeEngine. Your donations help us develop and maintain this free, open source project."
+  },
+  "{amount} 元": {
+    "message": "CNY {amount}"
   }
 }

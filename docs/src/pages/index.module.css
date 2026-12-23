@@ -2,7 +2,7 @@
   background: radial-gradient(ellipse at 85% 0%, #1c4957, transparent 70%), #0b1c2a;
   color: #fff;
 }
-.inner, .guide {
+.inner, .guide, .sponsors {
   width: min(1180px, 91%);
   margin-inline: auto;
 }
@@ -42,18 +42,25 @@
 .community strong { color: #fff; user-select: all; }
 .community a { color: #7aeacc; }
 .guide { padding-block: 3rem 4rem; }
-.guide h2 { font-size: 1.8rem; }
+.guide h2, .sponsors h2 { font-size: 1.8rem; }
 .sections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem 3rem; margin-top: 1.5rem; }
 .sections section { border-top: 1px solid var(--ifm-color-emphasis-300); padding-top: 1.5rem; }
 .sections p { color: var(--ifm-color-emphasis-700); margin: .6rem 0; }
 .sections h3 { margin: 0; }
 .sections section div { display: flex; gap: .3rem 1rem; flex-wrap: wrap; font-size: .94rem; font-weight: 600; }
+.sponsors { padding-bottom: 4rem; }
+.sponsors h2 { scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem); }
+.sponsors dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin: 1.5rem 0 0; }
+.sponsors dl div { border-top: 1px solid var(--ifm-color-emphasis-300); padding-top: 1rem; }
+.sponsors dt { font-size: 1.15rem; font-weight: 700; }
+.sponsors dd { margin: 0; color: var(--ifm-color-primary); font-variant-numeric: tabular-nums; }
 @media (max-width: 960px) {
   .inner { grid-template-columns: 1fr; max-width: 640px; gap: 2rem; }
   .sections { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
   .sections { grid-template-columns: 1fr; }
+  .sponsors dl { grid-template-columns: 1fr 1fr; }
   .choices button { flex-basis: 50%; }
   .caption { flex-wrap: wrap; }
   .choices button, .caption, .versions { font-size: .8rem; }

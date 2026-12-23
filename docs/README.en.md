@@ -1,6 +1,6 @@
 # NeigeEngine English manual
 
-[简体中文](README.md) · **English** · [Read online](https://neige7.github.io/NeigeEngine/en/)
+[简体中文](README.md) · **English** · [Read online](https://neige7.github.io/NeigeEngine/en/) · [Sponsors](../README.en.md#sponsors)
 
 NeigeEngine is free and open source for Minecraft 26.3 and 1.20.1. Join QQ group **1136761585** for community discussion. For usage questions, ask your agent to load the [project skill](../.agents/skills/neige-engine/SKILL.md#english) and consult the source. Open an issue for missing functionality.
 

@@ -1,6 +1,6 @@
 # NeigeEngine 中文手册
 
-**简体中文** · [English](README.en.md) · [在线阅读](https://neige7.github.io/NeigeEngine/)
+**简体中文** · [English](README.en.md) · [在线阅读](https://neige7.github.io/NeigeEngine/) · [赞助致谢](../README.md#赞助致谢)
 
 免费开源，支持 Minecraft 26.3 和 1.20.1。**交流 QQ 群 1136761585**。使用问题请让自己的 Agent 加载[项目 Skill](../.agents/skills/neige-engine/SKILL.md) 并结合源码回答。缺少需要的功能时，请在仓库 Issues 描述需求。
 
