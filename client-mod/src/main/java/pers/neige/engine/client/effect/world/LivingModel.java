@@ -256,12 +256,39 @@ final class LivingModel extends WorldEffects.Instance {
         return LivingFrame.hand(entity, stack, view, transform.scale(16));
     }
 
-    void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta) {
+    void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta, ItemModels items) {
         if (entityId != entity.getId() || !visible(entity, state)) return;
         snapshot(entity, delta);
-        val pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
-        val frame = new LivingFrame(model(), pose, offset, hand(entity, mainHand, true, pose),
-            hand(entity, offHand, false, pose), metrics);
+        var pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
+        LivingFrame.Hand primary = null;
+        if (!mainHand.isEmpty()) {
+            val fitted = items.lookup(entity.getMainHandItem(), "actor");
+            if (fitted != null && model().hasLocator(fitted.locator)) {
+                var point = model().locator(fitted.locator, pose);
+                if (point != null) {
+                    if (!fitted.palm.isEmpty() && model().hasLocator(fitted.palm) && model().hasLocator(fitted.support)) {
+                        val primaryGrip = model().locator(fitted.palm, pose);
+                        val secondGrip = model().locator(fitted.support, pose);
+                        if (primaryGrip != null && secondGrip != null) {
+                            point = GripFit.apply(point, primaryGrip, secondGrip, fitted.reach);
+                        }
+                    }
+                    val motion = HeldMotion.sample(entity, fitted);
+                    primary = new LivingFrame.Hand(null, point.scale(16),
+                        motion == null ? fitted : motion.model(), motion == null ? items.time : motion.seconds());
+                    if (!fitted.maskBone.isEmpty() && model().hasBone(fitted.maskBone)) {
+                        // The mount may itself carry an embedded prop. Keep its parent transform for this frame.
+                        var excluded = new HashSet<>(pose.hidden());
+                        excluded.add(fitted.maskBone);
+                        pose = new ModelPose(pose.clip(), pose.time(), pose.blend(), Set.copyOf(excluded),
+                                pose.name(), pose.layers(), pose.light(), pose.overlay(),
+                                pose.elapsed(), pose.query(), pose.variables());
+                    }
+                }
+            }
+        }
+        if (primary == null) primary = hand(entity, mainHand, true, pose);
+        val frame = new LivingFrame(model(), pose, offset, primary, hand(entity, offHand, false, pose), metrics);
         state.setRenderData(LivingFrame.MODEL, frame);
         if (hideName) {
             state.nameTag = null;

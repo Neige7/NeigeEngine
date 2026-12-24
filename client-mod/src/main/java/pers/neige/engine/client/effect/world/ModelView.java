@@ -33,6 +33,10 @@ final class ModelView implements SpecialModelRenderer<Float> {
     private final @Nullable AnimationClip clip;
     private final @NonNull Matrix4f transform;
     private volatile int frames, vertices;
+    final String locator, maskBone, palm, support;
+    final String track;
+    private java.util.Map<String, ModelView> variants;
+    final float reach;
     private volatile float lastTime;
 
     ModelView(@NonNull String rule, @NonNull String name, @NonNull EffectAsset asset, @NonNull NbtCompound preset,
@@ -41,12 +45,51 @@ final class ModelView implements SpecialModelRenderer<Float> {
         this.asset = asset;
         mask = view.getString("dye-mask", "");
         maskIndex = view.getInt("dye-texture", 0);
+        locator = view.getString("locator", "");
+        maskBone = view.getString("mask-bone", "");
+        palm = view.getString("palm", "");
+        support = view.getString("support", "");
+        reach = (float)view.getDouble("reach", 0);
+        if (palm.isEmpty() != support.isEmpty() || (!palm.isEmpty() && !(reach >= 2 && reach <= 256))) {
+            throw new IllegalArgumentException("Invalid two-hand placement");
+        }
+        if (name.equals("actor") && locator.isBlank()) throw new IllegalArgumentException("Missing actor locator");
         val placement = ItemPlacement.parse(name, view);
         part = placement.part();
+        track = view.getString("motion-track", "");
         transform = placement.transform();
+        if (view.getBoolean("mirror-x", false)) transform.scale(-1, 1, 1);
         val animation = view.getString("clip", preset.getString("clip", ""));
         clip = animation.isEmpty() ? null : asset.clip(animation);
         if (!animation.isEmpty() && clip == null) throw new IllegalArgumentException("Missing view clip");
+    }
+
+    private ModelView(ModelView base, AnimationClip selected) {
+        id = base.id;
+        part = base.part;
+        asset = base.asset;
+        mask = base.mask;
+        maskIndex = base.maskIndex;
+        transform = base.transform;
+        locator = base.locator;
+        maskBone = base.maskBone;
+        palm = base.palm;
+        support = base.support;
+        reach = base.reach;
+        clip = selected;
+        track = base.track;
+    }
+
+    @Nullable ModelView withClip(String name) {
+        if (variants == null) variants = new java.util.HashMap<>();
+        var variant = variants.get(name);
+        if (variant != null) return variant;
+        var selected = asset.clip(name);
+        if (selected == null) return null;
+        if (variants.size() >= 256) variants.clear();
+        variant = new ModelView(this, selected);
+        variants.put(name, variant);
+        return variant;
     }
 
     void install(@NonNull ItemStackRenderState state, float time) {
@@ -110,6 +153,7 @@ final class ModelView implements SpecialModelRenderer<Float> {
     @NonNull JsonObject state() {
         val state = new JsonObject();
         state.addProperty("frames", frames);
+        if (!locator.isEmpty()) state.addProperty("locator", locator);
         state.addProperty("vertices", vertices);
         state.addProperty("time", lastTime);
         return state;

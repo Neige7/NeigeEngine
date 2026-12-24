@@ -695,7 +695,7 @@ public final class WorldEffects {
 
     public void extractLiving(@NonNull LivingEntity entity, @NonNull net.minecraft.client.renderer.entity.state.LivingEntityRenderState state) {
         float delta = state.partialTick;
-        if (instances.get(entity.getUUID()) instanceof LivingModel actor) actor.extract(entity, state, delta);
+        if (instances.get(entity.getUUID()) instanceof LivingModel actor) actor.extract(entity, state, delta, items);
         EquipmentFrame.extract(items, entity, state);
         if (entity.getVehicle() instanceof LivingEntity mount && instances.get(mount.getUUID()) instanceof LivingModel actor) {
             actor.seat(mount, entity, state, delta);
