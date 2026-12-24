@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "pers.neige.engine.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["CameraMixin", "LivingRendererMixin", "LivingSwingMixin", "ItemModelResolverMixin", "WeatherRendererMixin", "LightmapMixin", "SectionCopyMixin",
+  "client": ["CameraMixin", "LivingRendererMixin", "LivingSwingMixin", "ItemModelResolverMixin", "WeatherRendererMixin", "LightmapMixin", "SectionCopyMixin", "SkullRenderStateMixin", "SkullRendererMixin", "SkullOutlineMixin",
     "ChatScreenMixin", "ContainerScreenAccess", "ProgressScreenAccess", "LevelLoadingAccess", "FontAccess"],
   "injectors": {"defaultRequire": 1}
 }
