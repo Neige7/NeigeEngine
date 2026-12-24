@@ -35,6 +35,7 @@ import pers.neige.engine.effect.weapon.WeaponListener;
 import pers.neige.engine.effect.weapon.WeaponRules;
 import pers.neige.engine.NeigeEnginePlugin;
 import pers.neige.engine.common.nbt.NbtCompound;
+import pers.neige.engine.common.network.ScenePlacement;
 import pers.neige.engine.common.network.BlockAnimationCommand;
 import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.CameraCommand;
@@ -74,6 +75,7 @@ public final class EffectManager {
         private final @NonNull Catalog catalog;
         private final @NonNull String manifest;
         private final @NonNull String revision = UUID.randomUUID().toString();
+        private boolean scenePlacement;
         private int extraCapabilities;
         private boolean navigationStyles;
         private final @NonNull KeyState keys = new KeyState();
@@ -416,6 +418,7 @@ public final class EffectManager {
         }
         // Publish this session's immutable extension bits through the volatile ready link.
         val extra = link.readExtra(data);
+        session.scenePlacement = link.ready() && data.getBoolean(ScenePlacement.FEATURE, false);
         session.extraCapabilities = extra;
         session.link = link;
         plugin.recordEvent("client-link:" + player.getName() + ":" + link.status());
@@ -750,6 +753,27 @@ public final class EffectManager {
         plugin.sendPayload(viewer, "client-event", "effects", new NbtCompound().putString("revision", session.revision)
             .putString("command", command.trim()));
         return true;
+    }
+
+    /** One independent cast per instance ID. Never fall back to replacing a named effect on older clients. */
+    public boolean playScene(@NonNull Player viewer, @NonNull String id, @NonNull ScenePlacement placement) {
+        return sceneAllowed(viewer, id) && control(viewer, "play-effect", id, placement.data());
+    }
+
+    public boolean stopScene(@NonNull Player viewer, @NonNull String id, @NonNull UUID instance) {
+        return sceneAllowed(viewer, id) && control(viewer, "stop-effect", id,
+            new NbtCompound().putString("instance", instance.toString()));
+    }
+
+    private boolean sceneAllowed(Player viewer, String id) {
+        var session = currentSession(viewer);
+        if (session == null || !session.link.ready() || !session.scenePlacement
+            || id.isBlank() || id.indexOf(' ') >= 0 || "*".equals(id)) return false;
+        var preset = session.catalog.effects.getCompound(id);
+        return preset != null && switch (preset.getString("type", "")) {
+            case "model", "particle" -> true;
+            default -> preset.getBoolean("allow-placement", false);
+        };
     }
 
     public boolean play(@NonNull Player viewer, @NonNull String id) {

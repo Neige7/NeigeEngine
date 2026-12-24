@@ -433,6 +433,9 @@ public final class ClientEffects {
             if ("block-model".equals(kind)) return world.block(presets, request.getString("command", ""));
             if ("block-animation".equals(kind)) return world.blockAnimation(request);
             if ("stop-effect".equals(kind)) {
+                if (request.contains("instance")) {
+                    return world.stop(id, java.util.UUID.fromString(request.getString("instance", "")));
+                }
                 cameras.stop(id);
                 environment.stop(id);
                 screenEffects.stop(id);

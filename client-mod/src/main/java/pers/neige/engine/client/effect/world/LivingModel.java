@@ -144,7 +144,7 @@ final class LivingModel extends WorldEffects.Instance {
         return point.rotateLocalY(yaw(living, delta));
     }
 
-    private static float yaw(@NonNull LivingEntity entity, float delta) {
+    static float yaw(@NonNull LivingEntity entity, float delta) {
         return (180 - Mth.rotLerp(delta, entity.yBodyRotO, entity.yBodyRot)) * Mth.DEG_TO_RAD;
     }
 
