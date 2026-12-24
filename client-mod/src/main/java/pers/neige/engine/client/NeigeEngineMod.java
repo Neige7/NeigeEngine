@@ -104,6 +104,10 @@ public final class NeigeEngineMod {
         return EFFECTS.itemModel(state, stack, display);
     }
 
+    public static boolean activateBoundButton(@NonNull String id) {
+        return EFFECTS.button(id);
+    }
+
     public static @NonNull MapHud mapHud() {
         return EFFECTS.mapHud();
     }

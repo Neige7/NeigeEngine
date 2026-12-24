@@ -463,6 +463,19 @@ public final class ClientEffects {
         input(event.getKey(), event.getAction(), event.getModifiers());
     }
 
+    /** An explicit local click, never an action parsed from remote text. */
+    public boolean button(@NonNull String id) {
+        val mc = Minecraft.getInstance();
+        if (!mc.isSameThread() || keys == null || mc.player == null || mc.gui.overlay() != null || session.sessionId().isEmpty()) return false;
+        val binding = actionsById.get(id);
+        val trigger = keys.button(id);
+        if (binding == null || trigger == null || held.values().stream().anyMatch(p -> p.binding.id().equals(id))) return false;
+        val press = new Press(binding, trigger, ticks + binding.threshold);
+        dispatch(press, true);
+        dispatch(press, false);
+        return true;
+    }
+
     private void input(int key, int action, int modifiers) {
         if (keys == null || action == InputConstants.REPEAT) return;
         val minecraft = Minecraft.getInstance();
