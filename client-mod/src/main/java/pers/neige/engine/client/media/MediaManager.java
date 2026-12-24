@@ -24,7 +24,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jcodec.api.FrameGrab;
-import org.jcodec.api.PictureWithMetadata;
 import org.jcodec.common.io.FileChannelWrapper;
 import org.jcodec.common.io.NIOUtils;
 import lombok.Getter;
@@ -38,6 +37,22 @@ import pers.neige.engine.client.media.impl.Mp4Decoder;
 /** Owns asynchronous media decoders and their render-thread-owned dynamic textures for one GUI. */
 @Getter
 public final class MediaManager implements AutoCloseable {
+    /** Opt-in, local registration for a specific packaged video. A resource pack
+     * cannot select executable code, a command or a decoder by name. */
+    @FunctionalInterface
+    public interface VideoDecoder {
+        boolean play(Path localCopy, java.util.function.BooleanSupplier stopped, FrameConsumer frames)
+            throws IOException, InterruptedException;
+    }
+    @FunctionalInterface
+    public interface FrameConsumer {
+        void put(MediaFrame frame) throws InterruptedException;
+    }
+    private static final Map<Identifier, VideoDecoder> VIDEO_DECODERS = new java.util.concurrent.ConcurrentHashMap<>();
+    public static void registerVideoDecoder(@NonNull Identifier resource, @NonNull VideoDecoder decoder) {
+        if (VIDEO_DECODERS.putIfAbsent(resource, decoder) != null) throw new IllegalStateException("Duplicate decoder: " + resource);
+    }
+
     private static final @NonNull AtomicLong IDS = new AtomicLong();
     private static final @NonNull ExecutorService DECODERS =
         Executors.newCachedThreadPool(new MediaThreadFactory());
@@ -274,13 +289,16 @@ public final class MediaManager implements AutoCloseable {
                 try (InputStream input = media.open()) {
                     Files.copy(input, temporary, StandardCopyOption.REPLACE_EXISTING);
                 }
+                VideoDecoder provider = VIDEO_DECODERS.get(resource);
                 do {
-                    try (FileChannelWrapper channel = NIOUtils.readableChannel(temporary.toFile())) {
-                        FrameGrab grab = FrameGrab.createFrameGrab(channel);
-                        while (!closed) {
-                            PictureWithMetadata decoded = grab.getNativeFrameWithMetadata();
-                            if (decoded == null) break;
-                            queue.put(new QueueItem(Mp4Decoder.toFrame(decoded), false));
+                    if (closed) break;
+                    boolean handled = provider != null && provider.play(temporary, () -> closed,
+                        frame -> queue.put(new QueueItem(frame, false)));
+                    if (!handled && !closed) {
+                        try (FileChannelWrapper channel = NIOUtils.readableChannel(temporary.toFile())) {
+                            FrameGrab grab = FrameGrab.createFrameGrab(channel);
+                            Mp4Decoder.play(grab, () -> closed,
+                                (pts, frame) -> queue.put(new QueueItem(frame, false)));
                         }
                     }
                     if (loop && !closed) queue.put(new QueueItem(null, true));
