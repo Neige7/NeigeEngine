@@ -52,6 +52,7 @@ const sponsors = [
   ['午夜', 100],
   ['枕头', 100],
   ['绝世嘉豪', 100],
+  ['fake', 50],
 ];
 
 const sections = [

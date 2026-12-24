@@ -57,6 +57,7 @@
 | 午夜 | 100 元 |
 | 枕头 | 100 元 |
 | 绝世嘉豪 | 100 元 |
+| fake | 50 元 |
 
 如果 NeigeEngine 对你有帮助，欢迎[在爱发电支持 Neige](https://ifdian.net/a/Neige)。
 
