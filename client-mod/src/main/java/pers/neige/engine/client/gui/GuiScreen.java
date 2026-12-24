@@ -124,6 +124,73 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     private int dragButton = -1;
     private final @NonNull Map<String, String> dragComponents = new LinkedHashMap<>();
 
+    private @Nullable GuiSurface surface;
+    private boolean checkedSurface;
+    private final SurfaceItems surfaceItems = new SurfaceItems();
+
+    /** Read-only display item from a server-provided session variable (base64 gzip NBT). */
+    public @NonNull ItemStack surfaceItem(@NonNull String key) {
+        if (disposed || surface == null || originalScreen != null || sessionId.isEmpty()
+            || Minecraft.getInstance().gui.screen() != this) return ItemStack.EMPTY;
+        return surfaceItems.get(key, variables.get(key));
+    }
+
+    private @Nullable GuiSurface surface() {
+        if (!checkedSurface && !disposed && originalScreen == null && !sessionId.isEmpty()) {
+            checkedSurface = true;
+            try {
+                surface = Surfaces.open(this);
+            } catch (RuntimeException failure) {
+                System.getLogger(GuiScreen.class.getName()).log(System.Logger.Level.WARNING,
+                    "GUI surface rejected, using the declared layout", failure);
+            }
+        }
+        return surface;
+    }
+
+    /** Let a local surface reuse this session's declared GIF, resource revision and cleanup. */
+    public @Nullable Identifier surfaceGif(@NonNull String id) {
+        return surfaceGif(id, false);
+    }
+
+    /** Opt into bounded streaming only on clients with that decoder installed. */
+    public @Nullable Identifier surfaceGif(@NonNull String id, boolean stream) {
+        if (disposed || surface == null || Minecraft.getInstance().gui.screen() != this) return null;
+        GuiComponent component = components.get(id);
+        if (component == null || !"gif".equals(component.type())) return null;
+        return media.texture(id, stream ? "stream-gif" : "gif", component.path(this), component.loop(this), component.autoplay(this));
+    }
+
+    /** Access only a declared video on the currently displayed surface. */
+    public @Nullable Identifier surfaceVideo(@NonNull String id) {
+        if (disposed || surface == null || Minecraft.getInstance().gui.screen() != this) return null;
+        GuiComponent component = components.get(id);
+        if (component == null || !"video".equals(component.type())) return null;
+        return media.texture(id, "video", component.path(this), component.loop(this), component.autoplay(this));
+    }
+
+    public int surfaceMediaFrame(@NonNull String id) {
+        return disposed || surface == null ? -1 : media.frameIndex(id);
+    }
+
+    /** Invoke only a component action declared for this live screen. */
+    public boolean activateComponent(@NonNull String id, boolean right) {
+        return activateComponent(id, right, "");
+    }
+
+    /** Send the value of a local surface field through the live component's declared action.
+     *  The server must validate this player-provided text before using it. */
+    public boolean activateComponent(@NonNull String id, boolean right, @NonNull String value) {
+        if (!SurfaceText.accepts(value)) return false;
+        if (disposed || surface == null || originalScreen != null || sessionId.isEmpty() || Minecraft.getInstance().gui.screen() != this)
+            return false;
+        GuiComponent component = components.get(id);
+        String action = right ? "right" : "click";
+        if (component == null || isType(component, "slot") || !component.serverActionEnabled(action)) return false;
+        trigger(component, action, value);
+        return true;
+    }
+
     public GuiScreen(@NonNull GuiPayload payload) {
         this(decode(payload));
     }
@@ -431,7 +498,9 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     @Override
     protected void init() {
         updateStage();
-        for (val input : inputs) layoutInput(input, bounds(input), true);
+        if (surface() == null) {
+            for (val input : inputs) layoutInput(input, bounds(input), true);
+        }
         openOnce();
     }
 
@@ -487,11 +556,22 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     }
 
     @Override
+    public void extractBackground(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
+        GuiSurface local = surface();
+        if (local == null || local.drawDefaultBackground()) super.extractBackground(graphics, mouseX, mouseY, tick);
+    }
+
+    @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                    float partialTick) {
         refresh.frame();
         motionEngine.tickFrame(System.nanoTime(), hoveredComponent, this::resolveClientValue);
         updateStage();
+        GuiSurface local = surface();
+        if (local != null) {
+            local.draw(graphics, mouseX, mouseY, partialTick);
+            return;
+        }
         if (stage != null) {
             val scaler = stage;
             graphics.fill(0, 0, width, height, background());
@@ -661,6 +741,16 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         if (disposed) return;
         disposed = true;
         if (dragButton >= 0) clearSlotGesture();
+        surfaceItems.clear();
+        if (surface != null) {
+            GuiSurface old = surface;
+            surface = null;
+            try {
+                old.close();
+            } catch (RuntimeException failure) {
+                System.getLogger(GuiScreen.class.getName()).log(System.Logger.Level.WARNING, "GUI surface cleanup failed", failure);
+            }
+        }
         NeigeEngineMod.cancelPosts(this);
         if (opened && !closeActions.isEmpty()) {
             NeigeEngineMod.actions().execute(closeActions, this, "", "close", "")
@@ -913,6 +1003,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
+        GuiSurface local = surface();
+        if (local != null) return local.pressed(event, doubleClick);
         event = localEvent(event);
         for (GuiComponent component : reverseComponents()) {
             if (!isComponentVisibleAt(component, event.x(), event.y())) continue;
@@ -983,6 +1075,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public boolean mouseDragged(@NonNull MouseButtonEvent event, double deltaX, double deltaY) {
+        GuiSurface local = surface();
+        if (local != null) return local.dragged(event, deltaX, deltaY);
         event = localEvent(event);
         if (stage != null) {
             deltaX /= stage.logicalScale();
@@ -1000,6 +1094,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public boolean mouseReleased(@NonNull MouseButtonEvent event) {
+        GuiSurface local = surface();
+        if (local != null) return local.released(event);
         event = localEvent(event);
         if (dragButton == event.button() && dragButton >= 0) {
             // A server update or local action may have hidden or rebound a slot during the gesture.
@@ -1035,7 +1131,15 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     }
 
     @Override
+    public boolean charTyped(@NonNull net.minecraft.client.input.CharacterEvent event) {
+        GuiSurface local = surface();
+        return local != null ? local.typed(event) : super.charTyped(event);
+    }
+
+    @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
+        GuiSurface local = surface();
+        if (local != null) return local.key(event) || super.keyPressed(event);
         if (event.key() == InputConstants.KEY_TAB && !inputs.isEmpty()) {
             val step = event.hasShiftDown() ? -1 : 1;
             int index = inputs.indexOf(activeInput());
@@ -1061,6 +1165,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
+        GuiSurface local = surface();
+        if (local != null) { local.moved(mouseX, mouseY); return; }
         super.mouseMoved(mouseX, mouseY);
         if (stage != null) { mouseX = stage.toLocalX(mouseX); mouseY = stage.toLocalY(mouseY); }
         String next = "";
@@ -1087,6 +1193,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double xAmount, double yAmount) {
+        GuiSurface local = surface();
+        if (local != null) return local.scrolled(mouseX, mouseY, xAmount, yAmount);
         if (stage != null) { mouseX = stage.toLocalX(mouseX); mouseY = stage.toLocalY(mouseY); }
         for (GuiComponent component : reverseComponents()) {
             if (component instanceof InputComponent input && input.getWidget() instanceof MultiLineEditBox box
@@ -1539,7 +1647,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     private @NonNull GuiBounds screenBounds(@NonNull GuiComponent component) {
         val box = bounds(component);
-        if (stage == null) return box;
+        if (surface != null || stage == null) return box;
         if (component.parent().isEmpty() && component.id().startsWith("bg-full-")) return new GuiBounds(0, 0, width, height);
         return new GuiBounds(Math.round(stage.toScreenGuiX(box.x())), Math.round(stage.toScreenGuiY(box.y())),
             Math.round(box.width() * stage.logicalScale()), Math.round(box.height() * stage.logicalScale()));
@@ -1561,6 +1669,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     public @NonNull GuiBounds bounds(@NonNull GuiComponent component) {
+        GuiSurface local = surface();
+        if (local != null) return local.bounds(component.id());
         var x = originX + component.x(this);
         var y = originY + component.y(this);
         var child = component;
