@@ -240,17 +240,18 @@ public final class WorldEffects {
                 if (attack && states.contains("attack")) return states.getString("attack", idle);
                 if (living.isUsingItem() && states.contains("use")) return states.getString("use", idle);
             }
-            if (entity.isPassenger() && states.contains("ride")) return states.getString("ride", idle);
-            if (entity.isSwimming() && states.contains("swim")) return states.getString("swim", idle);
-            if (entity.isCrouching() && states.contains("sneak")) return states.getString("sneak", idle);
+            val heading = ActorGait.heading(entity.getX() - entity.xo, entity.getZ() - entity.zo, entity.getYRot());
+            val variant = ActorGait.special(states, heading, entity.isSprinting(), entity.isPassenger(),
+                entity.isSwimming(), entity instanceof LivingEntity actor && actor.isFallFlying(),
+                entity instanceof net.minecraft.world.entity.player.Player player && player.getAbilities().flying,
+                entity.isCrouching());
+            if (variant != null) return states.getString(variant, idle);
             if (actorStates != null) {
                 val name = actorStates.choose(states, states == this.states);
                 if (name != null) return name;
             }
             if (!entity.onGround() && states.contains("air")) return states.getString("air", idle);
-            if (entity.isSprinting() && states.contains("sprint")) return states.getString("sprint", idle);
-            double dx = entity.getX() - entity.xo, dz = entity.getZ() - entity.zo;
-            return dx * dx + dz * dz > 0.00001 ? states.getString("walk", idle) : idle;
+            return ActorGait.ground(states, heading, entity.isSprinting(), idle);
         }
 
         void animate(@NonNull String name) {
