@@ -306,6 +306,28 @@ aurora:
 - **帧间插值**。`frame_interpolate: true` 在加载时按刻混合相邻帧，包括末帧到首帧。播放时只移动 UV。序列总时长最多 65,536 刻，插值超出单张图的尺寸或面积预算时保留离散帧。错误帧号或时长使用第一帧。
 - **独立发光**。基岩贴图 `gem.png` 旁放 `gem_e.png`，透明处不发光。自由模型使用相同 `group` 的 `pbr_channel`，基础色为 `color`，引擎扩展的 `emissive` 提供独立 RGBA，或用 `mer` 的绿通道控制基础色的发光强度。两者都有时优先独立图。遮罩宽度与基础图一致，高度可为单帧或整条帧带。显式覆盖 `texture` 将替换整个工程材质。发光层使用全亮渲染，不改变方块亮度或照亮附近实体。
 
+#### 模型泛光 {#model-bloom}
+
+26.3 客户端可以在世界模型和生物外观的发光区域周围绘制柔和光晕。默认关闭。在 `models/` 的模型预设中加入 `bloom`，与 `geometry` 同级。以下数值为默认值。
+
+```yaml
+glowing-gem:
+  geometry: neigeengine:models/gem.geo.json
+  texture: neigeengine:textures/models/gem.png
+  bloom:
+    enabled: true
+    intensity: 1.3
+    radius: 1.0
+    near-strength: 0.68
+    far-strength: 0.52
+```
+
+基岩模型优先读取与基础图等大的 `gem_bloom.png`。白色表示完全参与，黑色或透明表示不参与。遮罩强度取最大 RGB 分量乘以透明度，光色和覆盖范围来自基础图。遮罩缺失时读取 `gem_e.png`。自由模型使用上面的 `emissive` 或 `mer` 发光层，跟随贴图动画。没有光源的模型不产生光晕。建议只画发光的纹路或光点，去掉贴图中预先画好的大块光圈。
+
+`intensity` 控制整体强度（0 至 4）。`near-strength` 与 `far-strength` 分别控制近、远光晕（各 0 至 2）。`radius` 在 0.25 至 4 之间调节两者的比例，越大越偏向远光晕，保持总强度不变。只开一层时调节比例无效。强度为零或两层都为零时停用。数值越界时保留原模型，跳过泛光。
+
+客户端可用 JVM 参数 `-Dneigeengine.bloom=medium` 选择档位。`low` 合并到半分辨率，`medium` 增加四分之一分辨率的远光晕，`high` 再增加八分之一分辨率的外晕。`off` 关闭。所有可见模型共享模糊处理。每帧最多收集 128 次绘制和 262,144 个顶点。光源按不透明场景深度测试，光晕可在可见边缘柔和扩散。界面预览、1.20.1、启用 Iris 光影包或不支持的渲染目标均沿用原有发光效果。
+
 #### 两种格式通用的 MoLang
 
 在基岩动画的 `bones` 中，或自由模型关键帧的 `data_points` 各轴上使用 [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) 表达式。每个轴最终取一个数值。下面的基岩动作每两秒上下移动一次。时间单位为秒，三角函数使用角度。建议显式设置 `animation_length`，省略时按最后一个时间键推断，纯表达式使用 3600 秒。

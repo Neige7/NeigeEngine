@@ -1131,7 +1131,7 @@ public final class WorldEffects {
                     val matrix = new Matrix4f(pose.pose());
                     int vertices;
                     if (asset instanceof BedrockModel model) {
-                        vertices = model.drawModel(matrix, out, frame.modelPose);
+                        vertices = model.drawWorld(matrix, out, frame.modelPose, false);
                         if (frame.modelPose.blend() != null) frame.metrics.blendedFrames++;
                     } else if (asset instanceof BedrockParticles particles) {
                         vertices = particles.drawAt(matrix, out, frame.time, camera.orientation, frame.locator, frame.metrics);
@@ -1145,7 +1145,7 @@ public final class WorldEffects {
                 if (asset instanceof BedrockModel model && model.emissive()) {
                     event.getSubmitNodeCollector().submitCustomGeometry(stack, model.emissionType(), (pose, out) -> {
                         if (frame.owner != null && frame.owner.released()) return;
-                        frame.metrics.emissiveVertices = model.drawModel(new Matrix4f(pose.pose()), out, frame.modelPose, true);
+                        frame.metrics.emissiveVertices = model.drawWorld(new Matrix4f(pose.pose()), out, frame.modelPose, true);
                     });
                 }
             } finally {

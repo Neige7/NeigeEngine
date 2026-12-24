@@ -25,7 +25,7 @@ import org.joml.Vector4f;
 
 /** Both programs are constants in the Mod. No pack, network or preset can furnish source. */
 final class WorldShader {
-    private static final @NonNull String VERTEX = """
+    static final @NonNull String VERTEX = """
         #version 330
         #extension GL_ARB_separate_shader_objects : require
         layout(location = 0) out vec2 uv;
@@ -34,7 +34,7 @@ final class WorldShader {
             gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
         }
         """;
-    private static final @NonNull String HEADER = """
+    static final @NonNull String HEADER = """
         #version 330
         #extension GL_ARB_separate_shader_objects : require
         layout(location = 0) in vec2 uv;
@@ -69,8 +69,12 @@ final class WorldShader {
     }
 
     static @NonNull GpuTextureView allocate(@NonNull String label, int width, int height) {
+        return allocate(label, width, height, GpuTexture.USAGE_COPY_DST);
+    }
+
+    static @NonNull GpuTextureView allocate(@NonNull String label, int width, int height, int usage) {
         val device = RenderSystem.getDevice();
-        val texture = device.createTexture(label, GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
+        val texture = device.createTexture(label, GpuTexture.USAGE_TEXTURE_BINDING | usage,
             GpuFormat.RGBA8_UNORM, width, height, 1, 1);
         try {
             return device.createTextureView(texture);

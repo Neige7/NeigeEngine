@@ -310,6 +310,28 @@ The 26.3 test pack in this screenshot includes a deliberately broken scale chann
 - With `frame_interpolate: true`, adjacent frames including the loop boundary are blended at load time for each tick. Playback changes only UV offsets. Sequences can span up to 65,536 ticks. If the expanded strip exceeds the per-image size or area budget, playback uses discrete frames. Invalid indices or durations use the first frame.
 - Place `gem_e.png` beside the Bedrock texture `gem.png`. Transparent pixels do not glow. Generic Models use matching `group` values. Set the base `pbr_channel` to `color`. Use the engine's `emissive` channel for a separate RGBA layer, or the green channel of `mer` to control emission of the base color. The independent layer takes precedence. Match the base width and either one frame or the full strip height. A preset `texture` override replaces the project materials. Full-bright emission does not light nearby blocks or entities.
 
+#### Model bloom {#model-bloom}
+
+The 26.3 client can draw a soft halo around selected regions of world models and living entity replacements. This is opt-in. Add `bloom` next to `geometry` in a preset under `models/`. The example shows the default values.
+
+```yaml
+glowing-gem:
+  geometry: neigeengine:models/gem.geo.json
+  texture: neigeengine:textures/models/gem.png
+  bloom:
+    enabled: true
+    intensity: 1.3
+    radius: 1.0
+    near-strength: 0.68
+    far-strength: 0.52
+```
+
+For Bedrock, place a matching `gem_bloom.png` beside the base texture. White selects the full base color, black or transparent selects none. The maximum RGB channel times mask alpha scales the base color and alpha. Without a mask the client uses `gem_e.png`. Generic Models follow the animated `emissive` or `mer` layer described above. A model without a source produces no halo. Paint just the bright lines or points and remove any large baked halos from the texture.
+
+`intensity` sets overall strength (0 to 4). `near-strength` and `far-strength` weight the two blur widths (0 to 2 each). Increasing `radius` (0.25 to 4) shifts more light into the wider blur at constant total strength. It has no effect with only one width enabled. Zero intensity or two zero weights disable bloom. Out-of-range values skip bloom and keep the model visible.
+
+Set the client JVM option `-Dneigeengine.bloom=medium` to choose quality. `low` combines both weights at half resolution. `medium` adds a quarter-resolution halo and `high` adds an eighth-resolution outer halo. `off` disables bloom. All visible models share the blur passes, with a limit of 128 source draws and 262,144 vertices per frame. Opaque scene depth occludes sources, while visible edges can spread light across silhouettes. GUI previews, 1.20.1, active Iris shader packs and unsupported targets retain existing emission.
+
 #### Common MoLang expressions
 
 Use [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) in Bedrock animation `bones` or in each axis of Generic Model `data_points`. Each axis takes a numeric result. This Bedrock clip moves up and down once every two seconds. Time is in seconds and trigonometric functions use degrees. Set `animation_length` explicitly where possible. Otherwise the last timed key determines the duration, or 3600 seconds for expression-only clips.

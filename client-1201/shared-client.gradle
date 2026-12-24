@@ -214,7 +214,7 @@ def shared = tasks.register('sharedClient', Sync) {
     inputs.files(fileTree(local) { include '**/*.java' }).withPathSensitivity(PathSensitivity.RELATIVE)
     from(source) {
         exclude { entry -> !entry.directory && new File(local, entry.path).isFile() }
-        exclude '**/mixin/**', '**/network/**'
+        exclude '**/mixin/**', '**/network/**', '**/effect/screen/BloomShaders.java'
         filteringCharset = 'UTF-8'
         filter { String line ->
             aliases.each { key, value -> line = line.replace(key, value) }

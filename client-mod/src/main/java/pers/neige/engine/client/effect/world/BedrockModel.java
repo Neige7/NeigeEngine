@@ -21,6 +21,8 @@ import pers.neige.engine.client.effect.AnimationClip;
 import pers.neige.engine.client.effect.ModelExpressions;
 import pers.neige.engine.client.effect.EffectAsset;
 import pers.neige.engine.client.effect.Molang;
+import pers.neige.engine.client.effect.screen.BloomSettings;
+import pers.neige.engine.client.effect.screen.ModelBloom;
 import pers.neige.engine.client.effect.world.blockbench.BlockbenchProject;
 import pers.neige.engine.client.effect.world.blockbench.Skin;
 import pers.neige.engine.client.effect.world.blockbench.TextureSheet;
@@ -54,12 +56,21 @@ public final class BedrockModel implements EffectAsset {
     private final @NonNull ModelExpressions expressions;
     private int warnings;
     private final float scale;
+    private @Nullable BloomSettings bloom;
+    private @Nullable Identifier bloomMask;
     private static final @NonNull ThreadLocal<ModelTransforms> TRANSFORMS = ThreadLocal.withInitial(ModelTransforms::new);
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
         scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
         val resource = config.getString("geometry", "");
+        if (ModelBloom.enabled()) {
+            try {
+                bloom = BloomSettings.read(config);
+            } catch (IllegalArgumentException invalid) {
+                warn(resource, "bloom disabled (" + invalid.getMessage() + ")");
+            }
+        }
         if (resource.endsWith(".bbmodel")) {
             try {
                 val project = new BlockbenchProject(bytes(resource), resource, config.getString("texture", ""),
@@ -105,6 +116,11 @@ public final class BedrockModel implements EffectAsset {
             val mask = Identifier.fromNamespaceAndPath(texture.getNamespace(),
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_e.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) emissive = mask;
+        }
+        if (bloom != null && texture.getPath().endsWith(".png")) {
+            val light = Identifier.fromNamespaceAndPath(texture.getNamespace(),
+                texture.getPath().substring(0, texture.getPath().length() - 4) + "_bloom.png");
+            if (Minecraft.getInstance().getResourceManager().getResource(light).isPresent()) bloomMask = light;
         }
         val source = EffectAsset.read(resource);
         expressions = new ModelExpressions(source, field -> warn(resource, field));
@@ -404,17 +420,30 @@ public final class BedrockModel implements EffectAsset {
         return drawModel(pose, out, sample, false);
     }
 
+    int drawWorld(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
+        if (bloom == null || !ModelBloom.enabled()) return drawModel(pose, out, sample, glow);
+        // Only the base pass feeds the preset's halo. Keep the full-bright core out of other emission collectors.
+        val source = bloomMask == null ? emissive : texture;
+        val light = glow || source == null ? null : ModelBloom.capture(source, bloomMask, bloom);
+        return drawModel(pose, out, sample, glow, Map.of(), light);
+    }
+
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
         return drawModel(pose, out, sample, glow, Map.of());
     }
 
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow,
                   @NonNull Map<String, Integer> dyes) {
+        return drawModel(pose, out, sample, glow, dyes, null);
+    }
+
+    private int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow,
+                          @NonNull Map<String, Integer> dyes, @Nullable ModelBloom light) {
         val matrix = MATRICES.get().clear();
         matrix.set(pose).scale(scale);
         val inverse = orientations && !glow ? new Matrix4f(matrix).invert() : null;
         return drawBones(roots, matrix, out, sample, sample, new Vector3f(), TRANSFORMS.get(),
-            dynamic ? context(sample) : null, 0, glow, inverse, dyes, -1);
+            dynamic ? context(sample) : null, 0, glow, inverse, dyes, -1, light);
     }
 
     private static void captureBone(Molang.@NonNull Context context, @NonNull String name, @NonNull Matrix4f transform) {
@@ -432,7 +461,7 @@ public final class BedrockModel implements EffectAsset {
                                  @NonNull VertexConsumer out, @NonNull ModelPose pose,
                                  @NonNull ModelPose inherited, @NonNull Vector3f scratch, @NonNull ModelTransforms transforms,
                                  Molang.@Nullable Context context, int depth, boolean glow, @Nullable Matrix4f inverse,
-                                 @NonNull Map<String, Integer> dyes, int inheritedColor) {
+                                 @NonNull Map<String, Integer> dyes, int inheritedColor, @Nullable ModelBloom light) {
         int count = 0;
         int tick = (int) (pose.elapsed() * 20);
         for (val bone : bones) {
@@ -452,10 +481,15 @@ public final class BedrockModel implements EffectAsset {
                     if (glow && atlas != null && (surface == null || !surface.glow())) { i += FACE_FLOATS; continue; }
                     float u = glow && surface != null ? surface.glowU() : 0;
                     float v = surface == null ? 0 : surface.offset(tick, glow);
+                    boolean emit = light != null && (atlas == null || surface != null && surface.glow());
+                    float lightU = emit && surface != null ? surface.glowU() : 0;
+                    float lightV = emit && surface != null ? surface.offset(tick, true) : 0;
                     scratch.set(mesh[i++], mesh[i++], mesh[i++]);
                     matrix.transformDirection(scratch);
                     if (scratch.lengthSquared() > 0) scratch.normalize();
                     for (int j = 0; j < 4; j++) {
+                        if (emit) light.vertex(matrix, mesh[i], mesh[i + 1], mesh[i + 2],
+                            mesh[i + 3] + lightU, mesh[i + 4] + lightV);
                         pers.neige.engine.client.effect.Vertices.texture(out, matrix, mesh[i++], mesh[i++], mesh[i++],
                             mesh[i++] + u, mesh[i++] + v, color, sample.overlay(), glow ? 0xF000F0 : sample.light(),
                             scratch.x, scratch.y, scratch.z);
@@ -464,7 +498,7 @@ public final class BedrockModel implements EffectAsset {
                 }
             }
             if (!bone.children.isEmpty()) count += drawBones(bone.children, matrix, out, pose, sample, scratch,
-                transforms, context, depth + 1, glow, inverse, dyes, color);
+                transforms, context, depth + 1, glow, inverse, dyes, color, light);
             matrix.popMatrix();
         }
         return count;

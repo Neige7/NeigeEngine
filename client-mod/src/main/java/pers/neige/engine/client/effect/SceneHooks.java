@@ -9,6 +9,7 @@ import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import pers.neige.engine.client.effect.navigation.Navigation;
 import pers.neige.engine.client.effect.screen.ClientEnvironment;
+import pers.neige.engine.client.effect.screen.ModelBloom;
 import pers.neige.engine.client.effect.screen.ScreenEffects;
 import pers.neige.engine.client.effect.world.WorldEffects;
 
@@ -25,6 +26,7 @@ final class SceneHooks {
         ModLoadingContext.get().getActiveContainer().getEventBus().addListener(effects::registerLiving);
         val bus = NeoForge.EVENT_BUS;
         bus.addListener(world::extract);
+        bus.addListener(ModelBloom::begin);
         bus.addListener(world::submit);
         // GameRenderer.render prepares custom geometry synchronously before this event.
         bus.addListener((RenderFrameEvent.Post event) -> world.afterFrame());
@@ -38,6 +40,9 @@ final class SceneHooks {
         bus.addListener(navigation::hud);
         bus.addListener(screenEffects::render);
         bus.addListener(screenEffects::extract);
+        bus.addListener(ModelBloom::finish);
         bus.addListener(screenEffects::post);
+        bus.addListener((RenderFrameEvent.Post event) -> ModelBloom.afterFrame());
+        bus.addListener((ClientStoppingEvent event) -> ModelBloom.close());
     }
 }
