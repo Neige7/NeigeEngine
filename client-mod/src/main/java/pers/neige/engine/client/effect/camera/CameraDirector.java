@@ -58,6 +58,7 @@ public final class CameraDirector {
     }
 
     public void clear() {
+        CameraMovement.clear();
         stop("*");
         draft = new CameraDraft();
         if (prompt != null && Minecraft.getInstance().gui.screen() == prompt) Minecraft.getInstance().gui.setScreen(null);
