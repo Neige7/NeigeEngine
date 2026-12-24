@@ -275,6 +275,9 @@ public final class WorldEffects {
             clip = next;
             simulation = null;
             clipName = name;
+            if (this instanceof LivingModel actor) {
+                pers.neige.engine.client.effect.screen.EntityGlow.animation(actor.entityId,name);
+            }
             clipStart = age;
             metrics = new Metrics();
         }

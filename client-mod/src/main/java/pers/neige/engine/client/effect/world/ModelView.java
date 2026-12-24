@@ -3,12 +3,12 @@ package pers.neige.engine.client.effect.world;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import java.util.function.Consumer;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +32,8 @@ final class ModelView implements SpecialModelRenderer<Float> {
     final @NonNull EquipmentFrame.Piece plain = new EquipmentFrame.Piece(this, java.util.Map.of(), null);
     private final @Nullable AnimationClip clip;
     private final @NonNull Matrix4f transform;
-    private volatile int frames, vertices;
+    private volatile int frames, vertices, glowFrames;
+    private final @Nullable Identifier glow;
     private volatile float lastTime;
 
     ModelView(@NonNull String rule, @NonNull String name, @NonNull EffectAsset asset, @NonNull NbtCompound preset,
@@ -41,6 +42,12 @@ final class ModelView implements SpecialModelRenderer<Float> {
         this.asset = asset;
         mask = view.getString("dye-mask", "");
         maskIndex = view.getInt("dye-texture", 0);
+        var value = view.getString("emissive", "");
+        glow = value.isEmpty() ? null : Identifier.parse(value);
+        if (glow != null && (!(asset instanceof BedrockModel)
+                || net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(glow).isEmpty())) {
+            throw new IllegalArgumentException("Missing emissive layer");
+        }
         val placement = ItemPlacement.parse(name, view);
         part = placement.part();
         transform = placement.transform();
@@ -101,15 +108,27 @@ final class ModelView implements SpecialModelRenderer<Float> {
             lastTime = time;
             frames++;
         });
-        if (asset instanceof BedrockModel model && model.emissive()) {
-            collector.submitCustomGeometry(stack, model.emissionType(), (pose, out) ->
-                model.drawModel(new Matrix4f(pose.pose()).mul(transform), out, sample, true));
+        if (asset instanceof BedrockModel model && (glow != null || model.emissive())) {
+            val render = glow == null ? model.emissionType() : RenderTypes.entityTranslucentEmissive(glow);
+            collector.submitCustomGeometry(stack, render, (pose, out) -> {
+                val matrix = new Matrix4f(pose.pose()).mul(transform);
+                boolean gui = id.endsWith("/gui");
+                if (glow != null) {
+                    val sink = gui ? out : pers.neige.engine.client.effect.screen.EntityGlow.capture(glow, matrix, out);
+                    val full = new ModelPose(clip, sample.time(), null, Set.of(), "", java.util.Map.of(),
+                        0xF000F0, overlay, time, null, null);
+                    model.drawModel(matrix, sink, full, false, dyes);
+                } else if (gui) model.drawModel(matrix, out, sample, true, java.util.Map.of());
+                else model.drawModel(matrix, out, sample, true);
+                glowFrames++;
+            });
         }
     }
 
     @NonNull JsonObject state() {
         val state = new JsonObject();
         state.addProperty("frames", frames);
+        state.addProperty("emissive-frames", glowFrames);
         state.addProperty("vertices", vertices);
         state.addProperty("time", lastTime);
         return state;

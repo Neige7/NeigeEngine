@@ -46,6 +46,7 @@ public final class BedrockModel implements EffectAsset {
     private final @NonNull Identifier texture;
     private final @Nullable BlockbenchAtlas atlas;
     private @Nullable Identifier emissive;
+    private final float intensity;
     private boolean dynamic, global, animated;
     final @NonNull Set<String> inputs = new java.util.HashSet<>();
     final @NonNull Map<String, Object> constants = new HashMap<>();
@@ -58,6 +59,8 @@ public final class BedrockModel implements EffectAsset {
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
+        intensity = (float) config.getDouble("emissive-intensity", 1);
+        if (!(intensity >= 0 && intensity <= 1)) throw new IOException("Invalid emissive intensity");
         scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
         val resource = config.getString("geometry", "");
         if (resource.endsWith(".bbmodel")) {
@@ -101,7 +104,13 @@ public final class BedrockModel implements EffectAsset {
         }
         atlas = null;
         texture = Identifier.parse(config.getString("texture", ""));
-        if (texture.getPath().endsWith(".png")) {
+        val override = config.getString("emissive", "");
+        if (!override.isEmpty()) {
+            emissive = Identifier.parse(override);
+            if (Minecraft.getInstance().getResourceManager().getResource(emissive).isEmpty()) {
+                throw new IOException("Missing emissive layer");
+            }
+        } else if (texture.getPath().endsWith(".png")) {
             val mask = Identifier.fromNamespaceAndPath(texture.getNamespace(),
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_e.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) emissive = mask;
@@ -283,7 +292,7 @@ public final class BedrockModel implements EffectAsset {
     boolean animated() { return animated; }
     boolean dynamic() { return dynamic; }
     int warnings() { return warnings; }
-    boolean emissive() { return emissive != null; }
+    boolean emissive() { return emissive != null && intensity > 0; }
     @NonNull net.minecraft.client.renderer.rendertype.RenderType emissionType() {
         return net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(emissive);
     }
@@ -405,7 +414,9 @@ public final class BedrockModel implements EffectAsset {
     }
 
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
-        return drawModel(pose, out, sample, glow, Map.of());
+        val sink = glow && emissive != null
+            ? pers.neige.engine.client.effect.screen.EntityGlow.capture(emissive, pose, out, intensity) : out;
+        return drawModel(pose, sink, sample, glow, Map.of());
     }
 
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow,
@@ -444,6 +455,7 @@ public final class BedrockModel implements EffectAsset {
             if (inverse != null && context != null && context.needsBone(bone.name))
                 captureBone(context, bone.name, inverse.mul(matrix, new Matrix4f()));
             int color = dyes.isEmpty() ? -1 : dyes.getOrDefault(bone.name, inheritedColor);
+            if (glow && intensity < 1) color = (Math.round(255 * intensity) << 24) | (color & 0xFFFFFF);
             for (val base : bone.cubes) {
                 if (glow && !bone.glow) continue;
                 val mesh = bone.skin == null ? base : transforms.skin(bone.skin, base, pose, sample, context, depth + 1);

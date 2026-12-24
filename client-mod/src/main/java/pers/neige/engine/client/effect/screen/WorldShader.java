@@ -23,9 +23,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-/** Both programs are constants in the Mod. No pack, network or preset can furnish source. */
+/** All programs are constants in the Mod. No pack, network or preset can furnish source. */
 final class WorldShader {
-    private static final @NonNull String VERTEX = """
+    static final @NonNull String VERTEX = """
         #version 330
         #extension GL_ARB_separate_shader_objects : require
         layout(location = 0) out vec2 uv;
@@ -34,7 +34,7 @@ final class WorldShader {
             gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
         }
         """;
-    private static final @NonNull String HEADER = """
+    static final @NonNull String HEADER = """
         #version 330
         #extension GL_ARB_separate_shader_objects : require
         layout(location = 0) in vec2 uv;
@@ -55,17 +55,27 @@ final class WorldShader {
     private @Nullable CompiledRenderPipeline compiled;
     private final @NonNull List<String> samplers;
     private final @NonNull String fragment;
+    private final @NonNull String vertex;
 
     private WorldShader(@NonNull String name, @NonNull List<String> samplers, @NonNull String fragment) {
+        this(name, samplers, VERTEX, fragment, ColorTargetState.DEFAULT, false);
+    }
+
+    WorldShader(@NonNull String name, @NonNull List<String> samplers, @NonNull String vertex, @NonNull String fragment,
+                @NonNull ColorTargetState output, boolean geometry) {
+        this.vertex = vertex;
         this.samplers = samplers;
         this.fragment = fragment;
         val key = Identifier.fromNamespaceAndPath("neigeengine", "internal/" + name);
         val layout = BindGroupLayout.builder().withUniform("ViewData", UniformType.UNIFORM_BUFFER);
         samplers.forEach(sampler -> layout.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER));
-        pipeline = RenderPipeline.builder()
+        val builder = RenderPipeline.builder()
             .withLocation(key).withVertexShader(key).withFragmentShader(key)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
-            .withColorTargetState(ColorTargetState.DEFAULT).withBindGroupLayout(layout.build()).build();
+            .withColorTargetState(output).withBindGroupLayout(layout.build());
+        if (geometry) builder.withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX)
+            .withDepthStencilState(com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT);
+        pipeline = builder.build();
     }
 
     static @NonNull GpuTextureView allocate(@NonNull String label, int width, int height) {
@@ -91,12 +101,12 @@ final class WorldShader {
         compiled = null;
     }
 
-    void draw(@NonNull List<GpuTextureView> textures, @NonNull Matrix4f transform, @NonNull Vector4f params) {
+    @NonNull CompiledRenderPipeline program() {
         val device = RenderSystem.getDevice();
         if (compiled == null || compiled.isClosed()) {
             val source = new ShaderSource() {
                 public @NonNull String getShader(@NonNull Identifier id, @NonNull ShaderType kind) {
-                    return kind == ShaderType.VERTEX ? VERTEX : fragment;
+                    return kind == ShaderType.VERTEX ? vertex : fragment;
                 }
                 public @Nullable CachedIncludeSource getInclude(@NonNull Identifier id) { return null; }
                 public void close() {}
@@ -104,14 +114,33 @@ final class WorldShader {
             compiled = device.compilePipeline(pipeline, source, Runnable::run).join().finishCompile();
             if (compiled == null) throw new IllegalStateException("Unsupported shader");
         }
-        val target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        return compiled;
+    }
+
+    void draw(@NonNull List<GpuTextureView> textures, @NonNull Matrix4f transform, @NonNull Vector4f params) {
+        drawInto(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(), textures, transform, params);
+    }
+
+    void drawInto(@NonNull GpuTextureView target, @NonNull List<GpuTextureView> textures, @NonNull Matrix4f transform,
+                  @NonNull Vector4f params) {
+        drawInto(target, textures, transform, params, null, false);
+    }
+
+    void drawInto(@NonNull GpuTextureView target, @NonNull List<GpuTextureView> textures, @NonNull Matrix4f transform,
+                  @NonNull Vector4f params, @Nullable GlowArea bounds, boolean clear) {
+        val device = RenderSystem.getDevice();
+        val shader = program();
         val uniforms = RenderSystem.getDynamicUniforms().writeTransform(transform, params);
-        val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         try (val pass = device.createCommandEncoder().createRenderPass(() -> "NeigeEngine " + pipeline.getLocation(),
-            target.getColorTextureView(), Optional.empty())) {
-            pass.setPipeline(compiled);
+            target, clear ? Optional.of(new Vector4f()) : Optional.empty())) {
+            pass.setPipeline(shader);
+            if (bounds != null) pass.enableScissor(bounds.x(),bounds.y(),bounds.width(),bounds.height());
             pass.setUniform("ViewData", uniforms);
-            for (int i = 0; i < samplers.size(); i++) pass.setUniform(samplers.get(i), textures.get(i), sampler);
+            for (int i = 0; i < samplers.size(); i++) {
+                val input = textures.get(i);
+                val mode = input.texture().getFormat().hasDepthAspect() ? FilterMode.NEAREST : FilterMode.LINEAR;
+                pass.setUniform(samplers.get(i), input, RenderSystem.getSamplerCache().getClampToEdge(mode));
+            }
             pass.draw(3, 1, 0, 0);
         }
     }

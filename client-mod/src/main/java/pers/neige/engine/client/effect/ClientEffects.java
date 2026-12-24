@@ -36,6 +36,7 @@ import pers.neige.engine.client.effect.input.KeySession;
 import pers.neige.engine.client.effect.navigation.Navigation;
 import pers.neige.engine.client.effect.screen.ClientEnvironment;
 import pers.neige.engine.client.effect.screen.ScreenEffects;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.client.effect.voice.LocalVoice;
 import pers.neige.engine.client.effect.world.WorldEffects;
 import pers.neige.engine.client.NeigeEngineMod;
@@ -127,6 +128,10 @@ public final class ClientEffects {
             digging.unload(chunk);
         });
         cameras.register(bus);
+        actions.registerSync("entity-glow", (context, content) -> {
+            if (context.screen() instanceof KeySession scope && scope != session) return ActionResult.STOP;
+            return EntityGlow.command("@action", content) ? ActionResult.SUCCESS : ActionResult.STOP;
+        });
         actions.registerSync("camera", (context, content) -> {
             if (context.screen() instanceof KeySession scope && scope != session) return ActionResult.STOP;
             return cameras.command(presets, content, ticks) ? ActionResult.SUCCESS : ActionResult.STOP;
@@ -198,6 +203,7 @@ public final class ClientEffects {
         digging.clear(true, reason.equals("reload"));
         world.clear();
         cameras.clear();
+        EntityGlow.configure(null);
         navigation.clear();
         navigations.clear();
         map.clear();
@@ -271,6 +277,7 @@ public final class ClientEffects {
         packRevision = NeigeEngineMod.resources().getPackRevision();
         val catalog = data.getCompound("presets");
         if (catalog != null) presets = catalog;
+        EntityGlow.configure(catalog);
         val styles = data.getCompound("navigations");
         if (styles != null && styles.values().size() <= NavigationStyle.MAX_ENTRIES) {
             for (val name : styles.values().keySet()) {
@@ -433,6 +440,7 @@ public final class ClientEffects {
             if ("block-model".equals(kind)) return world.block(presets, request.getString("command", ""));
             if ("block-animation".equals(kind)) return world.blockAnimation(request);
             if ("stop-effect".equals(kind)) {
+                EntityGlow.stop(id);
                 cameras.stop(id);
                 environment.stop(id);
                 screenEffects.stop(id);
@@ -448,6 +456,8 @@ public final class ClientEffects {
             }
             if ("camera".equals(preset.getString("type", ""))) {
                 cameras.play(id, preset, null);
+            } else if ("entity-glow".equals(preset.getString("type", ""))) {
+                return EntityGlow.command(id, preset.getString("settings", ""));
             } else if ("screen".equals(preset.getString("type", ""))) {
                 screenEffects.play(id, preset);
             } else world.play(id, presets, request, Math.clamp(preset.getInt("duration-ticks", 60), 1, 72000));
@@ -580,6 +590,7 @@ public final class ClientEffects {
         data.add("navigation", navigation.state());
         data.add("environment", environment.state());
         data.add("screen", screenEffects.state());
+        data.add("entity-glow", EntityGlow.state());
         data.add("items", world.items.state());
         data.add("map", map.state());
         data.add("health-bars", NeigeEngineMod.healthBars().state());
