@@ -40,6 +40,10 @@ public final class BedrockModel implements EffectAsset {
 
     private final @NonNull List<Bone> roots = new ArrayList<>();
     private final @NonNull Map<String, AnimationClip> clips = new HashMap<>();
+    final @NonNull ClipLibrary library = new ClipLibrary(clips,
+        path -> com.google.gson.JsonParser.parseString(new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8))
+            .getAsJsonObject(), this::referencedClip, (path, key) -> warn(path, key + " (invalid reference)"));
+    private @NonNull Map<String, Bone> clipBones = Map.of();
     private final @NonNull Map<String, Locator> locators = new HashMap<>();
     private final @NonNull Set<String> names;
     private final @NonNull Map<String, String> parents = new HashMap<>();
@@ -165,6 +169,7 @@ public final class BedrockModel implements EffectAsset {
     }
 
     private void bindGeometry(@NonNull Map<String, Bone> bones) {
+        clipBones = bones;
         expressions.bind(inputs, constants);
         for (val key : inputs) {
             if (key.endsWith("_frame_time")) frameTimes = true;
@@ -236,48 +241,62 @@ public final class BedrockModel implements EffectAsset {
         if (config.contains("animations")) {
             val path = config.getString("animations", "");
             try {
-                val data = com.google.gson.JsonParser.parseString(new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8))
-                    .getAsJsonObject().getAsJsonObject("animations");
-                if (data == null || data.size() > 512) throw new IllegalArgumentException("invalid animation count");
+                val file = com.google.gson.JsonParser.parseString(new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+                val data = file.has("animations") ? file.getAsJsonObject("animations") : new JsonObject();
+                if ((!file.has("animations") && !file.has("clip-resources")) || data.size() > 512) throw new IllegalArgumentException("invalid animation count");
                 for (val entry : data.entrySet()) {
                     val name = entry.getKey();
                     try {
                         int before = warnings;
                         val clip = AnimationClip.parse(entry.getValue().getAsJsonObject(), field -> warn(path, name + "." + field));
-                        if (before == warnings || !clips.containsKey(name)) clips.put(name, clip);
+                        if (before == warnings || !clips.containsKey(name)) {
+                            clips.put(name, clip);
+                            library.remember(name, entry.getValue().getAsJsonObject());
+                        }
                     } catch (RuntimeException error) {
                         warn(path, name + " (invalid animation)");
                         clips.putIfAbsent(name, new AnimationClip(.05f, false, Map.of()));
                     }
                 }
+                library.index(file);
             } catch (IOException | RuntimeException error) {
                 warn(path, "animations (invalid file)");
                 val selected = config.getString("clip", "");
                 if (!selected.isEmpty()) clips.putIfAbsent(selected, new AnimationClip(.05f, false, Map.of()));
             }
         }
-        for (val entry : clips.entrySet()) {
-            val clip = entry.getValue();
-            for (val track : clip.bones().values()) {
-                global |= track.rotation().global();
-                for (val axis : List.of(track.rotation(), track.position(), track.scale())) {
-                    val keys = axis.expressions();
-                    if (keys == null) continue;
-                    dynamic = true;
-                    for (val key : keys) if (key != null)
-                        for (val expression : key) if (expression != null) inputs.addAll(expression.inputs());
-                    if (axis.incoming() != null) for (val key : axis.incoming()) if (key != null && key.axes() != null)
-                        for (val expression : key.axes()) if (expression != null) inputs.addAll(expression.inputs());
-                }
-            }
-            if (!clip.cues().isEmpty()) {
-                val valid = clip.cues().stream().filter(c -> c.locator().isEmpty() || hasLocator(c.locator())).toList();
-                if (valid.size() != clip.cues().size()) {
-                    warn(config.getString("geometry", ""), entry.getKey() + ".effects.locator");
-                    entry.setValue(new AnimationClip(clip.duration(), clip.loop(), clip.bones(), valid));
-                }
+        clips.replaceAll((name, clip) -> inspectClip(config.getString("geometry", ""), name, clip));
+    }
+
+    private @NonNull AnimationClip referencedClip(@NonNull String name, @NonNull JsonObject data) {
+        val clip = inspectClip(name, name, AnimationClip.parse(data, field -> warn(name, field)));
+        // The first reference can introduce MoLang query inputs or global rotations.
+        if (dynamic) bindGeometry(clipBones);
+        return clip;
+    }
+
+    private @NonNull AnimationClip inspectClip(@NonNull String source, @NonNull String name, @NonNull AnimationClip clip) {
+        for (val track : clip.bones().values()) {
+            global |= track.rotation().global();
+            for (val axis : List.of(track.rotation(), track.position(), track.scale())) {
+                val keys = axis.expressions();
+                if (keys == null) continue;
+                dynamic = true;
+                for (val key : keys) if (key != null)
+                    for (val expression : key) if (expression != null) inputs.addAll(expression.inputs());
+                if (axis.incoming() != null) for (val key : axis.incoming()) if (key != null && key.axes() != null)
+                    for (val expression : key.axes()) if (expression != null) inputs.addAll(expression.inputs());
             }
         }
+        if (!clip.cues().isEmpty()) {
+            val valid = clip.cues().stream().filter(c -> c.locator().isEmpty() || hasLocator(c.locator())).toList();
+            if (valid.size() != clip.cues().size()) {
+                warn(source, name + ".effects.locator");
+                return new AnimationClip(clip.duration(), clip.loop(), clip.bones(), valid);
+            }
+        }
+        return clip;
     }
 
     boolean animated() { return animated; }
@@ -297,7 +316,7 @@ public final class BedrockModel implements EffectAsset {
     @Nullable String parent(@NonNull String name) { return parents.get(name); }
     boolean hasLocator(@NonNull String name) { return locators.containsKey(name); }
     public @Nullable AnimationClip clip(@NonNull String name) {
-        val clip = clips.get(name);
+        val clip = library.get(name);
         if (clip != null) for (val cue : clip.cues()) checkLocator(cue.locator());
         return clip;
     }

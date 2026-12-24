@@ -84,7 +84,8 @@ public final class WorldEffects {
         final @Nullable UUID target;
         final @NonNull Vec3 offset;
         final int duration;
-        final int blendTicks;
+        final int defaultBlendTicks;
+        float blendTicks, playbackRate = 1f;
         @Nullable Map<String, BoneBlend.Pose> outgoing;
         final @NonNull NbtCompound preset;
         final @Nullable NbtCompound states;
@@ -113,7 +114,7 @@ public final class WorldEffects {
             this.locator = locator;
             if (asset == null && "sound".equals(preset.getString("type", ""))) sound = new SceneSound(preset);
             this.duration = duration;
-            blendTicks = Math.clamp(preset.getInt("blend-ticks", 0), 0, 20);
+            blendTicks = defaultBlendTicks = Math.clamp(preset.getInt("blend-ticks", 0), 0, 20);
             val player = Minecraft.getInstance().player;
             target = request.contains("target") ? UUID.fromString(request.getString("target", "")) : null;
             fixed = request.contains("x");
@@ -152,7 +153,7 @@ public final class WorldEffects {
         }
 
         float time(float delta) {
-            float seconds = (age - clipStart + delta) / 20f;
+            float seconds = (age - clipStart + delta) * playbackRate / 20f;
             return clip == null ? seconds : clip.time(seconds);
         }
 
@@ -254,7 +255,17 @@ public final class WorldEffects {
         }
 
         void animate(@NonNull String name) {
-            applyClip(name, resolveClip(name), captureBlend());
+            if (this instanceof LivingModel && asset instanceof BedrockModel model) {
+                val playback = model.library.playback(name);
+                val next = resolveClip(playback.name());
+                float ticks = model.library.blend(playback.name(), defaultBlendTicks);
+                val from = ticks > 0 && clip != null ? BoneBlend.capture(clip, time(0), blend(0), model.dynamic() ? modelPose(0).context() : null) : null;
+                applyClip(playback.name(), next, from);
+                blendTicks = ticks;
+                playbackRate = playback.rate();
+            } else {
+                applyClip(name, resolveClip(name), captureBlend());
+            }
         }
 
         @Nullable AnimationClip resolveClip(@NonNull String name) {
@@ -819,6 +830,9 @@ public final class WorldEffects {
         }
         val clip = asset.clip(instance.clipName);
         if (clip == null && !instance.clipName.isEmpty()) throw new IllegalArgumentException("Missing clip");
+        if (clip != null && instance.playbackRate != 1f && !clip.cues().isEmpty()) {
+            throw new IllegalArgumentException("Cannot retime a replacement with events");
+        }
         for (val child : instance.children) {
             if (child.detached != null || child.locator.isEmpty()) continue;
             if (!(asset instanceof BedrockModel model) || clip == null) throw new IllegalArgumentException("Missing model");
@@ -1203,6 +1217,8 @@ public final class WorldEffects {
         for (val value : instances.values()) {
             val item = describe(value);
             item.addProperty("clip", value.clipName);
+            item.addProperty("playback-rate", value.playbackRate);
+            item.addProperty("transition-ticks", value.blendTicks);
             item.addProperty("anchor", value.target != null ? "entity" : value.fixed ? "position" : "view");
             item.addProperty("submitted", value.metrics.submitted);
             item.addProperty("sample-time", value.metrics.time);
