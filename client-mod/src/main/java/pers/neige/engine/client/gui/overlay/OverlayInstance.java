@@ -53,6 +53,8 @@ import pers.neige.engine.common.gui.GuiData;
 import pers.neige.engine.common.gui.GuiOverlayData;
 import pers.neige.engine.common.gui.GuiSlotData;
 import pers.neige.engine.common.nbt.NbtCompound;
+import pers.neige.engine.common.nbt.NbtCodec;
+import pers.neige.engine.client.network.GuiActionPayload;
 
 /** One HUD or entity/world-bound GUI instance. */
 @Getter
@@ -131,6 +133,58 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     private @Nullable UiStageScaler hudScaler;
     private boolean opened;
     private final @NonNull ActionManager actions;
+    private boolean triedSurface;
+    private boolean disposed;
+    private @Nullable HudSurface surface;
+
+    private boolean canInteract() {
+        var mc = Minecraft.getInstance();
+        return opened && !disposed && surface != null && "hud".equals(overlayType)
+                && !sessionId.isEmpty() && renderable && !isExpired()
+                && NeigeEngineMod.getOVERLAYS().isCurrent(this)
+                && mc.player != null && mc.player.connection != null && mc.gui.screen() != null
+                && !mc.gui.hud.isHidden();
+    }
+
+    /** Forward input from an explicitly opted-in screen. No raw input capture. */
+    public boolean surfacePointer(double x, double y, int button) {
+        return (button == 0 || button == 1) && Double.isFinite(x) && Double.isFinite(y)
+                && canInteract() && surface.pointer(x, y, button);
+    }
+
+    public boolean surfaceScroll(double x, double y, double amount) {
+        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(amount)
+                && canInteract() && surface.scroll(x, y, amount);
+    }
+
+    /** Authoritative routing stays with the current overlay instance on the server. */
+    public boolean activateHudComponent(@NonNull String id, boolean right) {
+        if (!canInteract()) return false;
+        GuiComponent part = components.get(id);
+        String action = right ? "right" : "click";
+        if (part == null || "slot".equals(part.type()) || !part.serverActionEnabled(action)) return false;
+        var data = new NbtCompound().putString("component", id)
+                .putString("action", action).putString("value", "").putString("session", sessionId);
+        return NeigeEngineMod.queueClientAction(new GuiActionPayload("action", guiId, NbtCodec.encode(data)),
+                guiId, id, action, sessionId);
+    }
+
+    public @Nullable Identifier surfaceGif(@NonNull String id) {
+        return surfaceGif(id, false);
+    }
+
+    /** Opt into bounded streaming only on clients with that decoder installed. */
+    public @Nullable Identifier surfaceGif(@NonNull String id, boolean stream) {
+        if (disposed || surface == null) return null;
+        GuiComponent part = components.get(id);
+        if (part == null || !"gif".equals(part.type())) return null;
+        return media.texture(id, stream ? "stream-gif" : "gif", part.path(this), part.loop(this), part.autoplay(this));
+    }
+
+    public int surfaceMediaFrame(@NonNull String id) {
+        return disposed || surface == null ? -1 : media.frameIndex(id);
+    }
+
     private final @NonNull List<Action> openActions;
     private final @NonNull List<Action> closeActions;
     private final @NonNull Runnable closeHandler;
@@ -279,11 +333,21 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     }
 
     public synchronized void close() {
+        if (disposed) return;
+        disposed = true;
         opened = false;
         if (HIDDEN_BY_OVERLAY.remove(hiddenLayerKey()) != null) rebuildActiveHidden();
         NeigeEngineMod.cancelPosts(this);
-        if (!closeActions.isEmpty()) actions.execute(closeActions, this, "", "close", "");
-        media.close();
+        try {
+            if (!closeActions.isEmpty()) actions.execute(closeActions, this, "", "close", "");
+        } finally {
+            try {
+                if (surface != null) surface.close();
+            } finally {
+                surface = null;
+                media.close();
+            }
+        }
     }
 
     public synchronized void updateVariables(@NonNull NbtCompound data) {
@@ -308,6 +372,7 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
     }
 
     public synchronized void render(@NonNull GuiGraphicsExtractor graphics, float partialTick) {
+        if (disposed) return;
         refresh.frame();
         motionEngine.tickFrame(System.nanoTime(), "", this::resolveClientValue);
         if ("world".equals(overlayType) && !resolveWorldOrigin(graphics, partialTick)) {
@@ -334,8 +399,21 @@ public final class OverlayInstance implements GuiComponentContext, ClientGuiSess
             occluded = false;
         }
         renderable = true;
+        if (!triedSurface && "hud".equals(overlayType) && !sessionId.isEmpty()) {
+            triedSurface = true;
+            try {
+                surface = HudSurfaces.open(this);
+            } catch (RuntimeException failure) {
+                System.getLogger(OverlayInstance.class.getName()).log(System.Logger.Level.WARNING,
+                    "HUD surface rejected, using the declared layout", failure);
+            }
+        }
         graphics.pose().pushMatrix();
         try {
+            if (surface != null) {
+                surface.drawHud(graphics, partialTick);
+                return;
+            }
             if (hudScaler != null) {
                 hudScaler.apply(graphics);
             } else if (renderScale != 1.0F) {
