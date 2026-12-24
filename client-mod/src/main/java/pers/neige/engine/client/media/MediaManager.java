@@ -97,6 +97,7 @@ public final class MediaManager implements AutoCloseable {
                                     @NonNull String signature, boolean loop, boolean autoplay) {
         return switch (type) {
             case "gif", "animated-gif", "world-gif" -> new GifPlayer(resource, signature, loop, autoplay, type.equals("world-gif"));
+            case "stream-gif" -> new StreamingGifPlayer(resource, signature, loop, autoplay);
             case "video", "mp4" -> new Mp4Player(resource, signature, loop, autoplay);
             default -> null;
         };
@@ -246,6 +247,60 @@ public final class MediaManager implements AutoCloseable {
         @Override
         protected void stop() {
             task.cancel(true);
+        }
+    }
+
+    /** Keeps a bounded number of decoded frames alive for long GUI tutorials. */
+    private final class StreamingGifPlayer extends Player {
+        private record Item(int index, MediaFrame value) {}
+        private final BlockingQueue<Item> frames = new ArrayBlockingQueue<>(2);
+        private final Future<?> task;
+        private long nextAt;
+        private MediaFrame current;
+
+        private StreamingGifPlayer(Identifier resource, String signature, boolean loop, boolean autoplay) {
+            super(resource, signature);
+            task = DECODERS.submit(() -> {
+                try {
+                    Resource file = resources.getResource(resource)
+                            .orElseThrow(() -> new IOException("GIF resource not found: " + resource));
+                    do {
+                        try (InputStream input = file.open()) {
+                            GifDecoder.decodeEach(input, false, (index, frame) -> {
+                                if (closed || Thread.currentThread().isInterrupted()) return false;
+                                try {
+                                    frames.put(new Item(index, frame));
+                                    return autoplay;
+                                } catch (InterruptedException stop) {
+                                    Thread.currentThread().interrupt();
+                                    return false;
+                                }
+                            });
+                        }
+                    } while (autoplay && loop && !closed && !Thread.currentThread().isInterrupted());
+                } catch (Throwable error) {
+                    if (!closed) fail(error);
+                }
+            });
+        }
+
+        @Override protected @Nullable MediaFrame currentFrame(long now) {
+            // Poll only, with a bounded catch-up after pausing or changing window size.
+            for (int left = 3; left > 0 && (current == null || now >= nextAt); left--) {
+                Item next = frames.poll();
+                if (next == null) break;
+                if (current == null) nextAt = now;
+                frameIndex = next.index;
+                current = next.value;
+                nextAt += current.durationNanos();
+            }
+            return current;
+        }
+
+        @Override protected void stop() {
+            task.cancel(true);
+            frames.clear();
+            current = null;
         }
     }
 
