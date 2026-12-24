@@ -317,6 +317,7 @@ public final class WorldEffects {
 
     // Scene presets, living entities and block instances are keyed by String, UUID and BlockPos respectively.
     private final @NonNull Map<Object, Instance> instances = new LinkedHashMap<>();
+    private final PendingEntityModels pendingModels = new PendingEntityModels();
     public final @NonNull ItemModels items = new ItemModels();
 
     public void loadWeaponAnimations(@Nullable NbtCompound animations) {
@@ -384,6 +385,7 @@ public final class WorldEffects {
     }
 
     public void loadEntityModels(@NonNull NbtCompound presets, @Nullable NbtCompound rules, @Nullable NbtCompound conditions) {
+        pendingModels.clear();
         catalog = presets;
         entityModels.load(rules, conditions);
     }
@@ -391,6 +393,7 @@ public final class WorldEffects {
     public void stop(@NonNull String id) {
         if ("*".equals(id)) {
             blockModels.stop();
+            pendingModels.clear();
             instances.values().forEach(Instance::close);
             instances.clear();
         } else {
@@ -576,13 +579,21 @@ public final class WorldEffects {
         val target = UUID.fromString(request.getString("target", ""));
         val parts = request.getString("command", "").trim().split("\\s+");
         if ("restore".equals(parts[0]) || "set".equals(parts[0])) {
+            pendingModels.cancel(target);
             val previous = instances.remove(target);
             if (previous != null) previous.close();
             if ("restore".equals(parts[0])) return true;
             val level = Minecraft.getInstance().level;
-            if (level == null || !(pers.neige.engine.client.platform.ClientAccess.entity(level, target) instanceof LivingEntity entity) || !entity.isAlive()) return false;
+            if (level == null || parts.length != 2) return false;
             val preset = presets.getCompound(parts[1]);
-            if (preset == null || !(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
+            if (preset == null || !"model".equals(preset.getString("type", ""))) return false;
+            val found = pers.neige.engine.client.platform.ClientAccess.entity(level, target);
+            if (found == null) {
+                if (presets != catalog) return false;
+                return pendingModels.waitFor(level, target, parts[1]);
+            }
+            if (!(found instanceof LivingEntity entity) || !entity.isAlive()) return false;
+            if (!(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
             if (!makeRoom()) throw new IllegalStateException("Model limit");
             catalog = presets;
             val actor = new LivingModel(parts[1], model, preset, request, entity);
@@ -969,6 +980,20 @@ public final class WorldEffects {
     public @NonNull String tick() {
         retire();
         var error = selectBlocks();
+        if (pendingModels.size() > 0) {
+            val level = Minecraft.getInstance().level;
+            val bindError = new String[1];
+            pendingModels.tick(level, id -> level != null && pers.neige.engine.client.platform.ClientAccess.entity(level, id) != null,
+                (id, preset) -> {
+                    try {
+                        val data = new NbtCompound().putString("target", id.toString()).putString("command", "set " + preset);
+                        model(catalog, data);
+                    } catch (IOException | RuntimeException failure) {
+                        bindError[0] = "entity-model:" + preset + ":" + failure.getClass().getSimpleName();
+                    }
+                });
+            if (bindError[0] != null) error = bindError[0];
+        }
         val iterator = instances.values().iterator();
         while (iterator.hasNext()) {
             val value = iterator.next();
