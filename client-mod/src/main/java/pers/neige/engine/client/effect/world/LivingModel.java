@@ -42,6 +42,15 @@ final class LivingModel extends WorldEffects.Instance {
     private int seats;
     int seatSamples;
     int invisibleTicks;
+    float heldPartial=-1;
+    private int lastDrawTick=-1;
+    private float lastDrawPartial;
+
+    float holdFrom(float delta) {
+        // The tick that would consume a wrapped partial may have been skipped.
+        // Keep the last drawn pose when that tick still belongs to this model.
+        return lastDrawTick==age ? lastDrawPartial : delta;
+    }
     @Nullable EntityModelSelector.Match selected;
 
     LivingModel(@NonNull String id, @NonNull BedrockModel model, @NonNull NbtCompound preset,
@@ -224,6 +233,7 @@ final class LivingModel extends WorldEffects.Instance {
     private @NonNull BedrockModel model() { return (BedrockModel) asset; }
 
     private @NonNull ModelPose pose(float delta, int light, int overlay) {
+        if (heldPartial>=0) delta=heldPartial;
         Map<String, ModelPose> samples = Map.of();
         if (!layers.isEmpty()) {
             val active = new LinkedHashMap<String, ModelPose>(layers.size());
@@ -232,7 +242,11 @@ final class LivingModel extends WorldEffects.Instance {
             }
             samples = Map.copyOf(active);
         }
-        return new ModelPose(clip, time(delta), blend(delta), hidden, clipName, samples, light, overlay,
+        float time = time(delta);
+        if (clip != null && clip.cues().isEmpty()) {
+            time=pers.neige.engine.client.effect.camera.CameraImpact.pose(entityId,clipName,1f,time);
+        }
+        return new ModelPose(clip, time, blend(delta), hidden, clipName, samples, light, overlay,
             (age + delta) / 20f, query, variables);
     }
 
@@ -258,7 +272,9 @@ final class LivingModel extends WorldEffects.Instance {
 
     void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta) {
         if (entityId != entity.getId() || !visible(entity, state)) return;
-        snapshot(entity, delta);
+        snapshot(entity, heldPartial >= 0 ? heldPartial : delta);
+        lastDrawTick=age;
+        lastDrawPartial=heldPartial>=0 ? heldPartial : delta;
         val pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
         val frame = new LivingFrame(model(), pose, offset, hand(entity, mainHand, true, pose),
             hand(entity, offHand, false, pose), metrics);

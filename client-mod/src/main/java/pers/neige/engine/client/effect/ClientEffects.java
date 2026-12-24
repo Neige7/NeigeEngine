@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.sdl.SDLScancode;
 import pers.neige.engine.client.effect.block.ClientBlockDig;
 import pers.neige.engine.client.effect.camera.CameraDirector;
+import pers.neige.engine.client.effect.camera.CameraImpact;
 import pers.neige.engine.client.effect.camera.CameraPath;
 import pers.neige.engine.client.effect.input.ClientEvents;
 import pers.neige.engine.client.effect.input.KeyBindingScreen;
@@ -198,6 +199,7 @@ public final class ClientEffects {
         digging.clear(true, reason.equals("reload"));
         world.clear();
         cameras.clear();
+        CameraImpact.configure(null);
         navigation.clear();
         navigations.clear();
         map.clear();
@@ -271,6 +273,7 @@ public final class ClientEffects {
         packRevision = NeigeEngineMod.resources().getPackRevision();
         val catalog = data.getCompound("presets");
         if (catalog != null) presets = catalog;
+        CameraImpact.configure(catalog);
         val styles = data.getCompound("navigations");
         if (styles != null && styles.values().size() <= NavigationStyle.MAX_ENTRIES) {
             for (val name : styles.values().keySet()) {
@@ -433,6 +436,7 @@ public final class ClientEffects {
             if ("block-model".equals(kind)) return world.block(presets, request.getString("command", ""));
             if ("block-animation".equals(kind)) return world.blockAnimation(request);
             if ("stop-effect".equals(kind)) {
+                CameraImpact.stop(id);
                 cameras.stop(id);
                 environment.stop(id);
                 screenEffects.stop(id);
@@ -448,6 +452,13 @@ public final class ClientEffects {
             }
             if ("camera".equals(preset.getString("type", ""))) {
                 cameras.play(id, preset, null);
+            } else if ("animation-hold".equals(preset.getString("type",""))) {
+                return "play-effect".equals(kind) && request.contains("target") && !request.contains("x")
+                    && !request.contains("clip") && world.hold(id,java.util.UUID.fromString(request.getString("target","")),
+                        preset.getInt("duration-ms",0));
+            } else if ("camera-impact".equals(preset.getString("type", ""))) {
+                return "play-effect".equals(kind) && !request.contains("target") && !request.contains("x")
+                    && !request.contains("clip") && CameraImpact.play(id, preset);
             } else if ("screen".equals(preset.getString("type", ""))) {
                 screenEffects.play(id, preset);
             } else world.play(id, presets, request, Math.clamp(preset.getInt("duration-ticks", 60), 1, 72000));

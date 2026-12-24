@@ -275,6 +275,9 @@ public final class WorldEffects {
             clip = next;
             simulation = null;
             clipName = name;
+            if (this instanceof LivingModel actor) {
+                pers.neige.engine.client.effect.camera.CameraImpact.animation(actor.entityId,name);
+            }
             clipStart = age;
             metrics = new Metrics();
         }
@@ -317,6 +320,12 @@ public final class WorldEffects {
 
     // Scene presets, living entities and block instances are keyed by String, UUID and BlockPos respectively.
     private final @NonNull Map<Object, Instance> instances = new LinkedHashMap<>();
+    private final PoseHold holds = new PoseHold();
+
+    public boolean hold(String id,UUID entity,int milliseconds) {
+        return holds.request(id,entity,milliseconds);
+    }
+    public JsonObject holdState() { return holds.describe(); }
     public final @NonNull ItemModels items = new ItemModels();
 
     public void loadWeaponAnimations(@Nullable NbtCompound animations) {
@@ -389,6 +398,7 @@ public final class WorldEffects {
     }
 
     public void stop(@NonNull String id) {
+        holds.clear(id);
         if ("*".equals(id)) {
             blockModels.stop();
             instances.values().forEach(Instance::close);
@@ -691,11 +701,13 @@ public final class WorldEffects {
         return error;
     }
 
-    public boolean hasLivingModels() { return !instances.isEmpty() || items.hasViews(); }
+    public boolean hasLivingModels() { return !instances.isEmpty() || items.hasViews() || holds.active(); }
 
     public void extractLiving(@NonNull LivingEntity entity, @NonNull net.minecraft.client.renderer.entity.state.LivingEntityRenderState state) {
         float delta = state.partialTick;
-        if (instances.get(entity.getUUID()) instanceof LivingModel actor) actor.extract(entity, state, delta);
+        var bound=instances.get(entity.getUUID());
+        holds.extract(entity,state,bound instanceof LivingModel model ? model : null);
+        if (bound instanceof LivingModel actor) actor.extract(entity, state, delta);
         EquipmentFrame.extract(items, entity, state);
         if (entity.getVehicle() instanceof LivingEntity mount && instances.get(mount.getUUID()) instanceof LivingModel actor) {
             actor.seat(mount, entity, state, delta);
@@ -967,6 +979,7 @@ public final class WorldEffects {
     }
 
     public @NonNull String tick() {
+        holds.tick();
         retire();
         var error = selectBlocks();
         val iterator = instances.values().iterator();
@@ -1005,6 +1018,7 @@ public final class WorldEffects {
                         continue;
                     }
                 }
+                if (value instanceof LivingModel actor && holds.skip(actor)) continue;
                 if (++value.age < value.duration) {
                     if (value instanceof WorldMotion motion) {
                         if (motion.update()) continue;
@@ -1206,6 +1220,8 @@ public final class WorldEffects {
             item.addProperty("anchor", value.target != null ? "entity" : value.fixed ? "position" : "view");
             item.addProperty("submitted", value.metrics.submitted);
             item.addProperty("sample-time", value.metrics.time);
+            if(value instanceof LivingModel actor && actor.heldPartial>=0)
+                item.addProperty("held-partial",actor.heldPartial);
             item.addProperty("events", value.eventCount);
             val attached = new com.google.gson.JsonArray();
             for (val child : value.children) attached.add(describe(child));
