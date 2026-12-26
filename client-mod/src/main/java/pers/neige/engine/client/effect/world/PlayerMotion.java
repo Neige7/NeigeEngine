@@ -76,12 +76,16 @@ final class PlayerMotion {
     private final Profile profile;
     private final Slot right = new Slot(), left = new Slot(), action = new Slot();
     private int swingTick = -1, cueIndex;
+    private final boolean ysmGrips;
 
     final @Nullable PlayerControllers controllers;
 
     PlayerMotion(Profile profile) { this(profile, null); }
 
-    PlayerMotion(Profile profile, PlayerControllers.@Nullable Profile controls) {
+    PlayerMotion(Profile profile, PlayerControllers.@Nullable Profile controls) { this(profile, controls, false); }
+
+    PlayerMotion(Profile profile, PlayerControllers.@Nullable Profile controls, boolean ysmGrips) {
+        this.ysmGrips = ysmGrips;
         this.profile = profile;
         if (controls != null && profile.version != 2) throw new IllegalArgumentException("Controllers need motion v2");
         controllers = controls == null ? null : new PlayerControllers(controls);
@@ -206,6 +210,31 @@ final class PlayerMotion {
             if (elapsed < profile.clips.get(action.name).duration() && (use.isEmpty() || !swing.isEmpty())) return;
         }
         action.set(active ? use : "", age, false);
+        if (ysmGrips && active) {
+            if (use.equals("use_mainhand:bow")) settle(right, "hold_mainhand:bow", age);
+            if (use.equals("use_offhand:bow")) settle(left, "hold_offhand:bow", age);
+        }
+    }
+
+    // A zero-scale marker should stay invisible even during the two-tick
+    // crossfade from a different item, whose marker normally has unit scale.
+    boolean hiddenBow(boolean rightArm, float age) {
+        var slot = rightArm ? right : left;
+        if (!ysmGrips || age - slot.start >= 2 || !slot.name.equals(rightArm ? "hold_mainhand:bow" : "hold_offhand:bow"))
+            return false;
+        var marker = profile.clips.get(slot.name).bones().get(rightArm ? "RightHandLocator" : "LeftHandLocator");
+        if (marker == null || !marker.scale().defined() || marker.scale().expressions() != null) return false;
+        var scale = new org.joml.Vector3f();
+        marker.scale().sample((age - slot.start) / 20, scale);
+        return scale.lengthSquared() == 0;
+    }
+
+    // Starting a draw consumes the equip intro. A short shot must never put the
+    // bow back into the hidden or offset part of the still-running equip clip.
+    private void settle(Slot slot, String name, int age) {
+        if (!slot.name.equals(name)) return;
+        var clip = profile.clips.get(name);
+        if (!clip.loop()) slot.start = Math.min(slot.start, age - (int) Math.ceil(clip.duration() * 20));
     }
 
     private void add(List<Sample> samples, String name, float ticks, float weight, Mode mode) {
@@ -216,7 +245,9 @@ final class PlayerMotion {
 
     private void add(List<Sample> samples, Slot slot, float age) {
         val mode = version() == 2 ? Mode.OVERRIDE : Mode.REPLACE;
-        float progress = (age - slot.changed) / 2;
+        boolean lowerBow = ysmGrips && slot == action && slot.name.isEmpty()
+            && (slot.outgoing.equals("use_mainhand:bow") || slot.outgoing.equals("use_offhand:bow"));
+        float progress = (age - slot.changed) / (lowerBow ? 5 : 2);
         float weight = slot.previousWeight * (1 - progress);
         if (!slot.outgoing.isEmpty() && weight > 0) {
             val clip = profile.clips.get(slot.outgoing);

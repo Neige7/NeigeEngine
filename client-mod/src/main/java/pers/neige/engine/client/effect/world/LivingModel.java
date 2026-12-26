@@ -100,7 +100,7 @@ final class LivingModel extends WorldEffects.Instance {
             if (!model.hasBone(layer.command.bone())) throw new IllegalArgumentException("Missing layer bone");
             layer.refresh(requireClip(layer.command.clip()));
         }
-        motion = model.motion == null ? null : new PlayerMotion(model.motion, model.controls);
+        motion = model.motion == null ? null : new PlayerMotion(model.motion, model.controls, model.ysmGrips());
         signals = model.controls == null ? null : new PlayerSignals();
         dynamics = model.dynamics == null ? null : new PlayerDynamics(model.dynamics);
         flight = null;
@@ -434,8 +434,13 @@ final class LivingModel extends WorldEffects.Instance {
                 val key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
                 using = entity.isUsingItem() && (entity.getUsedItemHand() == InteractionHand.MAIN_HAND) == main;
                 if (key != null) placement = hand.select(key.toString(), using);
+                if (placement != null && model().ysmGrips() && "minecraft:bow".equals(key.toString())) {
+                    if (!using && motion != null && motion.hiddenBow(arm == HumanoidArm.RIGHT, age + delta)) return null;
+                    String marker = arm == HumanoidArm.RIGHT ? "right_bow" : "left_bow";
+                    if (model().hasLocator(marker)) locator = marker;
+                } else if (placement != null) locator = hand.anchor();
             }
-            if (placement != null || hand.items().isEmpty() || !model().hasLocator(locator)) locator = hand.anchor();
+            if (hand.items().isEmpty() || !model().hasLocator(locator)) locator = hand.anchor();
         } else if (rig != null && !model().hasLocator(locator)) return null;
         val transform = model().locator(locator, pose);
         if (transform == null) return null;

@@ -2,6 +2,23 @@
 
 服务端可以指定某位观察者看到的生物外观。目标需要已经出现在客户端世界里。引擎只改变绘制，服务端碰撞、实体位置、名称和伤害判定保持原样。添加独立效果请使用 `play-effect` 和 `attach`。
 
+## 直接读取 YSM 玩家工程
+
+实验功能。使用本版客户端与服务端，给模型预设填写单个 `ysm` 路径，指向明文 spec 2 目录中的 `ysm.json`。资源目录示例为 `resources/assets/neigeengine/ysm/red/`。保留清单里的相对路径，使用小写英文、数字、下划线、点、短横线和斜杠。客户端从清单读取角色、独立手臂、基础贴图和动画。缓存按模型预设 ID 区分，加载时在内存中换算坐标与动作，无需另外导出自由模型、几何或动作文件。与 `geometry`、`animations`、`texture` 互斥。
+
+```yaml
+ysm_red:
+  ysm: neigeengine:ysm/red/ysm.json
+ysm_plain:
+  ysm: neigeengine:ysm/red/ysm.json
+  ysm-options:
+    red_bow_headdress: false
+```
+
+用现有外观命令 `entity-model: set ysm_red` 和 `entity-model: restore` 试穿和还原。第二个预设对应默认角色的头饰。只有清单表单中声明的简单复选框变量可覆盖，键去除 `v.`。需要时用 `ysm-texture` 选一张清单中的 PNG 文件名（去扩展名）。具有标准手和手持定位组时默认使用原版剑、弓、盾的掌心校准。弓跟随物品定位骨的显隐、位移和缩放。遇到符合标准层级、持弓落到身后或满弓拉弦手越过躯干的动作时，加载器会在内存中调整末段手臂姿态。快速开弓会结束取弓动作。设 `ysm-grip: false` 可保留作者的原始动作及挂点，关闭这几种物品的校准。更新资源后执行 `neigeengine resources reload` 并重新穿戴。
+
+观察 `model-format`、`ysm-manifest`、`ysm-missing` 与 `ysm-partial`。动作集以有效的 `idle` 为入口，支持 main、arm、extra、有限的第一人称与并行轨道。仅支持等比缩放及一张基础贴图，拒绝镜像和旋转 UV。目录资源经 NE 明文同步。加密成品、直接 ZIP、完整控制器与脚本、可视轮盘、附属模组和载具等超出本入口范围。1.20.1 第一人称未接入。
+
 ## 自动选择生物外观
 
 在 `entity-models/` 下用多个 YAML 文件定义外观规则，模型资源仍放在 `models/`。配套客户端会根据生物的名称、类型、分类、当前生命值和生命上限选择模型。默认的 `guardian-demo` 处于关闭状态。启用后，去色名称恰好为「守卫」且匹配 `hostile-mob` 的怪物会显示为内置的 `guardian`。

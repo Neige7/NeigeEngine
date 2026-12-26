@@ -31,7 +31,7 @@ import pers.neige.engine.common.nbt.NbtCompound;
 import static pers.neige.engine.client.effect.AnimationClip.number;
 import static pers.neige.engine.client.effect.AnimationClip.vector;
 
-/** Shared skeleton and quad renderer. Both formats bake coordinates once in model pixels. */
+/** Shared skeleton and quad renderer. All formats bake coordinates once in model pixels. */
 public final class BedrockModel implements EffectAsset {
     private static final @NonNull BedrockModelLimits LIMITS = BedrockModelLimits.read(System.getProperties());
     private static final float RAD = (float) (Math.PI / 180);
@@ -70,14 +70,69 @@ public final class BedrockModel implements EffectAsset {
     private record Arm(FirstPersonArms.Side side, List<Bone> bones, @Nullable AnimationClip clip) {}
     private @Nullable Arm rightArm, leftArm;
     private final float scale;
+    private @Nullable String manifest;
+
+    boolean ysmGrips() { return manifest != null && rig != null; }
+    private Set<String> missingBones = Set.of(), partial = Set.of();
+    private Map<String, Boolean> options = Map.of();
+
+    NbtCompound playerPreset(NbtCompound preset) {
+        if (manifest == null) return preset;
+        var out = new NbtCompound();
+        preset.values().forEach(out::putTag);
+        if (!out.contains("clip")) out.putString("clip", "idle");
+        if (!out.contains("blend-ticks")) out.putInt("blend-ticks", 2);
+        if (!out.contains("main-hand") && hasLocator("RightHandLocator")) out.putString("main-hand", "RightHandLocator");
+        if (!out.contains("off-hand") && hasLocator("LeftHandLocator")) out.putString("off-hand", "LeftHandLocator");
+        if (!out.contains("state-clips")) {
+            var states = new NbtCompound();
+            for (String name : List.of("idle", "walk", "sneak", "jump", "fall", "land", "swim", "ride", "climb"))
+                if (clips.containsKey(name)) states.putString(name, name);
+            if (clips.containsKey("run")) states.putString("sprint", "run");
+            if (clips.containsKey("jump")) states.putString("air", "jump");
+            if (clips.containsKey("attacked")) states.putString("hurt", "attacked");
+            out.putCompound("state-clips", states);
+        }
+        return out;
+    }
+
+    void describeSource(JsonObject item) {
+        if (manifest == null) {
+            item.addProperty("model-format", atlas == null ? "bedrock" : "blockbench");
+            return;
+        }
+        item.addProperty("model-format", "ysm");
+        item.addProperty("ysm-manifest", manifest);
+        item.addProperty("ysm-bones", names.size());
+        item.addProperty("ysm-clips", clips.size());
+        item.addProperty("ysm-missing", String.join(", ", missingBones));
+        item.addProperty("ysm-partial", String.join(", ", partial));
+        var values = new JsonObject();
+        options.forEach(values::addProperty);
+        item.add("ysm-options", values);
+    }
     private static final @NonNull ThreadLocal<ModelTransforms> TRANSFORMS = ThreadLocal.withInitial(ModelTransforms::new);
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
         intensity = (float) config.getDouble("emissive-intensity", 1);
         if (!(intensity >= 0 && intensity <= 1)) throw new IOException("Invalid emissive intensity");
-        scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
-        val resource = config.getString("geometry", "");
+        YsmPlayerPack.Source player = null;
+        if (config.contains("ysm")) {
+            try {
+                player = YsmPlayerPack.load(config, BedrockModel::bytes);
+                manifest = player.manifest();
+                missingBones = player.missingBones();
+                partial = player.partial();
+                options = player.choices();
+            } catch (IOException | RuntimeException invalid) {
+                org.slf4j.LoggerFactory.getLogger("NeigeEngine").warn("YSM player {} - {}",
+                    config.getString("ysm", ""), invalid.toString());
+                throw invalid;
+            }
+        }
+        scale = (float) Math.clamp(config.getDouble("scale", player == null ? 1 : player.scale()), 0.001, 64) / 16;
+        val resource = player == null ? config.getString("geometry", "") : player.manifest();
         try {
             bloom = BloomSettings.read(config);
         } catch (IllegalArgumentException invalid) {
@@ -108,7 +163,7 @@ public final class BedrockModel implements EffectAsset {
                 project.markers.forEach((id, point) -> locator(bones, point.joint(), id, point.position(), point.rotation()));
                 clips.putAll(project.clips);
                 expressions = project.expressions;
-                animations(config, bones);
+                animations(config, bones, null);
                 bindGeometry(bones);
                 atlas = new BlockbenchAtlas(project.sheet);
                 for (val warning : project.warnings) warn(resource, warning);
@@ -123,7 +178,7 @@ public final class BedrockModel implements EffectAsset {
             return;
         }
         atlas = null;
-        texture = Identifier.parse(config.getString("texture", ""));
+        texture = Identifier.parse(player == null ? config.getString("texture", "") : player.texture());
         val override = config.getString("emissive", "");
         if (!override.isEmpty()) {
             emissive = Identifier.parse(override);
@@ -140,10 +195,9 @@ public final class BedrockModel implements EffectAsset {
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_bloom.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) bloomMask = mask;
         }
-        val source = EffectAsset.read(resource);
+        val source = player == null ? EffectAsset.read(resource) : new JsonObject();
         expressions = new ModelExpressions(source, field -> warn(resource, field));
-        val geometry = source.getAsJsonArray("minecraft:geometry")
-            .get(0).getAsJsonObject();
+        val geometry = player == null ? source.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject() : player.body();
         val desc = geometry.getAsJsonObject("description");
         float width = number(desc.get("texture_width")), height = number(desc.get("texture_height"));
         if (width <= 0 || height <= 0) throw new IllegalArgumentException("Texture size");
@@ -161,7 +215,7 @@ public final class BedrockModel implements EffectAsset {
                 locator(bones, json.get("name").getAsString(), entry.getKey(), vector(offset, 0), vector(rotation, 0));
             }
         }
-        animations(config, bones);
+        animations(config, bones, player);
         bindGeometry(bones);
     }
 
@@ -366,12 +420,12 @@ public final class BedrockModel implements EffectAsset {
         return true;
     }
 
-    private void animations(@NonNull NbtCompound config, Map<String, Bone> bones) {
-        if (config.contains("animations")) {
-            val path = config.getString("animations", "");
+    private void animations(@NonNull NbtCompound config, Map<String, Bone> bones, YsmPlayerPack.@Nullable Source player) {
+        if (player != null || config.contains("animations")) {
+            val path = player == null ? config.getString("animations", "") : player.manifest();
             try {
-                val source = new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8);
-                val file = com.google.gson.JsonParser.parseString(source).getAsJsonObject();
+                val source = player == null ? new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8) : "";
+                val file = player == null ? com.google.gson.JsonParser.parseString(source).getAsJsonObject() : player.animation();
                 val data = file.has("animations") ? file.getAsJsonObject("animations") : new JsonObject();
                 if ((!file.has("animations") && !file.has("clip-resources")) || data.size() > 512) throw new IllegalArgumentException("invalid animation count");
                 for (val entry : data.entrySet()) {
@@ -398,6 +452,11 @@ public final class BedrockModel implements EffectAsset {
                     } catch (RuntimeException invalid) {
                         warn(path, "neigeengine:player_rig (invalid profile)");
                     }
+                }
+                if (ysmGrips()) {
+                    var joints = new HashMap<String, YsmBowPose.Joint>();
+                    bones.forEach((k, b) -> joints.put(k, new YsmBowPose.Joint(parents.get(k), b.pivot, b.rotation)));
+                    YsmBowPose.prepare(joints, clips);
                 }
                 if (file.has("neigeengine:player_motion")) {
                     try {
@@ -436,7 +495,8 @@ public final class BedrockModel implements EffectAsset {
                 if (!selected.isEmpty()) clips.putIfAbsent(selected, new AnimationClip(.05f, false, Map.of()));
             }
         }
-        clips.replaceAll((name, clip) -> inspectClip(config.getString("geometry", ""), name, clip));
+        val origin = player == null ? config.getString("geometry", "") : player.manifest();
+        clips.replaceAll((name, clip) -> inspectClip(origin, name, clip));
     }
 
     private @NonNull AnimationClip referencedClip(@NonNull String name, @NonNull JsonObject data) {

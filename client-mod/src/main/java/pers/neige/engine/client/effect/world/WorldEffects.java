@@ -708,7 +708,7 @@ public final class WorldEffects {
             if (!(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
             if (!makeRoom()) throw new IllegalStateException("Model limit");
             catalog = presets;
-            val actor = new LivingModel(parts[1], model, preset, request, entity);
+            val actor = new LivingModel(parts[1], model, model.playerPreset(preset), request, entity);
             actor.owner = assets.retain(model);
             start(actor);
             instances.put(target, actor);
@@ -805,7 +805,7 @@ public final class WorldEffects {
                 if (preset == null || !"model".equals(preset.getString("type", ""))
                     || !(resolve(id, preset) instanceof BedrockModel model)) throw new IllegalArgumentException("Missing model");
                 val request = new NbtCompound().putString("target", match.target().toString());
-                val actor = new LivingModel(id, model, preset, request, mob);
+                val actor = new LivingModel(id, model, model.playerPreset(preset), request, mob);
                 actor.selected = match;
                 if (!makeRoom()) break;
                 actor.owner = assets.retain(model);
@@ -1408,7 +1408,7 @@ public final class WorldEffects {
         val item = new JsonObject();
         item.addProperty("id", value.id);
         if (value.asset instanceof BedrockModel model) {
-            item.addProperty("model-format", model.atlas() == null ? "bedrock" : "blockbench");
+            model.describeSource(item);
             item.addProperty("model-warnings", model.warnings());
             item.addProperty("emissive-vertices", value.metrics.emissiveVertices);
         }

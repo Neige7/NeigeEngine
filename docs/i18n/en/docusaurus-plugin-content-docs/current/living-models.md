@@ -2,6 +2,23 @@
 
 The server can change a mob's appearance for one viewer. The target must already exist in the client world. Rendering changes leave server collision, position, name and damage checks intact. For independent effects use `play-effect` and `attach`.
 
+## Read a YSM player project directly
+
+Experimental. With this client and server, point a model preset at the plaintext spec 2 manifest stored under e.g. `resources/assets/neigeengine/ysm/red/`. Keep manifest-relative paths and use lowercase ASCII names, digits, underscores, dots, hyphens and slashes. The client loads the body, separate arms, base texture and animation tracks from the project. Coordinates and tracks are adapted in memory per preset. Do not combine `ysm` with `geometry`, `animations` or `texture`.
+
+```yaml
+ysm_red:
+  ysm: neigeengine:ysm/red/ysm.json
+ysm_plain:
+  ysm: neigeengine:ysm/red/ysm.json
+  ysm-options:
+    red_bow_headdress: false
+```
+
+Use `entity-model: set ysm_red` to equip and `entity-model: restore` to revert. The second preset hides the sample's ribbon. Override simple checkbox variables declared by the form, omitting the `v.` prefix. Select an alternate listed PNG with `ysm-texture` using its basename without the extension. Standard hands with item markers use calibrated vanilla sword, bow and shield grips. Bows follow the item marker’s reveal, translation and scale. For standard arm chains with a rearward carry or an overextended draw, the loader adjusts the final arm poses in memory. Starting a draw ends the equip intro. Set `ysm-grip: false` to keep the original clips and markers without these item calibrations. After updating assets run `neigeengine resources reload` and equip the model again.
+
+Check `model-format`, `ysm-manifest`, `ysm-missing` and `ysm-partial`. The loader expects a playable `idle`, reads main, arm, extra and a subset of first-person and parallel tracks, and supports uniform scale and one base texture. Mirrored and rotated UVs are rejected. NE synchronizes the source files in plaintext. Encrypted packages, direct ZIP loading, full controllers and scripts, a wheel UI, mod integrations and vehicles are outside this subset. First-person rendering requires the modern client.
+
 ## Automatic selection
 
 Define appearance rules in YAML files under `entity-models/` and keep assets in `models/`. The companion client selects by name, type, category, current health and maximum health. Enable the disabled `guardian-demo` to show the built-in `guardian` on monsters matching `hostile-mob` whose unformatted name is exactly “守卫”.
