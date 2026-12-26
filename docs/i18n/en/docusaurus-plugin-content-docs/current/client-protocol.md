@@ -123,6 +123,8 @@ Protocol 1 uses the 31 non-sign bits of `capabilities` in `client-report` and an
 | `CUSTOM_BLOCK_SPEED` | 8 | Modified mining speed for registered stone, independent of item appearances, models or mesh replacement |
 | `NAVIGATION_STYLES` | 16 | Navigation style catalog and command style ID. Also requires base `NAVIGATION` |
 | `COSTUME_LAYERS` | 32 | [Named costume layers and bone colors](item-models.md). Also requires base `ITEM_MODELS` |
+| `PLAYER_CONTROLLERS` | 64 | [Player emotes and remote flight state](living-models.md). Also requires base `ENTITY_MODEL` |
+| `PLAYER_WEAPON_ACTIONS` | 128 | Visual player weapon charge, release and cancel events. Also requires `WEAPON_ANIMATIONS`, `ENTITY_MODEL`, `ITEM_COMPONENTS` and `ITEM_RULES` |
 
 The server accepts only NBT `INT`. Missing, negative or mistyped extra values become 0. Unknown bits are ignored while known bits in a positive mask remain effective. Base negotiation failure clears extras. Missing extras preserve negotiated base features.
 
@@ -132,7 +134,7 @@ Extra flags belong to the current player session. Before readiness, after depart
 
 ### Navigation styles
 
-All current extra bits total 63. A ready player supporting both navigation and styles receives a nonempty `navigations` in `effect-data/effects` when available. Style IDs index `COMPOUND` values. Limit this catalog to 128 entries and 64 KiB encoded independently.
+All current extra bits total 255. A ready player supporting both navigation and styles receives a nonempty `navigations` in `effect-data/effects` when available. Style IDs index `COMPOUND` values. Limit this catalog to 128 entries and 64 KiB encoded independently.
 
 | Field | NBT type | Meaning |
 | --- | --- | --- |
@@ -189,17 +191,22 @@ The vanilla start and step 0 `HOLD` can arrive in either order within three play
 
 Clients supporting replacement can receive `entity-model` with current revision, target UUID and [model command](living-models.md). Configuration changes and disconnects revoke dispatched appearances. This channel takes no client request to change another player's appearance.
 
+`PLAYER_CONTROLLERS` uses this channel. `emote` takes one clip name up to 128 characters. Omitting it cancels the action. `flight` takes two independent `0` or `1` flags for active flight and permission to fly, in that order. The server requires both capabilities before sending either visual command.
+
 Three optional capabilities share protocol 1. Older clients retain existing features. Each session receives a complete available configuration in `effect-data`. Missing rule sets are empty.
 
 | New capability | Also required | Data |
 | --- | --- | --- |
 | `ENTITY_MODELS_AUTO` (16777216) | `ENTITY_MODEL`, `ENTITY_RULES`, `ENTITY_PREDICATES` | `entity-models` and `model-entity-conditions` |
 | `WEAPON_ANIMATIONS` (33554432) | `ENTITY_MODEL`, `ITEM_COMPONENTS`, `ITEM_RULES` | `weapon-animations`. Bone entries also require `ANIMATION_LAYERS` |
+| `PLAYER_WEAPON_ACTIONS` (128) | `WEAPON_ANIMATIONS`, `ENTITY_MODEL`, `ITEM_COMPONENTS`, `ITEM_RULES` | `weapon-actions` and weapon phase events |
 | `LOCATOR_TRAILS` (67108864) | `WORLD_MOTION` | Trail presets with `locator` in `presets` |
 
 Automatic rules use `entity-models/` IDs as keys. Send only preset name `model`, integer `priority` and optional inline `entity-condition` and expression `rule`. The server shares entity conditions with health bars. `model-entity-conditions` includes only those referenced by enabled model rules. Automatic appearances are independent of health bar capability. Higher priority from 0 to 1024 wins, then ascending ID. Manual appearances win overall. Up to 128 enabled rules and referenced conditions together fit within 128 KiB.
 
-Weapon animations reuse `item-condition` and `rule` from [item matching](item-matching-audit.md). Per model, send in descending priority with configuration order for ties. Each entry has a preset name, optional bone, hand `main`, `off` or `any` and `attack` or `use` clip names. Combat bindings, combos and server actions remain server-controlled.
+Weapon animations reuse `item-condition` and `rule` from [item matching](item-matching-audit.md). Per model, send in descending priority with configuration order for ties. Each entry has a preset name, optional bone, hand `main`, `off` or `any` and `attack` or `use` clip names. Independent one-shot action rules use `strike`, `charge` and `release` in `weapon-actions`, with optional `strike-trail` and `projectile-trail` preset IDs. Combat bindings, combos and server actions remain server-controlled.
+
+With `PLAYER_WEAPON_ACTIONS`, the server sends `weapon-action` to the `effects` channel for the owner and eligible tracking viewers. Each command carries the active `revision`, target player UUID, positive `sequence`, phase `charge`, `release` or `cancel`, hand `main` or `off`, and item registry ID. A release may include the actual server-created projectile UUID. Clients accept only newer commands for the active revision and target. Charge ends on release, cancellation or stale state. Cancellation reaches observers that received the matching charge action. These commands affect appearance only and do not request or decide shots or damage.
 
 Locator trails reuse `play-effect`. Supply UUID field `target` to attach to another entity. Without locator support the server filters these presets and rejects playback. Ordinary trails use the existing capability.
 

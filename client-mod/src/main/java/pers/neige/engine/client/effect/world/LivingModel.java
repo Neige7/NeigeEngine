@@ -1,11 +1,13 @@
 package pers.neige.engine.client.effect.world;
 
 import com.google.gson.JsonObject;
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.NonNull;
 import lombok.val;
@@ -18,6 +20,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -27,6 +30,7 @@ import pers.neige.engine.client.NeigeEngineMod;
 import pers.neige.engine.client.gui.tooltip.ClientItemCondition;
 import pers.neige.engine.common.nbt.NbtCompound;
 import pers.neige.engine.common.network.LayerCommand;
+import pers.neige.engine.common.network.WeaponActionCommand;
 
 /** Per-observer state. The live entity is only accessed on the extraction and game threads. */
 final class LivingModel extends WorldEffects.Instance {
@@ -36,9 +40,18 @@ final class LivingModel extends WorldEffects.Instance {
     private final @NonNull String offHand;
     private final @Nullable NbtCompound weapons;
     private @NonNull WeaponAnimations.Selection weaponSelection = WeaponAnimations.Selection.EMPTY;
+    final WeaponTrack weapon = new WeaponTrack();
+    record Shot(String trail, UUID target, int deadline) {}
+    final ArrayDeque<Shot> shots = new ArrayDeque<>();
     private @NonNull Set<String> hidden = Set.of();
     private final @NonNull List<LayerCommand.Controller> controllers;
     private final @NonNull Map<String, AnimationLayer> layers = new LinkedHashMap<>();
+    private @Nullable PlayerMotion motion;
+    private @Nullable PlayerSignals signals;
+    private @Nullable PlayerDynamics dynamics;
+    private final boolean remotePlayer;
+    PlayerSignals.@Nullable Flight flight;
+    private boolean manualClip;
     private int seats;
     int seatSamples;
     int invisibleTicks;
@@ -57,6 +70,7 @@ final class LivingModel extends WorldEffects.Instance {
                 @NonNull NbtCompound request, @NonNull LivingEntity entity) {
         super(id, model, preset, request, Integer.MAX_VALUE, "");
         entityId = entity.getId();
+        remotePlayer = entity instanceof net.minecraft.client.player.RemotePlayer;
         hideName = preset.getBoolean("hide-name", false);
         mainHand = preset.getString("main-hand", "");
         offHand = preset.getString("off-hand", "");
@@ -70,8 +84,10 @@ final class LivingModel extends WorldEffects.Instance {
         if (!model.available()) {
             throw new IllegalArgumentException("Missing model texture");
         }
-        model.checkLocator(mainHand);
-        model.checkLocator(offHand);
+        if (model.rig == null) {
+            model.checkLocator(mainHand);
+            model.checkLocator(offHand);
+        }
         if (!hidden.stream().allMatch(model::hasBone)) throw new IllegalArgumentException("Missing bone");
         for (val rule : controllers) {
             if (!model.hasBone(rule.bone())) throw new IllegalArgumentException("Missing layer bone");
@@ -84,8 +100,40 @@ final class LivingModel extends WorldEffects.Instance {
             if (!model.hasBone(layer.command.bone())) throw new IllegalArgumentException("Missing layer bone");
             layer.refresh(requireClip(layer.command.clip()));
         }
+        motion = model.motion == null ? null : new PlayerMotion(model.motion, model.controls, model.ysmGrips());
+        signals = model.controls == null ? null : new PlayerSignals();
+        dynamics = model.dynamics == null ? null : new PlayerDynamics(model.dynamics);
+        flight = null;
         seats = 0;
         while (seats < 20 && model.hasLocator("sit" + seats)) seats++;
+    }
+
+    boolean flight(boolean flying, boolean canFly) {
+        if (!remotePlayer || signals == null) return false;
+        flight = new PlayerSignals.Flight(flying, canFly);
+        return true;
+    }
+
+    boolean emote(String name) {
+        return motion != null && motion.controllers != null && motion.controllers.request(name, manualClip);
+    }
+
+    void manualClip(boolean manual) {
+        manualClip = manual;
+        resetControllers();
+    }
+
+    private void resetControllers() {
+        resetWeapon();
+        if (signals != null) signals.reset();
+        if (dynamics != null) dynamics.reset();
+        if (motion != null && motion.controllers != null) motion.controllers.reset();
+    }
+
+    @Override
+    void close() {
+        resetControllers();
+        super.close();
     }
 
     void visible(@NonNull String bone, boolean show) {
@@ -109,6 +157,100 @@ final class LivingModel extends WorldEffects.Instance {
             this::automaticLayer, item -> item.matches(view, names), this::playable);
     }
 
+    private void endWeapon(boolean cancel) {
+        weapon.stop(cancel);
+        children.removeIf(child -> child.closeScope(WorldEffects.Scope.WEAPON));
+    }
+
+    void resetWeapon() {
+        endWeapon(true);
+        shots.clear();
+        children.removeIf(child -> child.closeScope(WorldEffects.Scope.PROJECTILE));
+    }
+
+    private boolean eligible(LivingEntity living) {
+        return !manualClip && visible(living) && living.hurtTime == 0 && !living.isSleeping();
+    }
+
+    private static String key(ItemStack stack) {
+        val key = stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return key == null ? "" : key.toString();
+    }
+
+    private static ItemStack held(LivingEntity living, String hand) {
+        return "off".equals(hand) ? living.getOffhandItem() : living.getMainHandItem();
+    }
+
+    private WeaponActions.@Nullable Choice select(WeaponActions catalog, String phase, String hand, ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        val view = ClientItemCondition.view(stack);
+        val names = NeigeEngineMod.getTOOLTIPS().getCatalog();
+        return catalog.select(id, phase, hand, item -> item.matches(view, names), model()::clip);
+    }
+
+    boolean weaponAction(WeaponActionCommand command, LivingEntity living, WeaponActions catalog) {
+        if (!catalog.has(id)) return false;
+        val hand = command.hand();
+        val stack = held(living, hand);
+        val equipped = key(stack);
+        if (!weapon.accept(command, equipped)) return false;
+        if ("cancel".equals(command.phase())) {
+            if (weapon.charging() && command.hand().equals(weapon.hand()) && command.item().equals(weapon.item())) {
+                endWeapon(true);
+            }
+            return true;
+        }
+        if (!eligible(living)) return false;
+        val item = command.item();
+        val phase = command.phase();
+        val chargingSameItem = weapon.charging() && hand.equals(weapon.hand()) && item.equals(weapon.item());
+        // Release decisions reuse predicates evaluated against the real stack at charge start.
+        var choice = "release".equals(phase) ? weapon.cachedRelease(command) : null;
+        if (choice == null && item.equals(equipped)) choice = select(catalog, phase, hand, stack);
+        if ("charge".equals(phase)) {
+            val release = select(catalog, "release", hand, stack);
+            if (choice == null && release == null) return false;
+            endWeapon(false);
+            return weapon.beginCharge(hand, item, age, choice, release);
+        }
+        if (choice == null) {
+            if (chargingSameItem) endWeapon(false);
+            return false;
+        }
+        endWeapon(false);
+        weapon.begin(phase, hand, item, age, choice, null, command.projectile());
+        if (command.projectile() != null && !choice.trail().isBlank() && shots.size() < 8) {
+            shots.add(new Shot(choice.trail(), command.projectile(), age + 20));
+        }
+        return true;
+    }
+
+    void advanceWeapon(LivingEntity living, boolean attack, WeaponActions catalog,
+                       Consumer<String> blade, Consumer<AnimationClip.Cue> fire) {
+        val swing = attack && weapon.swing(((SwingTracker) living).neigeengine$swingTick());
+        if (!eligible(living)) {
+            if (weapon.active()) endWeapon(true);
+            return;
+        }
+        if (weapon.abandoned(age, living.isUsingItem()
+            && (living.getUsedItemHand() == InteractionHand.OFF_HAND) == "off".equals(weapon.hand()))) endWeapon(true);
+        if (weapon.expired(age)) endWeapon(false);
+        if ((weapon.charging() || weapon.striking()) && !weapon.item().equals(key(held(living, weapon.hand())))) {
+            endWeapon(true);
+        }
+        if (swing && !weapon.charging()) {
+            val hand = living.getCurrentSwing().hand() == InteractionHand.OFF_HAND ? "off" : "main";
+            val stack = held(living, hand);
+            val choice = select(catalog, "strike", hand, stack);
+            if (choice != null) {
+                endWeapon(false);
+                weapon.begin("strike", hand, key(stack), age, choice, null, null);
+                if (!choice.trail().isBlank()) blade.accept(choice.trail());
+            }
+        }
+        weapon.advance(age, fire);
+    }
+
     private boolean automaticLayer(@NonNull String bone) {
         if (bone.isEmpty()) return automatic;
         val layer = layers.get(bone);
@@ -125,6 +267,10 @@ final class LivingModel extends WorldEffects.Instance {
 
     @Override
     @NonNull String stateClip(@NonNull Entity entity, boolean attack) {
+        if (motion != null && entity instanceof LivingEntity living && living.hurtTime == 0 && living.isAlive()) {
+            val name = motion.special(living, flight);
+            if (name != null) return name;
+        }
         return choose(entity, attack, states, weapons, "");
     }
 
@@ -216,6 +362,17 @@ final class LivingModel extends WorldEffects.Instance {
     }
 
     void advanceLayers(@NonNull LivingEntity living, boolean attack, @NonNull Consumer<AnimationClip.Cue> fire) {
+        if (dynamics != null) {
+            val mount = living.getVehicle();
+            dynamics.tick(living.getId(), living.tickCount, living.getX(), living.getY(), living.getZ(),
+                living.getYRot(), living.getXRot(), mount == null ? -1 : mount.getId(), living.isSleeping());
+        }
+        if (motion != null) {
+            motion.advance(living, attack, automatic, age, query, variables);
+            if (!manualClip && motion.controllers != null && signals != null) {
+                motion.controllers.advance(age, signals.capture(living, attack, flight), query, variables);
+            }
+        }
         if (layers.isEmpty() && controllers.isEmpty()) return;
         for (val rule : controllers) {
             val old = layers.get(rule.bone());
@@ -235,11 +392,14 @@ final class LivingModel extends WorldEffects.Instance {
 
     private @NonNull ModelPose pose(float delta, int light, int overlay) {
         if (heldPartial>=0) delta=heldPartial;
+        List<PlayerMotion.Sample> overlays = motion == null ? List.of() : motion.sample(age + delta);
+        overlays = weapon.sample(overlays, age + delta);
+        val frame = dynamics == null ? null : dynamics.frame(delta);
         Map<String, ModelPose> samples = Map.of();
         if (!layers.isEmpty()) {
             val active = new LinkedHashMap<String, ModelPose>(layers.size());
             for (val layer : layers.values()) {
-                active.put(layer.command.bone(), layer.sample(age, delta, hidden, light, overlay));
+                active.put(layer.command.bone(), layer.sample(age, delta, hidden, light, overlay).withMotion(overlays, frame));
             }
             samples = Map.copyOf(active);
         }
@@ -248,7 +408,7 @@ final class LivingModel extends WorldEffects.Instance {
             time = pers.neige.engine.client.effect.camera.CameraImpact.pose(entityId, clipName, playbackRate, time);
         }
         return new ModelPose(clip, time, blend(delta), hidden, clipName, samples, light, overlay,
-            (age + delta) / 20f, query, variables);
+            (age + delta) / 20f, query, variables, overlays, frame);
     }
 
     static boolean visible(@NonNull LivingEntity entity) {
@@ -260,13 +420,35 @@ final class LivingModel extends WorldEffects.Instance {
     }
 
     private @Nullable LivingFrame.Hand hand(@NonNull LivingEntity entity, @NonNull String locator,
-                                            boolean main, @NonNull ModelPose pose) {
-        if (locator.isEmpty()) return null;
+                                            boolean main, @NonNull ModelPose pose, float delta) {
         val arm = main ? entity.getMainArm() : entity.getMainArm().getOpposite();
+        val rig = model().rig;
+        val hand = rig == null ? null : arm == HumanoidArm.RIGHT ? rig.right() : rig.left();
+        if (hand == null && locator.isEmpty()) return null;
         val stack = entity.getItemHeldByArm(arm);
         if (stack.isEmpty()) return null;
+        PlayerRig.Placement placement = null;
+        boolean using = false;
+        if (hand != null) {
+            if (!hand.items().isEmpty()) {
+                val key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+                using = entity.isUsingItem() && (entity.getUsedItemHand() == InteractionHand.MAIN_HAND) == main;
+                if (key != null) placement = hand.select(key.toString(), using);
+                if (placement != null && model().ysmGrips() && "minecraft:bow".equals(key.toString())) {
+                    if (!using && motion != null && motion.hiddenBow(arm == HumanoidArm.RIGHT, age + delta)) return null;
+                    String marker = arm == HumanoidArm.RIGHT ? "right_bow" : "left_bow";
+                    if (model().hasLocator(marker)) locator = marker;
+                } else if (placement != null) locator = hand.anchor();
+            }
+            if (hand.items().isEmpty() || !model().hasLocator(locator)) locator = hand.anchor();
+        } else if (rig != null && !model().hasLocator(locator)) return null;
         val transform = model().locator(locator, pose);
         if (transform == null) return null;
+        if (placement != null) {
+            val other = arm == HumanoidArm.RIGHT ? rig.left() : rig.right();
+            val support = other == null || placement.span() == null ? null : model().locator(other.anchor(), pose);
+            if (placement.apply(transform, support, using ? entity.getTicksUsingItem() + delta : 1) == null) return null;
+        }
         val view = arm == HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
         return LivingFrame.hand(entity, stack, view, transform.scale(16));
     }
@@ -277,8 +459,13 @@ final class LivingModel extends WorldEffects.Instance {
         lastDrawPartial = heldPartial >= 0 ? heldPartial : delta;
         snapshot(entity, lastDrawPartial);
         var pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
+        val rig = model().rig;
+        boolean left = (motion != null || rig != null && rig.hasHands()) && entity.getMainArm() == HumanoidArm.LEFT;
+        val primaryLocator = left ? offHand : mainHand;
+        val secondaryLocator = left ? mainHand : offHand;
+        // An explicitly fitted actor item takes precedence over the generic hand placement.
         LivingFrame.Hand primary = null;
-        if (!mainHand.isEmpty()) {
+        if (!primaryLocator.isEmpty()) {
             val fitted = items.lookup(entity.getMainHandItem(), "actor");
             if (fitted != null && model().hasLocator(fitted.locator)) {
                 var point = model().locator(fitted.locator, pose);
@@ -299,13 +486,14 @@ final class LivingModel extends WorldEffects.Instance {
                         excluded.add(fitted.maskBone);
                         pose = new ModelPose(pose.clip(), pose.time(), pose.blend(), Set.copyOf(excluded),
                                 pose.name(), pose.layers(), pose.light(), pose.overlay(),
-                                pose.elapsed(), pose.query(), pose.variables());
+                                pose.elapsed(), pose.query(), pose.variables(), pose.motion(), pose.dynamics());
                     }
                 }
             }
         }
-        if (primary == null) primary = hand(entity, mainHand, true, pose);
-        val frame = new LivingFrame(model(), pose, offset, primary, hand(entity, offHand, false, pose), metrics);
+        if (primary == null) primary = hand(entity, primaryLocator, true, pose, lastDrawPartial);
+        val frame = new LivingFrame(model(), pose, offset, primary,
+            hand(entity, secondaryLocator, false, pose, lastDrawPartial), metrics);
         state.setRenderData(LivingFrame.MODEL, frame);
         if (hideName) {
             state.nameTag = null;
@@ -331,7 +519,14 @@ final class LivingModel extends WorldEffects.Instance {
 
     void describe(@NonNull JsonObject data) {
         data.addProperty("entity-id", entityId);
+        if (dynamics != null) data.add("player-dynamics", dynamics.describe());
+        if (motion != null) {
+            data.addProperty("player-motion-version", motion.version());
+            data.add("player-motion", motion.describe(age));
+            if (motion.controllers != null) motion.controllers.describe(data);
+        }
         weaponSelection.describe(data);
+        weapon.describe(data);
         data.addProperty("hidden", hidden.size());
         val samples = metrics.layers;
         val current = new JsonObject();
@@ -347,6 +542,12 @@ final class LivingModel extends WorldEffects.Instance {
         data.addProperty("layer-bone", single);
         data.addProperty("seat-samples", seatSamples);
         data.addProperty("invisible-ticks", invisibleTicks);
+        val rig = model().rig;
+        if (rig != null) {
+            data.addProperty("rig-anchors", rig.anchors());
+            if (rig.right() != null) data.addProperty("rig-right", rig.right().anchor());
+            if (rig.left() != null) data.addProperty("rig-left", rig.left().anchor());
+        }
         data.addProperty("hand-items", metrics.handItems);
         data.addProperty("name-visible", metrics.nameVisible);
     }

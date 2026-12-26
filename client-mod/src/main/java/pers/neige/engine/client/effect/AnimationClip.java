@@ -163,7 +163,13 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
 
     public record Track(float @NonNull [] times, @NonNull Vector3f[] values,
                         Molang.Expression @Nullable [][] expressions, boolean quaternion, boolean global,
-                        Key @Nullable [] incoming, Interpolation @Nullable [] modes) {
+                        Key @Nullable [] incoming, Interpolation @Nullable [] modes, boolean defined) {
+        public Track(float @NonNull [] times, @NonNull Vector3f[] values,
+                     Molang.Expression @Nullable [][] expressions, boolean quaternion, boolean global,
+                     Key @Nullable [] incoming, Interpolation @Nullable [] modes) {
+            this(times, values, expressions, quaternion, global, incoming, modes, true);
+        }
+
         public Track(float @NonNull [] times, @NonNull Vector3f[] values,
                      Molang.Expression @Nullable [][] expressions, boolean quaternion, boolean global) {
             this(times, values, expressions, quaternion, global, null, null);
@@ -298,7 +304,11 @@ public record AnimationClip(float duration, boolean loop, @NonNull Map<String, C
     }
 
     public static @NonNull Track track(@Nullable JsonElement element, float fallback) {
-        if (element == null || !element.isJsonObject()) {
+        if (element == null) {
+            // Missing (or rejected) channels sample at rest but do not mask a lower-priority track.
+            return new Track(new float[]{0}, new Vector3f[]{new Vector3f(fallback)}, null, false, false, null, null, false);
+        }
+        if (!element.isJsonObject()) {
             return Track.keys(new float[]{0}, List.of(point(element, fallback)), false, false);
         }
         val frames = new TreeMap<Float, JsonElement>();

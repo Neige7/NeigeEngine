@@ -42,6 +42,8 @@ import pers.neige.engine.common.network.BlockAnimationCommand;
 import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.BlockModelSnapshot;
 import pers.neige.engine.common.network.LayerCommand;
+import pers.neige.engine.common.network.PlayerControlCommand;
+import pers.neige.engine.common.network.WeaponActionCommand;
 import pers.neige.engine.client.effect.Molang;
 
 public final class WorldEffects {
@@ -63,6 +65,7 @@ public final class WorldEffects {
         volatile @Nullable Vec3 particleOffset;
         volatile @NonNull Map<String, ModelPose> layers = Map.of();
         volatile int handItems;
+        volatile int leftArmFrames, rightArmFrames, armVertices;
         volatile boolean nameVisible;
         volatile int submitted;
         volatile int frames;
@@ -78,7 +81,17 @@ public final class WorldEffects {
                          @Nullable AnimationClip clip, @NonNull Metrics metrics, @Nullable Matrix4f locator,
                          @Nullable ModelPose modelPose, @Nullable EffectAssets<Registration, EffectAsset>.Lease owner, boolean placed) {}
 
+    enum Scope { BASE, WEAPON, PROJECTILE }
+
     static class Instance {
+        Scope scope = Scope.BASE;
+
+        boolean closeScope(Scope expected) {
+            if (scope != expected) return false;
+            close();
+            return true;
+        }
+
         final @NonNull String id;
         final @NonNull Vec3 origin;
         final boolean fixed;
@@ -255,8 +268,10 @@ public final class WorldEffects {
             if (actorStates.sampled(entity.getId(), entity.tickCount)) return;
             val living = entity instanceof LivingEntity actor ? actor : null;
             ActorStates.Surface surface;
+            boolean flying = this instanceof LivingModel model && model.flight != null ? model.flight.flying()
+                : entity instanceof net.minecraft.world.entity.player.Player player && player.getAbilities().flying;
             if (entity.isPassenger() || entity.isInLiquid() || entity.isSwimming() || living != null && living.isFallFlying()
-                || entity instanceof net.minecraft.world.entity.player.Player player && player.getAbilities().flying) {
+                || flying) {
                 surface = ActorStates.Surface.BLOCKED;
             } else if (living != null && living.onClimbable()) surface = ActorStates.Surface.CLIMB;
             else surface = entity.onGround() ? ActorStates.Surface.GROUND : ActorStates.Surface.AIR;
@@ -326,8 +341,7 @@ public final class WorldEffects {
 
         void applyClip(@NonNull String name, @Nullable AnimationClip next, @Nullable Map<String, BoneBlend.Pose> from) {
             outgoing = from;
-            children.forEach(Instance::close);
-            children.clear();
+            children.removeIf(child -> child.closeScope(Scope.BASE));
             clip = next;
             simulation = null;
             clipName = name;
@@ -387,7 +401,12 @@ public final class WorldEffects {
     public final @NonNull ItemModels items = new ItemModels();
 
     public void loadWeaponAnimations(@Nullable NbtCompound animations) {
+        loadWeaponAnimations(animations, null);
+    }
+
+    public void loadWeaponAnimations(@Nullable NbtCompound animations, @Nullable NbtCompound actions) {
         weaponAnimations.load(animations);
+        weaponActions.load(actions);
     }
 
     public void describeAssets(@NonNull JsonObject data) {
@@ -401,6 +420,7 @@ public final class WorldEffects {
         BedrockParticles.describeTextures(data);
     }
 
+    private final WeaponActions weaponActions = new WeaponActions();
     final @NonNull WeaponAnimations weaponAnimations = new WeaponAnimations();
     private final @NonNull EffectFactories factories = new EffectFactories(BedrockModel::new, BedrockParticles::new, WorldSprite::new);
     private final @NonNull EffectAssets<Registration, EffectAsset> assets = new EffectAssets<>(factories::isCurrent);
@@ -443,7 +463,7 @@ public final class WorldEffects {
         stop("*");
         blockModels.resetSequences();
         items.clear();
-        weaponAnimations.load(null);
+        loadWeaponAnimations(null, null);
         assets.clear();
         catalog = new NbtCompound();
         entityModels.load(null, null);
@@ -489,11 +509,21 @@ public final class WorldEffects {
         return found;
     }
 
+    public boolean weaponAction(@NonNull NbtCompound request) {
+        val action = WeaponActionCommand.parse(request);
+        val level = Minecraft.getInstance().level;
+        if (action == null || level == null || !(instances.get(action.target()) instanceof LivingModel actor)) return false;
+        val entity = pers.neige.engine.client.platform.ClientAccess.entity(level, action.target());
+        return entity instanceof LivingEntity living && living.getId() == actor.entityId
+            && actor.weaponAction(action, living, weaponActions);
+    }
+
     private boolean animate(@Nullable Instance instance, @NonNull String name) {
         if (instance == null || instance.asset == null) return false;
         boolean automatic = name.isEmpty() && instance.states != null;
         instance.animate(automatic ? instance.preset.getString("clip", "") : name);
         instance.automatic = automatic;
+        if (instance instanceof LivingModel actor) actor.manualClip(!name.isEmpty());
         start(instance);
         return true;
     }
@@ -678,7 +708,7 @@ public final class WorldEffects {
             if (!(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
             if (!makeRoom()) throw new IllegalStateException("Model limit");
             catalog = presets;
-            val actor = new LivingModel(parts[1], model, preset, request, entity);
+            val actor = new LivingModel(parts[1], model, model.playerPreset(preset), request, entity);
             actor.owner = assets.retain(model);
             start(actor);
             instances.put(target, actor);
@@ -687,6 +717,11 @@ public final class WorldEffects {
         if (!(instances.get(target) instanceof LivingModel actor)) return false;
         switch (parts[0]) {
             case "animate" -> { return animate(actor, parts.length > 1 ? parts[1] : ""); }
+            case "emote", "flight" -> {
+                if (!PlayerControlCommand.valid(parts)) return false;
+                if ("flight".equals(parts[0])) return actor.flight("1".equals(parts[1]), "1".equals(parts[2]));
+                return actor.emote(parts.length > 1 ? parts[1] : PlayerControllers.STOP);
+            }
             case "hide", "show" -> actor.visible(parts[1], "show".equals(parts[0]));
             case "layer" -> actor.layer(parts.length > 1 ? parts[1] : "", parts.length > 2 ? parts[2] : "");
             case "layer-set", "layer-clear" -> {
@@ -770,7 +805,7 @@ public final class WorldEffects {
                 if (preset == null || !"model".equals(preset.getString("type", ""))
                     || !(resolve(id, preset) instanceof BedrockModel model)) throw new IllegalArgumentException("Missing model");
                 val request = new NbtCompound().putString("target", match.target().toString());
-                val actor = new LivingModel(id, model, preset, request, mob);
+                val actor = new LivingModel(id, model, model.playerPreset(preset), request, mob);
                 actor.selected = match;
                 if (!makeRoom()) break;
                 actor.owner = assets.retain(model);
@@ -785,6 +820,12 @@ public final class WorldEffects {
     }
 
     public boolean hasLivingModels() { return !instances.isEmpty() || items.hasViews() || holds.active(); }
+
+    @Nullable LivingModel firstPerson(LivingEntity player) {
+        if (instances.get(player.getUUID()) instanceof LivingModel actor && actor.entityId == player.getId()
+            && actor.asset instanceof BedrockModel model && model.hasArms() && LivingModel.visible(player)) return actor;
+        return null;
+    }
 
     public void extractLiving(@NonNull LivingEntity entity, @NonNull net.minecraft.client.renderer.entity.state.LivingEntityRenderState state) {
         float delta = state.partialTick;
@@ -884,6 +925,7 @@ public final class WorldEffects {
                 }
                 // Resolve and validate the entire group before replacing any live resource.
                 val changes = new ArrayList<Runnable>();
+                if (instance instanceof LivingModel actor) actor.resetWeapon();
                 prepareRefresh(instance, changes);
                 for (val child : instance.children) prepareRefresh(child, changes);
                 changes.forEach(Runnable::run);
@@ -964,13 +1006,33 @@ public final class WorldEffects {
                 previous = -1;
             }
         }
-        if (previous >= 0) value.children.removeIf(child -> {
+        boolean ageBase = previous >= 0;
+        if (!value.children.isEmpty()) value.children.removeIf(child -> {
+            if (!ageBase && child.scope == Scope.BASE) return false;
             if (++child.age < child.duration) return false;
             child.close();
             return true;
         });
         if (value instanceof LivingModel actor && entity instanceof LivingEntity living) {
             actor.advanceLayers(living, attack, cue -> attach(value, cue, entity));
+            if (weaponActions.has(actor.id)) {
+                actor.advanceWeapon(living, attack, weaponActions,
+                    trail -> trail(actor, trail, actor.target, Scope.WEAPON), cue -> weaponCue(actor, cue, living));
+                if (!actor.shots.isEmpty()) actor.shots.removeIf(shot -> {
+                    if (level == null || actor.age >= shot.deadline()) return true;
+                    val projectile = pers.neige.engine.client.platform.ClientAccess.entity(level, shot.target());
+                    if (projectile == null) return false;
+                    if (projectile instanceof net.minecraft.world.entity.projectile.Projectile) {
+                        trail(actor, shot.trail(), shot.target(), Scope.PROJECTILE);
+                    }
+                    return true;
+                });
+                actor.children.removeIf(child -> {
+                    if (!(child instanceof EntityTrail trail) || child.age == 0 || trail.update()) return false;
+                    child.close();
+                    return true;
+                });
+            }
         }
         if (value.clip != null && !value.clip.cues().isEmpty()) {
             value.clip.events(previous, value.age - value.clipStart, cue -> attach(value, cue, entity));
@@ -982,6 +1044,35 @@ public final class WorldEffects {
             return;
         }
         follow(value, entity);
+    }
+
+    private void weaponCue(LivingModel actor, AnimationClip.Cue cue, LivingEntity living) {
+        int before = actor.children.size();
+        try {
+            attach(actor, cue, living);
+            if (actor.children.size() > before) {
+                actor.children.get(before).scope = Scope.WEAPON;
+                actor.weapon.events++;
+            }
+        } catch (RuntimeException invalid) {
+            // An optional missing resource must not remove the actor or its unrelated attachments.
+        }
+    }
+
+    private void trail(LivingModel actor, String id, UUID target, Scope scope) {
+        val preset = catalog.getCompound(id);
+        if (preset == null || !"trail".equals(preset.getString("type", ""))
+            || preset.contains("locator") != (scope == Scope.WEAPON)
+            || !canAttach(actor, "trail", actor.children.size())) return;
+        try {
+            val request = new NbtCompound().putString("target", target.toString());
+            val trail = new EntityTrail(id, preset, request, Math.clamp(preset.getInt("duration-ticks", 60), 1, 1200),
+                uuid -> instances.get(uuid) instanceof LivingModel model ? model : null);
+            trail.scope = scope;
+            actor.children.add(trail);
+        } catch (IOException | RuntimeException unavailable) {
+            // A missing texture, hidden locator or despawned projectile only skips its own trail.
+        }
     }
 
     private static boolean unbound(@NonNull AnimationClip.Cue cue) {
@@ -1025,11 +1116,15 @@ public final class WorldEffects {
     }
 
     private boolean canAttach(@NonNull Instance value, @NonNull AnimationClip.Cue cue, int attached) {
+        return canAttach(value, cue.type(), attached);
+    }
+
+    private boolean canAttach(Instance value, String type, int attached) {
         val limits = BedrockEventLimits.CLIENT;
         if (attached >= limits.perModel()) return false;
         int active = attached;
         for (val root : instances.values()) if (root != value) active += root.children.size();
-        return limits.accepts(cue.type(), attached, active);
+        return limits.accepts(type, attached, active);
     }
 
     private @Nullable Instance attachment(@NonNull Instance value, @NonNull AnimationClip.Cue cue) {
@@ -1056,7 +1151,12 @@ public final class WorldEffects {
         if (value.sound != null) value.sound.follow(anchor);
         for (val child : value.children) {
             if (child.sound == null) continue;
-            followSound(child, anchor, value.transform(child.locator, 0));
+            try {
+                followSound(child, anchor, value.transform(child.locator, 0));
+            } catch (IllegalArgumentException missing) {
+                if (child.scope != Scope.WEAPON) throw missing;
+                child.sound.close();
+            }
         }
     }
 
@@ -1209,6 +1309,11 @@ public final class WorldEffects {
                 frames.add(frame(value, event, delta, pos, value.orient(null, yaw, true), collisionBudget));
             }
             for (val child : value.children) {
+                if (child instanceof EntityTrail trail) {
+                    val snapshot = trail.extract(event.getCamera().position(), delta);
+                    if (snapshot != null) motions.add(snapshot);
+                    continue;
+                }
                 if (child.asset == null) continue;
                 val spawn = child.detached;
                 if (spawn != null) {
@@ -1303,7 +1408,7 @@ public final class WorldEffects {
         val item = new JsonObject();
         item.addProperty("id", value.id);
         if (value.asset instanceof BedrockModel model) {
-            item.addProperty("model-format", model.atlas() == null ? "bedrock" : "blockbench");
+            model.describeSource(item);
             item.addProperty("model-warnings", model.warnings());
             item.addProperty("emissive-vertices", value.metrics.emissiveVertices);
         }
@@ -1352,14 +1457,27 @@ public final class WorldEffects {
             item.addProperty("transition-ticks", value.blendTicks);
             item.addProperty("anchor", value.target != null ? "entity" : value.fixed ? "position" : "view");
             item.addProperty("submitted", value.metrics.submitted);
+            if (value.asset instanceof BedrockModel model && model.hasArms()) {
+                item.addProperty("first-person-right", value.metrics.rightArmFrames);
+                item.addProperty("first-person-left", value.metrics.leftArmFrames);
+                item.addProperty("first-person-vertices", value.metrics.armVertices);
+            }
             item.addProperty("sample-time", value.metrics.time);
             if(value instanceof LivingModel actor && actor.heldPartial>=0)
                 item.addProperty("held-partial",actor.heldPartial);
             item.addProperty("events", value.eventCount);
             val attached = new com.google.gson.JsonArray();
-            for (val child : value.children) attached.add(describe(child));
+            val trails = new com.google.gson.JsonArray();
+            for (val child : value.children) {
+                val state = describe(child);
+                if (child instanceof EntityTrail) {
+                    state.addProperty("target", child.target.toString());
+                    trails.add(state);
+                } else attached.add(state);
+            }
             item.add("attached", attached);
             if (value instanceof LivingModel actor) {
+                item.add("weapon-trails", trails);
                 actor.describe(item);
                 item.addProperty("model-rule", actor.selected == null ? "" : actor.selected.rule().id());
                 result.add("entity:" + actor.entityId, item);

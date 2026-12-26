@@ -31,7 +31,7 @@ import pers.neige.engine.common.nbt.NbtCompound;
 import static pers.neige.engine.client.effect.AnimationClip.number;
 import static pers.neige.engine.client.effect.AnimationClip.vector;
 
-/** Shared skeleton and quad renderer. Both formats bake coordinates once in model pixels. */
+/** Shared skeleton and quad renderer. All formats bake coordinates once in model pixels. */
 public final class BedrockModel implements EffectAsset {
     private static final @NonNull BedrockModelLimits LIMITS = BedrockModelLimits.read(System.getProperties());
     private static final float RAD = (float) (Math.PI / 180);
@@ -63,15 +63,76 @@ public final class BedrockModel implements EffectAsset {
     private boolean orientations;
     private final @NonNull ModelExpressions expressions;
     private int warnings;
+    PlayerMotion.@Nullable Profile motion;
+    PlayerControllers.@Nullable Profile controls;
+    PlayerDynamics.@Nullable Profile dynamics;
+    @Nullable PlayerRig rig;
+    private record Arm(FirstPersonArms.Side side, List<Bone> bones, @Nullable AnimationClip clip) {}
+    private @Nullable Arm rightArm, leftArm;
     private final float scale;
+    private @Nullable String manifest;
+
+    boolean ysmGrips() { return manifest != null && rig != null; }
+    private Set<String> missingBones = Set.of(), partial = Set.of();
+    private Map<String, Boolean> options = Map.of();
+
+    NbtCompound playerPreset(NbtCompound preset) {
+        if (manifest == null) return preset;
+        var out = new NbtCompound();
+        preset.values().forEach(out::putTag);
+        if (!out.contains("clip")) out.putString("clip", "idle");
+        if (!out.contains("blend-ticks")) out.putInt("blend-ticks", 2);
+        if (!out.contains("main-hand") && hasLocator("RightHandLocator")) out.putString("main-hand", "RightHandLocator");
+        if (!out.contains("off-hand") && hasLocator("LeftHandLocator")) out.putString("off-hand", "LeftHandLocator");
+        if (!out.contains("state-clips")) {
+            var states = new NbtCompound();
+            for (String name : List.of("idle", "walk", "sneak", "jump", "fall", "land", "swim", "ride", "climb"))
+                if (clips.containsKey(name)) states.putString(name, name);
+            if (clips.containsKey("run")) states.putString("sprint", "run");
+            if (clips.containsKey("jump")) states.putString("air", "jump");
+            if (clips.containsKey("attacked")) states.putString("hurt", "attacked");
+            out.putCompound("state-clips", states);
+        }
+        return out;
+    }
+
+    void describeSource(JsonObject item) {
+        if (manifest == null) {
+            item.addProperty("model-format", atlas == null ? "bedrock" : "blockbench");
+            return;
+        }
+        item.addProperty("model-format", "ysm");
+        item.addProperty("ysm-manifest", manifest);
+        item.addProperty("ysm-bones", names.size());
+        item.addProperty("ysm-clips", clips.size());
+        item.addProperty("ysm-missing", String.join(", ", missingBones));
+        item.addProperty("ysm-partial", String.join(", ", partial));
+        var values = new JsonObject();
+        options.forEach(values::addProperty);
+        item.add("ysm-options", values);
+    }
     private static final @NonNull ThreadLocal<ModelTransforms> TRANSFORMS = ThreadLocal.withInitial(ModelTransforms::new);
     private static final @NonNull ThreadLocal<Matrix4fStack> MATRICES = ThreadLocal.withInitial(() -> new Matrix4fStack(65));
 
     BedrockModel(@NonNull NbtCompound config) throws IOException {
         intensity = (float) config.getDouble("emissive-intensity", 1);
         if (!(intensity >= 0 && intensity <= 1)) throw new IOException("Invalid emissive intensity");
-        scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
-        val resource = config.getString("geometry", "");
+        YsmPlayerPack.Source player = null;
+        if (config.contains("ysm")) {
+            try {
+                player = YsmPlayerPack.load(config, BedrockModel::bytes);
+                manifest = player.manifest();
+                missingBones = player.missingBones();
+                partial = player.partial();
+                options = player.choices();
+            } catch (IOException | RuntimeException invalid) {
+                org.slf4j.LoggerFactory.getLogger("NeigeEngine").warn("YSM player {} - {}",
+                    config.getString("ysm", ""), invalid.toString());
+                throw invalid;
+            }
+        }
+        scale = (float) Math.clamp(config.getDouble("scale", player == null ? 1 : player.scale()), 0.001, 64) / 16;
+        val resource = player == null ? config.getString("geometry", "") : player.manifest();
         try {
             bloom = BloomSettings.read(config);
         } catch (IllegalArgumentException invalid) {
@@ -102,7 +163,7 @@ public final class BedrockModel implements EffectAsset {
                 project.markers.forEach((id, point) -> locator(bones, point.joint(), id, point.position(), point.rotation()));
                 clips.putAll(project.clips);
                 expressions = project.expressions;
-                animations(config);
+                animations(config, bones, null);
                 bindGeometry(bones);
                 atlas = new BlockbenchAtlas(project.sheet);
                 for (val warning : project.warnings) warn(resource, warning);
@@ -117,7 +178,7 @@ public final class BedrockModel implements EffectAsset {
             return;
         }
         atlas = null;
-        texture = Identifier.parse(config.getString("texture", ""));
+        texture = Identifier.parse(player == null ? config.getString("texture", "") : player.texture());
         val override = config.getString("emissive", "");
         if (!override.isEmpty()) {
             emissive = Identifier.parse(override);
@@ -134,28 +195,15 @@ public final class BedrockModel implements EffectAsset {
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_bloom.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) bloomMask = mask;
         }
-        val source = EffectAsset.read(resource);
+        val source = player == null ? EffectAsset.read(resource) : new JsonObject();
         expressions = new ModelExpressions(source, field -> warn(resource, field));
-        val geometry = source.getAsJsonArray("minecraft:geometry")
-            .get(0).getAsJsonObject();
+        val geometry = player == null ? source.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject() : player.body();
         val desc = geometry.getAsJsonObject("description");
         float width = number(desc.get("texture_width")), height = number(desc.get("texture_height"));
         if (width <= 0 || height <= 0) throw new IllegalArgumentException("Texture size");
         val entries = geometry.getAsJsonArray("bones");
         names = LIMITS.validate(resource, entries);
-        val bones = new LinkedHashMap<String, Bone>();
-        for (val item : entries) {
-            val json = item.getAsJsonObject();
-            val name = json.get("name").getAsString();
-            val bone = new Bone(name, vector(json.get("pivot"), 0), vector(json.get("rotation"), 0),
-                new ArrayList<>(), new ArrayList<>(), null, null, emissive != null);
-            bones.put(name, bone);
-            if (json.has("parent")) parents.put(name, json.get("parent").getAsString());
-            if (!json.has("cubes")) continue;
-            for (val cube : json.getAsJsonArray("cubes")) {
-                bone.cubes.add(bake(cube.getAsJsonObject(), width, height));
-            }
-        }
+        val bones = bakeBones(entries, width, height, parents);
         link(bones);
         for (val item : entries) {
             val json = item.getAsJsonObject();
@@ -167,7 +215,7 @@ public final class BedrockModel implements EffectAsset {
                 locator(bones, json.get("name").getAsString(), entry.getKey(), vector(offset, 0), vector(rotation, 0));
             }
         }
-        animations(config);
+        animations(config, bones, player);
         bindGeometry(bones);
     }
 
@@ -237,7 +285,91 @@ public final class BedrockModel implements EffectAsset {
         }
     }
 
+    private Map<String, Bone> bakeBones(com.google.gson.JsonArray entries, float width, float height,
+                                        Map<String, String> hierarchy) {
+        val bones = new LinkedHashMap<String, Bone>();
+        for (val item : entries) {
+            val json = item.getAsJsonObject();
+            val name = json.get("name").getAsString();
+            val bone = new Bone(name, vector(json.get("pivot"), 0), vector(json.get("rotation"), 0),
+                new ArrayList<>(), new ArrayList<>(), null, null, emissive != null);
+            bones.put(name, bone);
+            if (json.has("parent")) hierarchy.put(name, json.get("parent").getAsString());
+            if (!json.has("cubes")) continue;
+            for (val cube : json.getAsJsonArray("cubes")) {
+                bone.cubes.add(bake(cube.getAsJsonObject(), width, height));
+            }
+        }
+        return bones;
+    }
+
+    private void loadArms(JsonObject json, Map<String, Bone> body) {
+        Map<String, Bone> source = body;
+        if (json.has("geometry")) {
+            if (!body.values().stream().allMatch(b -> b.surfaces == null && b.skin == null))
+                throw new IllegalArgumentException("geometry requires a single texture");
+            var geo = json.getAsJsonObject("geometry");
+            var desc = geo.getAsJsonObject("description");
+            float width = number(desc.get("texture_width")), height = number(desc.get("texture_height"));
+            if (!(width > 0 && width <= 8192 && height > 0 && height <= 8192))
+                throw new IllegalArgumentException("geometry.description");
+            var entries = geo.getAsJsonArray("bones");
+            new BedrockModelLimits(Math.min(FirstPersonArms.MAX_BONES, LIMITS.bones()),
+                Math.min(FirstPersonArms.MAX_CUBES, LIMITS.cubes())).validate(FirstPersonArms.KEY, entries);
+            var hierarchy = new HashMap<String, String>();
+            source = bakeBones(entries, width, height, hierarchy);
+            link(source, hierarchy, new ArrayList<>());
+        }
+        var spec = FirstPersonArms.read(json, source.keySet(), clips.keySet());
+        var right = arm(spec.right(), source, "right");
+        var left = arm(spec.left(), source, "left");
+        var visited = new java.util.HashSet<String>();
+        int cubes = inspectArm(right.bones.get(0), visited) + inspectArm(left.bones.get(0), visited);
+        if (visited.size() > FirstPersonArms.MAX_BONES || cubes > FirstPersonArms.MAX_CUBES)
+            throw new IllegalArgumentException("arm geometry exceeds budget");
+        rightArm = right;
+        leftArm = left;
+    }
+
+    private Arm arm(FirstPersonArms.Side side, Map<String, Bone> source, String name) {
+        var root = source.get(side.bone());
+        if (inspectArm(root, new java.util.HashSet<>()) == 0)
+            throw new IllegalArgumentException(name + ".bone has no faces");
+        return new Arm(side, List.of(root), clips.get(side.clip()));
+    }
+
+    private static int inspectArm(Bone bone, Set<String> visited) {
+        if (!visited.add(bone.name)) throw new IllegalArgumentException("overlapping arms");
+        int cubes = 0;
+        for (var mesh : bone.cubes) cubes += (mesh.length + 6 * FACE_FLOATS - 1) / (6 * FACE_FLOATS);
+        for (var child : bone.children) cubes += inspectArm(child, visited);
+        return cubes;
+    }
+
+    boolean hasArms() { return rightArm != null; }
+
+    int drawArm(boolean right, Matrix4f pose, VertexConsumer out, ModelPose sample, boolean glow) {
+        var arm = right ? rightArm : leftArm;
+        if (arm == null) return 0;
+        var matrix = MATRICES.get().clear();
+        arm.side.position(matrix.set(pose), right, arm.bones.get(0).pivot);
+        var inverse = orientations && !glow ? new Matrix4f(matrix).invert() : null;
+        return drawBones(arm.bones, matrix, out, sample, sample, new Vector3f(), TRANSFORMS.get(),
+            dynamic ? context(sample) : null, 0, glow, inverse, Map.of(), -1);
+    }
+
+    ModelPose armPose(boolean right, float elapsed, int light, int overlay, Molang.Query query) {
+        var arm = right ? rightArm : leftArm;
+        var clip = arm.clip;
+        return new ModelPose(clip, clip == null ? 0 : clip.time(elapsed), null, Set.of(), arm.side.clip(),
+            Map.of(), light, overlay, elapsed, query, null);
+    }
+
     private void link(@NonNull Map<String, Bone> bones) {
+        link(bones, parents, roots);
+    }
+
+    private static void link(Map<String, Bone> bones, Map<String, String> parents, List<Bone> roots) {
         for (val bone : bones.values()) {
             val parent = parents.get(bone.name);
             if (parent == null) roots.add(bone);
@@ -252,9 +384,7 @@ public final class BedrockModel implements EffectAsset {
 
     private void locator(@NonNull Map<String, Bone> bones, @NonNull String joint, @NonNull String id,
                          @NonNull Vector3f offset, @NonNull Vector3f rotation) {
-        val chain = new ArrayList<Bone>();
-        for (var name = joint; name != null; name = parents.get(name)) chain.add(0, bones.get(name));
-        if (locators.put(id, new Locator(chain, offset, rotation.mul(RAD))) != null || locators.size() > 512) {
+        if (locators.put(id, new Locator(chain(bones, joint), offset, rotation.mul(RAD))) != null || locators.size() > 512) {
             throw new IllegalArgumentException("Duplicate or excessive locators");
         }
     }
@@ -265,12 +395,37 @@ public final class BedrockModel implements EffectAsset {
             path.substring(0, Math.min(path.length(), 256)).replaceAll("[\\p{Cntrl}]", "?"));
     }
 
-    private void animations(@NonNull NbtCompound config) {
-        if (config.contains("animations")) {
-            val path = config.getString("animations", "");
+    private List<Bone> chain(Map<String, Bone> bones, String joint) {
+        val chain = new ArrayList<Bone>();
+        for (var name = joint; name != null; name = parents.get(name)) {
+            if (!bones.containsKey(name) || chain.size() >= 64) throw new IllegalArgumentException("Invalid locator chain");
+            chain.add(0, bones.get(name));
+        }
+        return List.copyOf(chain);
+    }
+
+    private boolean anchor(Map<String, Bone> bones, Map<String, Locator> nativePoints, PlayerRig.Anchor spec) {
+        if (locators.size() >= 512 || locators.containsKey(spec.id())) return false;
+        if (spec.bone() != null) {
+            val joint = bones.get(spec.bone());
+            if (joint == null) return false;
+            locators.put(spec.id(), new Locator(chain(bones, joint.name), new Vector3f(joint.pivot).add(spec.offset()),
+                spec.rotation() == null ? new Vector3f() : spec.rotation()));
+        } else {
+            val point = nativePoints.get(spec.locator());
+            if (point == null) return false;
+            locators.put(spec.id(), new Locator(point.chain, new Vector3f(point.offset).add(spec.offset()),
+                spec.rotation() == null ? point.rotation : spec.rotation()));
+        }
+        return true;
+    }
+
+    private void animations(@NonNull NbtCompound config, Map<String, Bone> bones, YsmPlayerPack.@Nullable Source player) {
+        if (player != null || config.contains("animations")) {
+            val path = player == null ? config.getString("animations", "") : player.manifest();
             try {
-                val file = com.google.gson.JsonParser.parseString(new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8))
-                    .getAsJsonObject();
+                val source = player == null ? new String(bytes(path), java.nio.charset.StandardCharsets.UTF_8) : "";
+                val file = player == null ? com.google.gson.JsonParser.parseString(source).getAsJsonObject() : player.animation();
                 val data = file.has("animations") ? file.getAsJsonObject("animations") : new JsonObject();
                 if ((!file.has("animations") && !file.has("clip-resources")) || data.size() > 512) throw new IllegalArgumentException("invalid animation count");
                 for (val entry : data.entrySet()) {
@@ -288,13 +443,60 @@ public final class BedrockModel implements EffectAsset {
                     }
                 }
                 library.index(file);
+                if (file.has("neigeengine:player_rig")) {
+                    try {
+                        val nativePoints = Map.copyOf(locators);
+                        rig = PlayerRig.read(file.getAsJsonObject("neigeengine:player_rig"),
+                            spec -> anchor(bones, nativePoints, spec), this::hasLocator,
+                            field -> warn(path, "neigeengine:player_rig." + field));
+                    } catch (RuntimeException invalid) {
+                        warn(path, "neigeengine:player_rig (invalid profile)");
+                    }
+                }
+                if (ysmGrips()) {
+                    var joints = new HashMap<String, YsmBowPose.Joint>();
+                    bones.forEach((k, b) -> joints.put(k, new YsmBowPose.Joint(parents.get(k), b.pivot, b.rotation)));
+                    YsmBowPose.prepare(joints, clips);
+                }
+                if (file.has("neigeengine:player_motion")) {
+                    try {
+                        motion = PlayerMotion.read(file.getAsJsonObject("neigeengine:player_motion"), clips, inputs);
+                        dynamic |= motion.hasScripts();
+                    } catch (RuntimeException invalid) {
+                        warn(path, "neigeengine:player_motion (invalid profile)");
+                    }
+                }
+                if (file.has("neigeengine:player_controllers")) {
+                    try {
+                        if (motion == null || motion.version() != 2) throw new IllegalArgumentException("requires motion v2");
+                        controls = ControllerParser.read(file.getAsJsonObject("neigeengine:player_controllers"),
+                            clips, this::hasBone);
+                    } catch (RuntimeException invalid) {
+                        warn(path, "neigeengine:player_controllers (" + invalid.getMessage() + ")");
+                    }
+                }
+                if (file.has(FirstPersonArms.KEY)) {
+                    try {
+                        loadArms(file.getAsJsonObject(FirstPersonArms.KEY), bones);
+                    } catch (RuntimeException invalid) {
+                        warn(path, FirstPersonArms.KEY + " (" + invalid.getMessage() + ")");
+                    }
+                }
+                if (file.has(PlayerDynamics.KEY)) {
+                    try {
+                        dynamics = PlayerDynamics.read(source, file, names);
+                    } catch (RuntimeException invalid) {
+                        warn(path, PlayerDynamics.KEY + " (" + invalid.getMessage() + ")");
+                    }
+                }
             } catch (IOException | RuntimeException error) {
                 warn(path, "animations (invalid file)");
                 val selected = config.getString("clip", "");
                 if (!selected.isEmpty()) clips.putIfAbsent(selected, new AnimationClip(.05f, false, Map.of()));
             }
         }
-        clips.replaceAll((name, clip) -> inspectClip(config.getString("geometry", ""), name, clip));
+        val origin = player == null ? config.getString("geometry", "") : player.manifest();
+        clips.replaceAll((name, clip) -> inspectClip(origin, name, clip));
     }
 
     private @NonNull AnimationClip referencedClip(@NonNull String name, @NonNull JsonObject data) {

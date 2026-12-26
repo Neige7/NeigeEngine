@@ -13,10 +13,11 @@
 | `enabled` | 默认开启，随包示例已关闭 |
 | `priority` | 整数，默认 0。数值越大越先尝试，同值按文件路径和文件内声明顺序选择 |
 | `model` | 引用 `models/` 中的模型预设。手动设置与自动匹配到该模型时都适用 |
-| `bone` | 省略时控制模型的主动作，要求模型定义 `state-clips`。填骨骼名时，模型须已为它配置 [`animation-layers`](living-models.md#分层控制) |
+| `bone` | 只适用于 `attack` 和 `use`。省略时这两项控制主动作，要求模型定义 `state-clips`。填骨骼名时须已为它配置 [`animation-layers`](living-models.md#分层控制) |
 | `hand` | 默认 `any`。`main-hand` 或 `off-hand` 仅匹配实际挥动或使用的那只手，支持简写 `main` 和 `off` |
 | `item-condition`、`rule` | 至少写一项。前者写完整[物品条件](item-matching-audit.md#配置入口)，后者引用 `item-conditions/` 的标识。两者同时填写时按表达式计算，用 `this` 引用内联条件 |
-| `attack`、`use` | 至少写一个模型动画文件中的动作名。前者对应挥动，后者对应持续使用物品，例如拉弓或举盾。挥动期间优先检查 `attack` |
+| `attack`、`use` | 重定向已有动作。前者对应挥动，后者对应持续使用物品，例如拉弓或举盾。挥动期间优先检查 `attack` |
+| `strike`、`charge`、`release` | 独立的挥击、蓄力和松弦动作。包含这些字段的规则不能指定 `bone`。每条规则从这三项和 `attack`、`use` 中至少选择一项 |
 
 例如，在 `guardian` 模型中加入[圆环自动层](living-models.md#分层控制)，再把下列规则保存到 `weapon-animations/rare.yml`。同材质的铁剑只有在自定义数据中带有 `rare-tag` 要求的稀有标记时，副手挥动才会切换圆环动作。主动作仍由自己的规则选择。
 
@@ -40,6 +41,36 @@ rare.sword:
   # 只重定向挥动，使用物品时仍尝试其他规则。
   attack: spin
 ```
+
+## 独立武器阶段
+
+`strike`、`charge` 和 `release` 配置独立的一次性武器动作，不占用主动作或骨骼分层。剑的 `strike` 在本机观察到挥动时触发，蓄力和松弦由服务端确认后发给本人及跟踪者。
+
+独立动作应为 0.05 至 3600 秒的非循环片段。蓄力保持末帧，直到松弦、取消或达到 72,000 刻上限。只写 `release` 时也会在蓄力开始时记录物品匹配结果，以便投出后仍能选中该动作。若观察端看到的角色持物与蓄力消息不符，客户端会忽略本次蓄力，松弦时可按当时的物品重新匹配。
+
+```yaml
+# 将模型、动作和轨迹 ID 换成自己资源中的名称。
+ranger.sword:
+  model: ranger
+  hand: main-hand
+  item-condition:
+    material: DIAMOND_SWORD
+  strike: ranger_strike
+  strike-trail: ranger_blade_trail
+
+ranger.bow:
+  model: ranger
+  hand: main-hand
+  item-condition:
+    material: BOW
+  charge: ranger_charge
+  release: ranger_release
+  projectile-trail: ranger_arrow_trail
+```
+
+`strike` 可带 `strike-trail`，该轨迹必须引用配置了 `locator` 的轨迹预设并协商定位器轨迹能力。松弦动作可带 `projectile-trail`，轨迹跟随服务端确认的投射物 UUID，客户端须能读取该轨迹预设。动作中的粒子和声音事件按动作时间只触发一次。
+
+换物品、切换手别、取消射击、卸载模型或离开世界时清除蓄力状态及子特效。服务端只同步视觉动作，不替代原版射击、投射物或伤害结算。旧客户端忽略此附加能力，既有 `attack`、`use`、`weapon-clips` 和 `state-clips` 继续工作。
 
 ## 覆盖与回退
 
