@@ -31,7 +31,18 @@ public final class Molang {
         }
 
         private final @NonNull Map<String, Value> values = new HashMap<>();
+        private @Nullable Map<String, SecondOrder> followers;
         private float instant = Float.NaN;
+
+        private float follow(String key, float target, float frequency, float damping, float response) {
+            if (followers == null) followers = new HashMap<>();
+            var filter = followers.get(key);
+            if (filter == null) {
+                if (followers.size() >= 64) return target;
+                followers.put(key, filter = new SecondOrder());
+            }
+            return filter.sample(instant, target, frequency, damping, response);
+        }
         private long frame, pass;
         private @NonNull Map<String, ?> inputs = Map.of();
         private int remaining;
@@ -144,6 +155,13 @@ public final class Molang {
         }
 
         boolean firstFrame() { return variables.frame == 1; }
+
+        /** Tick events precede every draw pass, including partial locator passes. */
+        public void publish() {
+            for (val value : variables.values.values()) {
+                if (value.pass == variables.pass) value.frame = variables.frame - 1;
+            }
+        }
 
         /** The completed base pose becomes visible at the next instant, never partway through traversal. */
         public boolean needsBone(@NonNull String name) {
@@ -840,6 +858,26 @@ public final class Molang {
     private @NonNull Expression function(@NonNull String name) {
         usesRandom |= name.startsWith("random") || name.startsWith("die_roll");
         require("(");
+        if (name.equals("second_order")) {
+            // A literal name and the call text distinguish opposite inputs with the same model label.
+            int start = index;
+            require("'");
+            int end = input.indexOf('\'', index);
+            if (end <= index || end - index > 96) throw invalid();
+            index = end + 1;
+            require(",");
+            val target = expression(0);
+            require(",");
+            val frequency = expression(0);
+            require(",");
+            val damping = expression(0);
+            require(",");
+            val response = expression(0);
+            require(")");
+            val key = input.substring(start, index);
+            return c -> c.variables.follow(key, finite(target.eval(c)), finite(frequency.eval(c)),
+                finite(damping.eval(c)), finite(response.eval(c)));
+        }
         val x = expression(0);
         if (!take(",")) {
             require(")");

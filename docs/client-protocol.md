@@ -123,6 +123,8 @@ data: compact NBT-like compound bytes
 | `CUSTOM_BLOCK_SPEED` | 8 | 已登记石头的变速采集。独立于物品外观、方块模型和网格替换 |
 | `NAVIGATION_STYLES` | 16 | 导航样式目录和指令中的样式 ID，需同时支持基础能力 `NAVIGATION` |
 | `COSTUME_LAYERS` | 32 | [自定义时装槽与骨骼染色](item-models.md)，需同时支持基础能力 `ITEM_MODELS` |
+| `PLAYER_CONTROLLERS` | 64 | [玩家轮盘动作与远端飞行状态](living-models.md)，需同时支持基础能力 `ENTITY_MODEL` |
+| `PLAYER_WEAPON_ACTIONS` | 128 | 玩家武器蓄力、松弦与取消的视觉事件，需同时支持 `WEAPON_ANIMATIONS`、`ENTITY_MODEL`、`ITEM_COMPONENTS` 和 `ITEM_RULES` |
 
 服务端只接受扩展字段的 NBT `INT` 类型，缺失、负数或其他类型均按 0 处理。未知位被忽略，同一正数中已知的位继续有效。基础协商未通过时，扩展能力为 0。未报告扩展字段时仍能使用已协商的基础能力。
 
@@ -132,7 +134,7 @@ data: compact NBT-like compound bytes
 
 ### 导航样式
 
-双端启用全部扩展时，扩展值为 63。服务端在玩家就绪且同时支持基础导航和样式时，才会在 `effect-data/effects` 中附上非空的 `navigations`。目录按样式 ID 索引，每项为一个 `COMPOUND`。目录最多 128 项，单独编码最多 64 KiB。
+双端启用全部扩展时，扩展值为 255。服务端在玩家就绪且同时支持基础导航和样式时，才会在 `effect-data/effects` 中附上非空的 `navigations`。目录按样式 ID 索引，每项为一个 `COMPOUND`。目录最多 128 项，单独编码最多 64 KiB。
 
 | 字段 | NBT 类型 | 含义 |
 | --- | --- | --- |
@@ -189,17 +191,22 @@ data: compact NBT-like compound bytes
 
 支持外观替换的客户端可收到 `entity-model` 消息，包含当前 revision、目标 UUID 和[模型命令](living-models.md)。每次切换配置或离开服务器都会撤销已下发的外观。此通道不接受客户端请求替换其他玩家的外观。
 
+`PLAYER_CONTROLLERS` 复用上述通道。`emote` 接受一个最长 128 字符的动作名，省略名称表示取消。`flight` 接受两个独立的 `0` 或 `1`，分别表示正在飞行和拥有飞行权限。服务器只向已协商基础和扩展能力的观察者发送。两条命令都只影响模型表现。
+
 以下三项可选能力沿用协议号 1。旧客户端继续使用原有功能。每次新会话通过 `effect-data` 发送当前可用的完整配置，缺少的规则集按空集处理。
 
 | 新能力位 | 还需协商的能力 | 下发内容 |
 | --- | --- | --- |
 | `ENTITY_MODELS_AUTO`（16777216） | `ENTITY_MODEL`、`ENTITY_RULES`、`ENTITY_PREDICATES` | `entity-models` 和 `model-entity-conditions` |
 | `WEAPON_ANIMATIONS`（33554432） | `ENTITY_MODEL`、`ITEM_COMPONENTS`、`ITEM_RULES` | `weapon-animations`，指定骨骼的条目还要求 `ANIMATION_LAYERS` |
+| `PLAYER_WEAPON_ACTIONS`（128） | `WEAPON_ANIMATIONS`、`ENTITY_MODEL`、`ITEM_COMPONENTS`、`ITEM_RULES` | `weapon-actions` 和武器动作事件 |
 | `LOCATOR_TRAILS`（67108864） | `WORLD_MOTION` | `presets` 中带有 `locator` 的拖尾预设 |
 
 自动外观规则以 `entity-models/` 的条目 ID 为键。每项只传模型预设名 `model`、整数 `priority`、内联 `entity-condition` 与表达式 `rule`，后两项中未配置的字段省略。服务器与血条共用同一批实体条件，`model-entity-conditions` 只携带启用的模型规则引用的条件。自动外观独立于血条能力。优先级范围为 0 到 1024，数值大的优先，同级按 ID 升序选择。手动指定外观优先。最多启用 128 条，规则和所引用的条件合计不超过 128 KiB。
 
-武器动作沿用[物品匹配](item-matching-audit.md)的 `item-condition` 和 `rule`。同一模型按优先级降序下发，同级保留配置顺序。条目包含模型预设名、可选的骨骼名、手别 `main`、`off` 或 `any`，以及 `attack` 或 `use` 动作名。战斗按键、连招和服务端动作仍由服务端执行。
+武器动作沿用[物品匹配](item-matching-audit.md)的 `item-condition` 和 `rule`。同一模型按优先级降序下发，同级保留配置顺序。条目包含模型预设名、可选的骨骼名、手别 `main`、`off` 或 `any`，以及 `attack` 或 `use` 动作名。独立的一次性动作规则在 `weapon-actions` 中使用 `strike`、`charge` 和 `release`，可选引用 `strike-trail` 和 `projectile-trail` 轨迹预设。战斗按键、连招和服务端动作仍由服务端执行。
+
+带有 `PLAYER_WEAPON_ACTIONS` 时，服务端在 `effects` 通道向本人及符合条件的跟踪者发送 `weapon-action`。指令包含当前 `revision`、目标玩家 UUID、正序列号 `sequence`、`charge`、`release` 或 `cancel` 阶段、`main` 或 `off` 手别及物品注册 ID。松弦消息可带服务端实际创建的投射物 UUID。客户端只接受当前批次、目标匹配且序号更新的指令。松弦、取消或状态超时会结束蓄力。取消只发给已收到对应蓄力动作的观察者。这些指令只描述外观，不请求或决定射击和伤害。
 
 定位器拖尾沿用 `play-effect` 消息。绑定到指定实体时传入目标 UUID 字段 `target`。缺少定位器拖尾能力时，服务端过滤相应预设并拒绝播放，普通拖尾仍按原能力判断。
 
