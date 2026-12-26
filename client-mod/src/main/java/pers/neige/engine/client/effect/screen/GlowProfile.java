@@ -5,9 +5,10 @@ import java.util.Locale;
 import lombok.NonNull;
 
 /** Values in logical pixels, game blocks and an optional limit on the longest side. */
-record GlowProfile(boolean enabled, float strength, float radius, int quality,
+record GlowProfile(boolean enabled, boolean models, float strength, float radius, int quality,
                    int passes, float range, int resolution) {
-    static final GlowProfile OFF = new GlowProfile(false, 1.2f, 3, 2, 2, 24, 1920);
+    // A model can opt in before a global start. An explicit stop disables both sources.
+    static final GlowProfile OFF = new GlowProfile(false, true, 1.2f, 3, 2, 2, 24, 1920);
 
     GlowProfile {
         if (!(strength >= 0 && strength <= 16 && radius > 0 && radius <= 128 &&
@@ -28,19 +29,33 @@ record GlowProfile(boolean enabled, float strength, float radius, int quality,
         return iterations() == WIDE.length && step > 6 ? step * UNIT * WIDE[iteration] : step;
     }
 
+    int reach(int iteration) {
+        return (int)Math.ceil(radiusAt(iteration) * 1.231f) + 1;
+    }
+
+    int margin() {
+        int pixels = 3;
+        for (int i = 0; i < iterations(); i++) pixels += reach(i);
+        return pixels;
+    }
+
     int divisor(int width, int height) {
         int side = Math.max(width, height);
         return resolution == 0 ? quality : Math.max(quality, Math.ceilDiv(side, resolution));
     }
 
     boolean within(float x, float y, float z) {
-        return enabled && strength > 0 && Float.isFinite(x + y + z)
+        return enabled && inRange(x, y, z);
+    }
+
+    boolean inRange(float x, float y, float z) {
+        return strength > 0 && Float.isFinite(x + y + z)
                 && (range == 0 || x * x + y * y + z * z <= range * range);
     }
 
     GlowProfile change(@NonNull String command) {
         if (command.length() > 512) throw new IllegalArgumentException("Glow command");
-        boolean emit = enabled;
+        boolean emit = enabled, allowModels = models;
         float gain = strength, size = radius, capture = range;
         int downsample = quality, count = passes, limit = resolution;
         String[] tokens = command.split("@", -1);
@@ -60,7 +75,7 @@ record GlowProfile(boolean enabled, float strength, float radius, int quality,
             switch (name) {
                 case "enable" -> {
                     if (!value.equals("true") && !value.equals("false")) throw new IllegalArgumentException("Glow enable");
-                    emit = Boolean.parseBoolean(value);
+                    allowModels = emit = Boolean.parseBoolean(value);
                 }
                 case "strength" -> gain = Float.parseFloat(value);
                 case "radius" -> size = Float.parseFloat(value);
@@ -71,6 +86,6 @@ record GlowProfile(boolean enabled, float strength, float radius, int quality,
                 default -> throw new IllegalArgumentException("Unknown glow parameter");
             }
         }
-        return new GlowProfile(emit, gain, size, downsample, count, capture, limit);
+        return new GlowProfile(emit, allowModels, gain, size, downsample, count, capture, limit);
     }
 }

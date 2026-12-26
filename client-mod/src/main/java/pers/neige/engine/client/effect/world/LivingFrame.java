@@ -57,7 +57,7 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
             stack.translate(frame.offset);
             val metrics = frame.metrics;
             collector.submitCustomGeometry(stack, frame.model.renderType(), (matrix, out) -> {
-                metrics.vertices = frame.model.drawModel(new Matrix4f(matrix.pose()), out, frame.pose);
+                metrics.vertices = frame.model.drawWorld(new Matrix4f(matrix.pose()), out, frame.pose, false);
                 metrics.layers = frame.pose.layers();
                 metrics.frames++;
                 metrics.time = frame.pose.time();
@@ -65,7 +65,7 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
             });
             if (frame.model.emissive()) {
                 collector.submitCustomGeometry(stack, frame.model.emissionType(), (matrix, out) ->
-                    metrics.emissiveVertices = frame.model.drawModel(new Matrix4f(matrix.pose()), out, frame.pose, true));
+                    metrics.emissiveVertices = frame.model.drawWorld(new Matrix4f(matrix.pose()), out, frame.pose, true));
             }
             metrics.handItems = frame.submitHand(frame.main, stack, collector, state.outlineColor)
                 + frame.submitHand(frame.off, stack, collector, state.outlineColor);

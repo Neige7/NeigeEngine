@@ -325,6 +325,39 @@ The 26.3 test pack in this screenshot includes a deliberately broken scale chann
 - With `frame_interpolate: true`, adjacent frames including the loop boundary are blended at load time for each tick. Playback changes only UV offsets. Sequences can span up to 65,536 ticks. If the expanded strip exceeds the per-image size or area budget, playback uses discrete frames. Invalid indices or durations use the first frame.
 - Place `gem_e.png` beside the Bedrock texture `gem.png`. Transparent pixels do not glow. Generic Models use matching `group` values. Set the base `pbr_channel` to `color`. Use the engine's `emissive` channel for a separate RGBA layer, or the green channel of `mer` to control emission of the base color. The independent layer takes precedence. Match the base width and either one frame or the full strip height. A preset `texture` override replaces the project materials. Full-bright emission does not light nearby blocks or entities.
 
+#### Model bloom {#model-bloom}
+
+Since 1.8.0, the 26.3 client can draw a soft halo around selected regions of world models and living entity replacements. Add `bloom` next to `geometry` in a preset under `models/`. The example enables this optional effect and keeps the default numeric values.
+
+```yaml
+# Preset ID.
+glowing-gem:
+  # Bedrock geometry.
+  geometry: neigeengine:models/gem.geo.json
+  # Base texture next to the optional mask.
+  texture: neigeengine:textures/models/gem.png
+  # Bloom settings for this model.
+  bloom:
+    # Enable the effect.
+    enabled: true
+    # Overall gain.
+    intensity: 1.3
+    # Balance between the two halos.
+    radius: 1.0
+    # Narrow halo strength.
+    near-strength: 0.68
+    # Wide halo strength.
+    far-strength: 0.52
+```
+
+For Bedrock, place a matching `gem_bloom.png` beside the base texture. White selects the full base color. Black or transparent selects none. The maximum RGB channel times mask alpha scales the base color and alpha. If the mask is missing or its dimensions differ, the client uses an explicit `emissive` texture or `gem_e.png` and applies `emissive-intensity`. Generic Models follow the animated `emissive` or `mer` layer described above. A model without a source produces no halo. A separate mask does not add a full-bright layer.
+
+`intensity` sets overall strength (0 to 4). `near-strength` and `far-strength` weight the two blur widths (0 to 2 each). Increasing `radius` (0.25 to 4) shifts more light into the wider blur at constant total strength. It has no effect with only one width enabled. Zero intensity or two zero weights disable bloom. Out-of-range values skip bloom and keep the model visible.
+
+Run `neigeengine reload` and try the client action `play-effect: glowing-gem`. A model can opt in independently. It shares range, strength, blur settings and depth tests with [ordinary glow](item-models.md). Each model contributes once. Use `entity-glow: start` to include ordinary emission, `entity-glow: stop` to disable both while keeping full-bright textures, and `entity-glow: default` to restore the configured defaults. Disabling model bloom still allows ordinary glow on emissive textures.
+
+Set the client JVM option `-Dneigeengine.bloom=medium` to choose quality. The narrow pass defaults to half resolution and follows global quality and resolution limits. `low` combines both weights in that pass. `medium` adds a wide halo at half its width and height when needed. `high` halves both dimensions again for an outer halo. `off` and unknown values disable glow post-processing. Model bloom reserves up to 128 draws and 262,144 quad vertices per frame. Models beyond this budget fall back to ordinary emission glow if enabled and space permits. GUI previews, 1.20.1, active Iris shader packs and unsupported targets retain existing emission.
+
 #### Common MoLang expressions
 
 Use [MoLang](https://learn.microsoft.com/en-us/minecraft/creator/documents/molang/syntax-guide) in Bedrock animation `bones` or in each axis of Generic Model `data_points`. Each axis takes a numeric result. This Bedrock clip moves up and down once every two seconds. Time is in seconds and trigonometric functions use degrees. Set `animation_length` explicitly where possible. Otherwise the last timed key determines the duration, or 3600 seconds for expression-only clips.

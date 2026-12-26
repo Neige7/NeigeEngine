@@ -15,7 +15,7 @@ Answer in the user's language. For English requests, start with the [English man
 | Menus, forms, slots, HUDs, tooltips, health bars | [GUI](references/gui.md) | [Components](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/gui-schema.md) |
 | Actions, scripts, conditions, variables, keys, events | [Actions](references/actions.md) | [Actions](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/action-reference.md) |
 | Item and entity rules, models, weapons, blocks | [Items](references/items.md) | [Items](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/item-matching-audit.md) · [Entities](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/entity-rules.md) |
-| Animation, cameras, particle systems, sound, rendering | [Effects](references/scenes.md) | [Presets](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md) |
+| Animation, cameras, particles, sound, bloom, rendering | [Effects](references/scenes.md) | [Presets](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md) · [Model bloom](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-bloom) |
 | Maps, navigation, regions, timers, voice, integrations | [World](references/world.md) | [Maps](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/map.md) · [Regions](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/regions.md) |
 | Builds, testing and both documentation locales | [Verification](references/verify.md) | [Tests](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/testing-and-troubleshooting.md) |
 
@@ -35,7 +35,7 @@ When updating the manual, keep Chinese and English pages under the same document
 | 菜单、布局、模板、输入、媒体、原版界面、HUD、投影、提示、槽位、血条 | [界面和存储](references/gui.md) |
 | 动作、脚本、求值器、条件、节点、PAPI、按键、事件 | [执行和输入](references/actions.md) |
 | 物品、实体、装备、模型选择、武器、自定义方块 | [规则与交互](references/items.md) |
-| 相机、模型骨骼、动画、粒子、声音、世界面片、轨迹、环境、着色器、扩展工厂 | [场景绘制](references/scenes.md) |
+| 相机、模型骨骼、动画、粒子、声音、世界面片、轨迹、环境、辉光、着色器、扩展工厂 | [场景绘制](references/scenes.md) |
 | 地图、校准、导航、区域、时钟、频道和第三方插件 | [世界与多人](references/world.md) |
 | 构建、测试、回归、截图和网站维护 | [验证与交付](references/verify.md) |
 
@@ -48,5 +48,7 @@ When updating the manual, keep Chinese and English pages under the same document
 5. 只在受管测试环境执行验证。检查实际行为和失败证据，不以能力位、构建成功或截图单独证明整套功能。交付时区分测过的环境、已实现但未测的场景与原版限制。
 
 ## 变更后的自检
+
+升版时对照 `gradle.properties` 核对中英文 README、技能指引、安装表和升级页。同步 `migrations/index.yml`、对应版本的迁移指导及英文译文，验证实际升级提示和旧配置行为。
 
 从引擎仓库根运行 `python -B .agents/skills/neige-engine/scripts/check_sources.py`，检查本技能的源码引用、文档和配置目录覆盖。该命令不启动游戏。改动接口、文档或真实行为时，继续按[验证与交付](references/verify.md)选择相应测试。

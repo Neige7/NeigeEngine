@@ -4,6 +4,8 @@
 
 ## 选择子系统
 
+1.8.0 的[模型泛光](../../../../docs/effects.md#model-bloom)查 `client-mod:client.effect.screen.BloomSettings#read`、`client-mod:client.effect.world.BedrockModel#drawWorld` 和 `client-mod:client.effect.screen.EntityGlow#captureModel`。核对独立遮罩尺寸、发光层回退、动态 UV 和全局停止。普通辉光与模型泛光共用 `client-mod:client.effect.screen.GlowBatch` 和 `client-mod:client.effect.screen.GlowShaders`。用 `engine-model-animation` 对比开关截图和采集数，独占运行 `--performance-scene bloom` 对比同一批实体的帧间隔与刻耗时。Forge 保留全亮层。
+
 手持隐藏和可见模型按同一视角的配置顺序匹配，先查左右手专用视角，再查共用视角。用 `engine-model-rules` 验证后置隐藏规则不会覆盖已命中的模型。
 
 独立实例查[单次播放](../../../../docs/effects.md#scene-placement)、`common:common.network.ScenePlacement`、`server-plugin:effect.EffectManager#playScene`、`server-plugin:effect.EffectManager#stopScene` 和 `client-mod:client.effect.world.SceneBinding`。按预设、目标或实例区分键。用 `engine-motion` 验证单独停止和位移，用 1.6.0 原 Mod 核对旧端未接收新指令。

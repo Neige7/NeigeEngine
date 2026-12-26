@@ -21,6 +21,8 @@ import pers.neige.engine.client.effect.AnimationClip;
 import pers.neige.engine.client.effect.ModelExpressions;
 import pers.neige.engine.client.effect.EffectAsset;
 import pers.neige.engine.client.effect.Molang;
+import pers.neige.engine.client.effect.screen.BloomSettings;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.client.effect.world.blockbench.BlockbenchProject;
 import pers.neige.engine.client.effect.world.blockbench.Skin;
 import pers.neige.engine.client.effect.world.blockbench.TextureSheet;
@@ -51,6 +53,9 @@ public final class BedrockModel implements EffectAsset {
     private final @Nullable BlockbenchAtlas atlas;
     private @Nullable Identifier emissive;
     private final float intensity;
+    private @Nullable BloomSettings bloom;
+    private @Nullable Identifier bloomMask;
+    private int bloomVertices;
     private boolean dynamic, global, animated;
     final @NonNull Set<String> inputs = new java.util.HashSet<>();
     final @NonNull Map<String, Object> constants = new HashMap<>();
@@ -67,6 +72,11 @@ public final class BedrockModel implements EffectAsset {
         if (!(intensity >= 0 && intensity <= 1)) throw new IOException("Invalid emissive intensity");
         scale = (float) Math.clamp(config.getDouble("scale", 1), 0.001, 64) / 16;
         val resource = config.getString("geometry", "");
+        try {
+            bloom = BloomSettings.read(config);
+        } catch (IllegalArgumentException invalid) {
+            warn(resource, "bloom disabled (" + invalid.getMessage() + ")");
+        }
         if (resource.endsWith(".bbmodel")) {
             try {
                 val project = new BlockbenchProject(bytes(resource), resource, config.getString("texture", ""),
@@ -118,6 +128,11 @@ public final class BedrockModel implements EffectAsset {
             val mask = Identifier.fromNamespaceAndPath(texture.getNamespace(),
                 texture.getPath().substring(0, texture.getPath().length() - 4) + "_e.png");
             if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) emissive = mask;
+        }
+        if (bloom != null && texture.getPath().endsWith(".png")) {
+            val mask = Identifier.fromNamespaceAndPath(texture.getNamespace(),
+                texture.getPath().substring(0, texture.getPath().length() - 4) + "_bloom.png");
+            if (Minecraft.getInstance().getResourceManager().getResource(mask).isPresent()) bloomMask = mask;
         }
         val source = EffectAsset.read(resource);
         expressions = new ModelExpressions(source, field -> warn(resource, field));
@@ -179,6 +194,10 @@ public final class BedrockModel implements EffectAsset {
 
     private void bindGeometry(@NonNull Map<String, Bone> bones) {
         clipBones = bones;
+        // Reserve whole models, including any faces hidden by the current animation.
+        if (bloom != null) for (val bone : bones.values()) {
+            for (val mesh : bone.cubes) bloomVertices += mesh.length / FACE_FLOATS * 4;
+        }
         expressions.bind(inputs, constants);
         for (val key : inputs) {
             if (key.endsWith("_frame_time")) frameTimes = true;
@@ -432,9 +451,17 @@ public final class BedrockModel implements EffectAsset {
         return drawModel(pose, out, sample, false);
     }
 
+    int drawWorld(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
+        // Bedrock's two layers share UVs. Blockbench's emissive pass already has the animated atlas UVs.
+        if (bloom == null || glow != emissive()) return drawModel(pose, out, sample, glow);
+        val sink = EntityGlow.captureModel(texture, bloomMask, glow ? emissive : null, pose, out,
+            intensity, bloom, bloomVertices);
+        return drawModel(pose, sink, sample, glow, Map.of());
+    }
+
     int drawModel(@NonNull Matrix4f pose, @NonNull VertexConsumer out, @NonNull ModelPose sample, boolean glow) {
         val sink = glow && emissive != null
-            ? pers.neige.engine.client.effect.screen.EntityGlow.capture(emissive, pose, out, intensity) : out;
+            ? EntityGlow.capture(emissive, pose, out, intensity) : out;
         return drawModel(pose, sink, sample, glow, Map.of());
     }
 

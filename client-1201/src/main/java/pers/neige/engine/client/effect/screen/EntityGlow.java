@@ -15,6 +15,11 @@ public final class EntityGlow {
     public static void animation(int entityId, @NonNull String clip) {}
     public static boolean command(@NonNull String name, @NonNull String command) { return false; }
     public static void stop(@NonNull String name) {}
+    public static @NonNull VertexConsumer captureModel(@NonNull ResourceLocation texture, @Nullable ResourceLocation mask,
+            @Nullable ResourceLocation emission, @NonNull Matrix4fc pose, @NonNull VertexConsumer output,
+            float intensity, @NonNull BloomSettings settings, int vertices) {
+        return output;
+    }
     public static @NonNull VertexConsumer capture(@NonNull ResourceLocation texture, @NonNull Matrix4fc pose,
                                                   @NonNull VertexConsumer output, float intensity) {
         return output;

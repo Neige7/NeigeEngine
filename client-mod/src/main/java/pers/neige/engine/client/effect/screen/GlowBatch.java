@@ -12,6 +12,7 @@ import java.util.OptionalDouble;
 import lombok.NonNull;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -20,14 +21,16 @@ import org.joml.Vector4f;
 final class GlowBatch {
     private static final int VERTEX = 5 * Float.BYTES;
     private static final int LIMIT = 24 * 1024 * 1024;
-    private record Part(Identifier texture, int first, float intensity) {}
+    private record Part(Identifier texture, @Nullable Identifier mask, int first, float intensity, float far) {}
     private final List<Part> parts = new ArrayList<>();
     private ByteBuffer data = ByteBuffer.allocateDirect(VERTEX * 4096).order(ByteOrder.nativeOrder());
     long overflows;
+    boolean wide;
     private float minX, minY, minZ, maxX, maxY, maxZ;
 
     void reset() {
         parts.clear();
+        wide = false;
         data.clear();
         minX = minY = minZ = Float.POSITIVE_INFINITY;
         maxX = maxY = maxZ = Float.NEGATIVE_INFINITY;
@@ -38,10 +41,18 @@ final class GlowBatch {
         return GlowArea.project(matrix,w,h,minX,minY,minZ,maxX,maxY,maxZ);
     }
 
-    VertexConsumer collect(Identifier texture, VertexConsumer output, float intensity) {
+    boolean fits(int quads) {
+        return quads <= (LIMIT - data.position()) / (6 * VERTEX);
+    }
+
+    @NonNull VertexConsumer collect(@NonNull Identifier texture, @Nullable Identifier mask,
+                                    @NonNull VertexConsumer output, float intensity, float far) {
         int last = parts.size() - 1;
-        if (last < 0 || !parts.get(last).texture.equals(texture) || parts.get(last).intensity != intensity)
-            parts.add(new Part(texture, vertices(), intensity));
+        var part = last < 0 ? null : parts.get(last);
+        if (part == null || !part.texture.equals(texture) || !java.util.Objects.equals(part.mask,mask)
+                || part.intensity != intensity || part.far != far)
+            parts.add(new Part(texture, mask, vertices(), intensity, far));
+        wide |= far > 0;
         return new Sink(output);
     }
 
@@ -64,10 +75,11 @@ final class GlowBatch {
     }
 
     void render(@NonNull com.mojang.blaze3d.pipeline.RenderTarget mask, @NonNull Matrix4f project) {
-        var pipeline = GlowShaders.MASK.program();
-        var regular = RenderSystem.getDynamicUniforms().writeTransform(project, new Vector4f(1));
-        var uniforms = parts.stream().map(p -> p.intensity == 1f ? regular :
-            RenderSystem.getDynamicUniforms().writeTransform(project,new Vector4f(p.intensity,1,1,1))).toList();
+        var format = mask.getColorTextureView().texture().getFormat();
+        var pipeline = (format == com.mojang.renderpearl.api.GpuFormat.RGBA16_FLOAT
+            ? GlowShaders.HDR_MASK : GlowShaders.MASK).program();
+        var uniforms = parts.stream().map(p -> RenderSystem.getDynamicUniforms().writeTransform(project,
+            new Vector4f(p.intensity, p.far, p.mask == null ? 0 : 1, 0))).toList();
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         int count = vertices();
         var buffer = encoder.transientMemory().uploadGpu(data.duplicate().flip(), 4L, GpuBuffer.USAGE_VERTEX);
@@ -81,8 +93,10 @@ final class GlowBatch {
                 int end = i + 1 == parts.size() ? count : parts.get(i + 1).first;
                 if (end <= part.first) continue;
                 var texture = textures.getTexture(part.texture);
+                var weight = part.mask == null ? texture : textures.getTexture(part.mask);
                 pass.setUniform("ViewData", uniforms.get(i));
                 pass.setUniform("Emission", texture.getTextureView(), texture.getSampler());
+                pass.setUniform("Mask", weight.getTextureView(), weight.getSampler());
                 pass.draw(end - part.first, 1, part.first, 0);
             }
         }
