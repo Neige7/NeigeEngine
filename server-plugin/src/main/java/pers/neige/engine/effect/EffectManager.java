@@ -10,12 +10,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
+import org.bukkit.inventory.EquipmentSlot;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import pers.neige.engine.effect.block.CustomBlockSync;
@@ -41,6 +45,8 @@ import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.CameraCommand;
 import pers.neige.engine.common.network.ClientCapabilities;
 import pers.neige.engine.common.network.LayerCommand;
+import pers.neige.engine.common.network.PlayerControlCommand;
+import pers.neige.engine.common.network.WeaponActionCommand;
 import pers.neige.engine.common.network.ClientEventCommand;
 import pers.neige.engine.common.network.EffectAnchor;
 import pers.neige.engine.common.network.GuiPacket;
@@ -80,6 +86,7 @@ public final class EffectManager {
         private boolean navigationStyles;
         private final @NonNull KeyState keys = new KeyState();
         private final @NonNull WeaponRules.Combo combo = new WeaponRules.Combo();
+        private @Nullable WeaponState weapon;
         private final @NonNull Map<String, ScheduledTask> pending = new ConcurrentHashMap<>();
         private final @NonNull Map<UUID, UUID> modelOwners = new ConcurrentHashMap<>();
         private volatile @NonNull ClientLink link = ClientLink.waiting();
@@ -101,6 +108,7 @@ public final class EffectManager {
             if (voiceWatch != null) voiceWatch.cancel();
             if (voiceTask != null) voiceTask.cancel();
             if (voice != null) voice.retire();
+            if (weapon != null) weapon.stopWatching();
             pending.values().forEach(ScheduledTask::cancel);
             pending.clear();
         }
@@ -109,6 +117,9 @@ public final class EffectManager {
     private final @NonNull NeigeEnginePlugin plugin;
     private final @NonNull GuiActionManager actions;
     private final @NonNull Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    // A client may still track an actor across an actor-only link refresh or reconnect.
+    private final @NonNull AtomicLong weaponSequence = new AtomicLong();
+    private final @NonNull WeaponListener.Phases weaponPhases = new WeaponListener.Phases(this);
     private volatile @NonNull Catalog catalog = new Catalog(new NbtCompound(), new NbtCompound(), Map.of(),
         Version.parse("1.0.0"), 0, "default", new ItemModelCatalog(new NbtCompound(), new NbtCompound(), new NbtCompound()),
         List.of(), new NbtCompound(), new NbtCompound(),
@@ -273,6 +284,10 @@ public final class EffectManager {
     }
 
     private void apply(@NonNull Catalog next) {
+        if (next.weaponAnimations.phases() != catalog.weaponAnimations.phases()) {
+            if (next.weaponAnimations.phases()) plugin.getServer().getPluginManager().registerEvents(weaponPhases, plugin);
+            else HandlerList.unregisterAll(weaponPhases);
+        }
         catalog = next;
         for (val player : Bukkit.getOnlinePlayers()) {
             player.getScheduler().run(plugin, task -> {
@@ -290,7 +305,10 @@ public final class EffectManager {
         val current = catalog;
         val session = new Session(player, current, expectedManifest());
         val previous = sessions.put(player.getUniqueId(), session);
-        if (previous != null) previous.cancel();
+        if (previous != null) {
+            if (previous.player == player && previous.catalog == current) cancelWeapon(previous);
+            previous.cancel();
+        }
         plugin.sendPayload(player, "client-link", "effects", new NbtCompound().putString("revision", session.revision)
             .putString("manifest", session.manifest).putString("server-version", plugin.getPluginMeta().getVersion()));
         session.timeout = player.getScheduler().runDelayed(plugin, ignored -> {
@@ -434,7 +452,7 @@ public final class EffectManager {
         }
         plugin.guiManager().writeHealthBars(reply, link);
         current.entityModels.writeTo(reply, link);
-        current.weaponAnimations.writeTo(reply, link);
+        current.weaponAnimations.writeTo(reply, link, extra);
         if (link.supports(ClientCapabilities.WORLD_MAP)) {
             session.map = selectMap(session);
             mapData(session, reply);
@@ -624,7 +642,10 @@ public final class EffectManager {
 
     public void quit(@NonNull Player player) {
         val session = sessions.get(player.getUniqueId());
-        if (session != null && session.player == player && sessions.remove(player.getUniqueId(), session)) session.cancel();
+        if (session != null && session.player == player && sessions.remove(player.getUniqueId(), session)) {
+            cancelWeapon(session);
+            session.cancel();
+        }
     }
 
     public @NonNull String voiceState(@Nullable Player player) {
@@ -676,8 +697,241 @@ public final class EffectManager {
     }
 
     public void interruptWeapon(@NonNull Player player) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            player.getScheduler().run(plugin, ignored -> interruptWeapon(player), null);
+            return;
+        }
         val session = sessions.get(player.getUniqueId());
-        if (session != null && session.player == player) session.combo.reset();
+        if (session != null && session.player == player) {
+            session.combo.reset();
+            cancelWeapon(session);
+        }
+    }
+
+    record WeaponOrigin(String ownerRevision, UUID world, double x, double y, double z) {
+        boolean includes(UUID other, double vx, double vy, double vz) {
+            double dx = vx - x, dy = vy - y, dz = vz - z;
+            return world.equals(other) && dx * dx + dy * dy + dz * dz <= 128 * 128;
+        }
+    }
+
+    record WeaponShot(UUID projectile, String hand, String item, int tick) {}
+
+    /** A separate ticket for each viewer and charge. Only the viewer's region changes its flags. */
+    @RequiredArgsConstructor
+    static final class WeaponTicket {
+        final String revision;
+        boolean sent;
+        private boolean closed;
+
+        boolean pending(String current) {
+            return revision.equals(current) && !closed && !sent;
+        }
+
+        boolean finish(String current) {
+            if (!revision.equals(current) || closed) return false;
+            closed = true; // Also suppress a queued charge if its cancellation ran first.
+            return sent;
+        }
+    }
+
+    @RequiredArgsConstructor
+    static final class WeaponCharge {
+        final WeaponActionCommand action;
+        final Map<UUID, WeaponTicket> audience = new HashMap<>();
+    }
+
+    record WeaponBroadcast(WeaponActionCommand action, @Nullable WeaponOrigin origin,
+                           @Nullable WeaponActionCommand outside) {
+        @Nullable WeaponActionCommand select(String revision, boolean visible,
+                                              @Nullable WeaponTicket previous, @Nullable WeaponTicket next) {
+            val sent = previous != null && previous.finish(revision);
+            if (origin == null) return sent ? action : null;
+            if (!visible || next != null && !next.pending(revision)) return sent ? outside : null;
+            return action;
+        }
+    }
+
+    /** One pending projectile and one use monitor per active owner, confined to its region. */
+    static final class WeaponState {
+        private @Nullable ScheduledTask watch;
+        private @Nullable WeaponShot pending;
+        private @Nullable WeaponShot released;
+        private @Nullable WeaponCharge charge;
+
+        @Nullable WeaponCharge replaceCharge(@Nullable WeaponCharge next) {
+            val previous = charge;
+            charge = next;
+            return previous;
+        }
+
+        void stopWatching() {
+            if (watch != null) watch.cancel();
+            watch = null;
+        }
+
+        void prepare(WeaponShot shot) {
+            pending = shot;
+        }
+
+        @Nullable WeaponShot confirm(UUID projectile, int tick) {
+            val shot = pending;
+            if (shot == null || !shot.projectile.equals(projectile) || shot.tick != tick) return null;
+            pending = null;
+            // A multishot crossbow spawns several projectiles during one release.
+            if (released != null && released.tick == tick && released.item.equals(shot.item)
+                && released.hand.equals(shot.hand)) return null;
+            released = shot;
+            return shot;
+        }
+    }
+
+    private @Nullable Session weaponOwner(Player player, String item) {
+        val session = currentSession(player);
+        if (session == null || !session.catalog.weaponAnimations.accepts(item) || !session.link.ready()
+            || !player.isOnline() || player.isDead()) return null;
+        if (session.weapon == null) session.weapon = new WeaponState();
+        return session;
+    }
+
+    /** Interaction is only an intent. Check the actual raised hand on the following owner tick. */
+    @ApiStatus.Internal
+    public void watchWeapon(@NonNull Player player, @NonNull Material material) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            player.getScheduler().run(plugin, ignored -> watchWeapon(player, material), null);
+            return;
+        }
+        val item = material.getKey().toString();
+        val owner = weaponOwner(player, item);
+        if (owner == null || owner.weapon.watch != null) return;
+        val state = owner.weapon;
+        state.watch = player.getScheduler().runAtFixedRate(plugin, task -> {
+            if (currentSession(player) != owner || task != state.watch) {
+                task.cancel();
+                return;
+            }
+            if (!player.isOnline() || player.isDead() || !player.isHandRaised()
+                || player.getActiveItem().getType() != material) {
+                cancelWeapon(owner);
+                return;
+            }
+            val hand = player.getHandRaised() == EquipmentSlot.OFF_HAND ? "off" : "main";
+            if (state.charge != null) {
+                if (!hand.equals(state.charge.action.hand())) cancelWeapon(owner);
+                return;
+            }
+            sendWeapon(owner, new WeaponActionCommand(player.getUniqueId(), weaponSequence.incrementAndGet(),
+                "charge", hand, item));
+        }, null, 1L, 1L);
+    }
+
+    /** Paper fires bow/throw events before spawn. Remember only the candidate, never generate a projectile. */
+    @ApiStatus.Internal
+    public void prepareWeaponShot(@NonNull Player player, @NonNull UUID projectile, @NonNull String item,
+                                  @Nullable EquipmentSlot slot) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            player.getScheduler().run(plugin, ignored -> prepareWeaponShot(player, projectile, item, slot), null);
+            return;
+        }
+        val owner = weaponOwner(player, item);
+        if (owner == null) return;
+        val inventory = player.getInventory();
+        boolean off = slot == EquipmentSlot.OFF_HAND || slot == null && (player.isHandRaised()
+            ? player.getHandRaised() == EquipmentSlot.OFF_HAND
+            : !inventory.getItemInMainHand().getType().getKey().toString().equals(item)
+                && inventory.getItemInOffHand().getType().getKey().toString().equals(item));
+        owner.weapon.prepare(new WeaponShot(projectile, off ? "off" : "main", item, player.getTicksLived()));
+    }
+
+    @ApiStatus.Internal
+    public void confirmWeaponShot(@NonNull Player player, @NonNull UUID projectile) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            player.getScheduler().run(plugin, ignored -> confirmWeaponShot(player, projectile), null);
+            return;
+        }
+        val owner = currentSession(player);
+        if (owner == null || owner.weapon == null || !owner.link.ready()) return;
+        val shot = owner.weapon.confirm(projectile, player.getTicksLived());
+        if (shot == null) return;
+        owner.weapon.stopWatching();
+        sendWeapon(owner, new WeaponActionCommand(player.getUniqueId(), weaponSequence.incrementAndGet(),
+            "release", shot.hand, shot.item, projectile));
+    }
+
+    private WeaponActionCommand cancelCommand(WeaponCharge charge) {
+        val action = charge.action;
+        return new WeaponActionCommand(action.target(), weaponSequence.incrementAndGet(),
+            "cancel", action.hand(), action.item());
+    }
+
+    private void cancelWeapon(Session owner) {
+        val state = owner.weapon;
+        if (state == null) return;
+        state.stopWatching();
+        state.pending = null;
+        val previous = state.replaceCharge(null);
+        if (previous != null) cancelAudience(previous, cancelCommand(previous));
+    }
+
+    private void cancelAudience(WeaponCharge previous, WeaponActionCommand cancel) {
+        // The previous audience can still be in the old world or outside the current tracking radius.
+        val broadcast = new WeaponBroadcast(cancel, null, null);
+        previous.audience.forEach((id, ticket) -> {
+            val viewer = sessions.get(id);
+            if (viewer != null && ticket.revision.equals(viewer.revision)) dispatchWeapon(viewer, broadcast, ticket, null);
+        });
+        previous.audience.clear();
+    }
+
+    private void sendWeapon(Session owner, WeaponActionCommand action) {
+        val actor = owner.player;
+        val location = actor.getLocation();
+        val origin = new WeaponOrigin(owner.revision, actor.getWorld().getUID(),
+            location.getX(), location.getY(), location.getZ());
+        val next = "charge".equals(action.phase()) ? new WeaponCharge(action) : null;
+        val previous = owner.weapon.replaceCharge(next);
+        val broadcast = new WeaponBroadcast(action, origin, previous == null ? null : cancelCommand(previous));
+        includeWeaponViewer(owner, broadcast, previous, next);
+        for (val tracked : actor.getTrackedPlayers()) {
+            if (tracked == actor) continue;
+            val viewer = currentSession(tracked);
+            if (viewer != null) includeWeaponViewer(viewer, broadcast, previous, next);
+        }
+        // A release supersedes charge only for viewers who are still tracking this player.
+        if (previous != null) cancelAudience(previous, broadcast.outside);
+    }
+
+    private void includeWeaponViewer(Session viewer, WeaponBroadcast broadcast,
+                                     @Nullable WeaponCharge previous, @Nullable WeaponCharge next) {
+        if (!WeaponAnimationCatalog.supportsActions(viewer.link, viewer.extraCapabilities)) return;
+        val id = viewer.player.getUniqueId();
+        val ticket = next == null ? null : new WeaponTicket(viewer.revision);
+        if (ticket != null) next.audience.put(id, ticket);
+        dispatchWeapon(viewer, broadcast, previous == null ? null : previous.audience.remove(id), ticket);
+    }
+
+    private void dispatchWeapon(Session viewer, WeaponBroadcast broadcast,
+                                @Nullable WeaponTicket previous, @Nullable WeaponTicket next) {
+        val player = viewer.player;
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            player.getScheduler().run(plugin, ignored -> dispatchWeapon(viewer, broadcast, previous, next), null);
+            return;
+        }
+        if (currentSession(player) != viewer || !player.isOnline()
+            || !WeaponAnimationCatalog.supportsActions(viewer.link, viewer.extraCapabilities)) return;
+        val origin = broadcast.origin;
+        boolean visible = false;
+        if (origin != null) {
+            val owner = sessions.get(broadcast.action.target());
+            val pos = player.getLocation();
+            visible = owner != null && origin.ownerRevision.equals(owner.revision)
+                && origin.includes(player.getWorld().getUID(), pos.getX(), pos.getY(), pos.getZ());
+        }
+        val packet = broadcast.select(viewer.revision, visible, previous, next);
+        if (packet == null) return;
+        boolean sent = plugin.trySendPayload(player, "weapon-action", "effects",
+            packet.writeTo(new NbtCompound().putString("revision", viewer.revision)));
+        if (next != null && packet == broadcast.action) next.sent = sent;
     }
 
     public void weaponClick(@NonNull Player player, @NonNull String input) {
@@ -833,6 +1087,10 @@ public final class EffectManager {
             case "restore" -> { if (parts.length != 1) return false; }
             case "show", "hide" -> { if (parts.length != 2) return false; }
             case "animate" -> { if (parts.length > 2) return false; }
+            case "emote", "flight" -> {
+                if (!ClientCapabilities.supportsExtra(session.extraCapabilities, ClientCapabilities.PLAYER_CONTROLLERS)
+                    || !PlayerControlCommand.valid(parts)) return false;
+            }
             case "layer" -> { if (parts.length != 1 && parts.length != 3) return false; }
             case "layer-set", "layer-clear" -> {
                 if (!session.link.supports(ClientCapabilities.ANIMATION_LAYERS) || LayerCommand.parse(parts) == null) return false;

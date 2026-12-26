@@ -237,7 +237,7 @@ def shared = tasks.register('sharedClient', Sync) {
     inputs.files(fileTree(local) { include '**/*.java' }).withPathSensitivity(PathSensitivity.RELATIVE)
     from(source) {
         exclude { entry -> !entry.directory && new File(local, entry.path).isFile() }
-        exclude '**/mixin/**', '**/network/**'
+        exclude '**/mixin/**', '**/network/**', '**/world/FirstPersonRenderer.java'
         exclude '**/effect/screen/GlowShaders.java'
         filteringCharset = 'UTF-8'
         filesMatching('**/effect/world/DecorationModel.java') {
