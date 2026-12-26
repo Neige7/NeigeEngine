@@ -24,7 +24,7 @@ class BlockSpeedSnapshotTest {
     @Test
     void speedDoesNotRequireAClientModelOrChangeTheOldBits() {
         assertEquals(8, ClientCapabilities.CUSTOM_BLOCK_SPEED);
-        assertEquals(63, ClientCapabilities.SUPPORTED_EXTRA);
+        assertEquals(255, ClientCapabilities.SUPPORTED_EXTRA);
         assertFalse(ClientCapabilities.supportsExtra(7, ClientCapabilities.CUSTOM_BLOCK_SPEED));
         assertTrue(ClientCapabilities.supportsExtra(8, ClientCapabilities.CUSTOM_BLOCK_SPEED));
         assertFalse(ClientCapabilities.supportsExtra(8, ClientCapabilities.CUSTOM_BLOCK_MODELS));

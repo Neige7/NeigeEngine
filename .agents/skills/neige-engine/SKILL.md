@@ -7,6 +7,8 @@ description: 在 NeigeEngine 源码仓库中配置、排查、开发和验证 Mi
 
 ## English
 
+For 1.10.0, check [player models and weapon phases](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#player-motion) on both clients. Test hand rendering, emotes, bow cancellation and confirmed shots. Only distribute shareable plaintext YSM projects.
+
 For 1.9.0, verify custom chat, player head models, pose holds, entity and hand glow and model bloom on [both clients](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#bloom-180).
 
 Answer in the user's language. For English requests, start with the [English manual](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/source-guide.md) and the matching source in this checkout. Load only the relevant shared symbol maps below. Their notes are in Chinese. Keep identifiers, configuration keys, command names and paths unchanged.
@@ -26,6 +28,8 @@ Source references such as `server-plugin:manager.GuiManager#open` identify a mod
 When updating the manual, keep Chinese and English pages under the same document ID. Follow the [bilingual site guide](../../../docs/README.en.md) and run `python -B .agents/skills/neige-engine/scripts/check_sources.py` from the repository root.
 
 ## 中文
+
+1.10.0 的[玩家模型与武器阶段](../../../docs/compatibility-1201.md#player-motion)须双版本核对手臂实绘、表情、拉弓取消和实际射击。明文 YSM 工程仅放可分发资源。
 
 1.9.0 起，聊天接管、玩家头颅模型、姿态定格、实体与手持辉光、模型泛光均按[双版本范围](../../../docs/compatibility-1201.md#bloom-180)核查。
 

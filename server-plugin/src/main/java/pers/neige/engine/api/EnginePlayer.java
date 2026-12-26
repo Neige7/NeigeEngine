@@ -180,6 +180,25 @@ public final class EnginePlayer {
         return effects().model(player, entity, "animate " + word(clip));
     }
 
+    /** Dispatch a registered wheel action. Unknown actions never replace the base animation. */
+    public boolean playModelEmote(@NonNull UUID entity, @NonNull String clip) {
+        return effects().model(player, entity, "emote " + word(clip));
+    }
+
+    public boolean stopModelEmote(@NonNull UUID entity) {
+        return effects().model(player, entity, "emote");
+    }
+
+    /**
+     * Send a remote player's visual flight state after applying their model and when either flag changes.
+     * Capture both flags on the target's owning thread, then dispatch on the viewer's owning thread.
+     * No ability or gameplay state is changed. False means the command was not dispatched.
+     */
+    public boolean setModelFlight(@NonNull UUID entity, boolean flying, boolean canFly) {
+        return !entity.equals(player.getUniqueId()) && effects().model(player, entity,
+            "flight " + (flying ? "1" : "0") + " " + (canFly ? "1" : "0"));
+    }
+
     public boolean setBoneVisible(@NonNull UUID entity, @NonNull String bone, boolean visible) {
         return effects().model(player, entity, (visible ? "show " : "hide ") + word(bone));
     }

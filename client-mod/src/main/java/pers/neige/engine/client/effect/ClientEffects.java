@@ -301,7 +301,7 @@ public final class ClientEffects {
         }
         val rules = data.getCompound("item-model-rules");
         world.items.load(world, presets, rules == null ? data.getCompound("item-models") : rules, rules != null);
-        world.loadWeaponAnimations(data.getCompound("weapon-animations"));
+        world.loadWeaponAnimations(data.getCompound("weapon-animations"), data.getCompound("weapon-actions"));
         map.load(data);
         NeigeEngineMod.healthBars().load(data.getCompound("health-bars"), data.getCompound("entity-conditions"));
         val bindings = data.getCompound("keys");
@@ -442,6 +442,7 @@ public final class ClientEffects {
             }
             if ("client-event".equals(kind)) return events.control(request.getString("command", ""));
             if ("entity-model".equals(kind)) return world.model(presets, request);
+            if ("weapon-action".equals(kind)) return "effects".equals(id) && world.weaponAction(request);
             if ("costume".equals(kind)) {
                 val layer = pers.neige.engine.common.item.CostumeCommand.parse(request.getString("command", ""));
                 return layer != null && world.items.costume(java.util.UUID.fromString(request.getString("target", "")), layer);

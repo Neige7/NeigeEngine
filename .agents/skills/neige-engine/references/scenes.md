@@ -4,6 +4,10 @@
 
 ## 选择子系统
 
+1.10.0 的[玩家模型](../../../../docs/living-models.md)查 `client-mod:client.effect.world.PlayerMotion#advance`、`client-mod:client.effect.world.PlayerControllers#advance` 和 `client-mod:client.effect.world.PlayerDynamics#tick`。明文工程与左右手校准查 `client-mod:client.effect.world.YsmPlayerPack#load`、`client-mod:client.effect.world.YsmBowPose#prepare`。第一人称分别查 `client-mod:client.effect.world.FirstPersonRenderer#register` 和 `client-1201:client.effect.world.FirstPersonRenderer#register`，实测空手与双手地图。
+
+[武器阶段](../../../../docs/weapon-animations.md)查 `server-plugin:effect.weapon.WeaponAnimationCatalog#load`、`server-plugin:effect.EffectManager#confirmWeaponShot` 和 `client-mod:client.effect.world.LivingModel#weaponAction`。先核对观察者扩展位 64 与 128，再测换手、取消和投射物 UUID。飞行状态由附属在观察者所属线程调用 `server-plugin:api.EnginePlayer#setModelFlight`。
+
 1.9.0 双端[模型泛光](../../../../docs/effects.md#model-bloom)查 `client-mod:client.effect.screen.BloomSettings#read`、`client-mod:client.effect.world.BedrockModel#drawWorld` 和 `client-mod:client.effect.screen.EntityGlow#captureModel`。核对独立遮罩尺寸、发光层回退、动态 UV 和全局停止。普通辉光与模型泛光共用 `client-mod:client.effect.screen.GlowBatch` 和 `client-mod:client.effect.screen.GlowSources`。分别检查 `client-mod:client.effect.screen.GlowRenderer` 与 `client-1201:client.effect.screen.GlowRenderer` 的深度、手持投影和资源释放。用 `engine-model-animation` 对比开关截图和采集数，独占运行 `--performance-scene bloom` 对比同一批实体的帧间隔与刻耗时。两端均用 `engine-appearance` 复核手持辉光。
 
 手持隐藏和可见模型按同一视角的配置顺序匹配，先查左右手专用视角，再查共用视角。用 `engine-model-rules` 验证后置隐藏规则不会覆盖已命中的模型。

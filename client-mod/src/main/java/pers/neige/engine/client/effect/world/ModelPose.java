@@ -1,5 +1,6 @@
 package pers.neige.engine.client.effect.world;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.NonNull;
@@ -10,7 +11,23 @@ import pers.neige.engine.client.effect.Molang;
 /** A snapshot shared by mesh drawing, held items and passenger locators. */
 record ModelPose(@Nullable AnimationClip clip, float time, @Nullable BoneBlend blend,
                  @NonNull Set<String> hidden, @NonNull String name, @NonNull Map<String, ModelPose> layers,
-                 int light, int overlay, float elapsed, @Nullable Molang.Query query, @Nullable Molang.Variables variables) {
+                 int light, int overlay, float elapsed, @Nullable Molang.Query query, @Nullable Molang.Variables variables,
+                 @NonNull List<PlayerMotion.Sample> motion, PlayerDynamics.@Nullable Frame dynamics) {
+    ModelPose(@Nullable AnimationClip clip, float time, @Nullable BoneBlend blend, @NonNull Set<String> hidden,
+              @NonNull String name, @NonNull Map<String, ModelPose> layers, int light, int overlay,
+              float elapsed, @Nullable Molang.Query query, @Nullable Molang.Variables variables) {
+        this(clip, time, blend, hidden, name, layers, light, overlay, elapsed, query, variables, List.of(), null);
+    }
+
+    ModelPose withMotion(@NonNull List<PlayerMotion.Sample> samples) {
+        return withMotion(samples, dynamics);
+    }
+
+    ModelPose withMotion(@NonNull List<PlayerMotion.Sample> samples, PlayerDynamics.@Nullable Frame frame) {
+        return samples.isEmpty() && frame == null ? this : new ModelPose(clip, time, blend, hidden, name, layers,
+            light, overlay, elapsed, query, variables, samples, frame);
+    }
+
     ModelPose(@Nullable AnimationClip clip, float time, @Nullable BoneBlend blend, @NonNull Set<String> hidden,
               @NonNull String name, @NonNull Map<String, ModelPose> layers, int light, int overlay) {
         this(clip, time, blend, hidden, name, layers, light, overlay, time, null, null);

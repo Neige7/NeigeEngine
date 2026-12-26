@@ -23,6 +23,7 @@ final class SceneHooks {
     static void register(@NonNull ClientEffects effects, @NonNull WorldEffects world, @NonNull Navigation navigation,
                          @NonNull ClientEnvironment environment, @NonNull ScreenEffects screenEffects) {
         val bus = MinecraftForge.EVENT_BUS;
+        pers.neige.engine.client.effect.world.FirstPersonRenderer.register(world);
         net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus().addListener(effects::registerLiving);
         bus.addListener((net.minecraftforge.event.level.LevelEvent.Unload event) -> {
             if (event.getLevel() == Minecraft.getInstance().level) pers.neige.engine.client.platform.WorldProjection.clear();

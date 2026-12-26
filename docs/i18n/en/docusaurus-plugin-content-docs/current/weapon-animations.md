@@ -13,10 +13,11 @@ Set `practice.enabled` in [example.yml](../../../../../server-plugin/src/main/re
 | `enabled` | Defaults to enabled. The example is disabled |
 | `priority` | Integer, default 0. Higher values win, then file path and declaration order |
 | `model` | Preset in `models/`, selected manually or automatically |
-| `bone` | Omit for the main clip, which requires `state-clips`. A named bone must have [`animation-layers`](living-models.md#animation-layers) configured |
+| `bone` | Applies only to `attack` and `use`. Omit for the main clip, which requires `state-clips`. A named bone must have [`animation-layers`](living-models.md#animation-layers) configured |
 | `hand` | Default `any`. `main-hand` or `off-hand` checks the hand actually swinging or using an item. Aliases `main` and `off` |
 | `item-condition`, `rule` | Supply at least one. Write a complete [item condition](item-matching-audit.md#configuration) or reference IDs in `item-conditions/`. With both, use `this` in the expression to reference the inline section |
-| `attack`, `use` | Specify at least one clip from the model animation file. Swing uses `attack` first. Continuous use such as drawing a bow or raising a shield uses `use` |
+| `attack`, `use` | Redirect existing clips. Swing uses `attack` first. Continuous use such as drawing a bow or raising a shield uses `use` |
+| `strike`, `charge`, `release` | Independent phases. Omit `bone` when using any of these fields. Each rule must specify at least one of these three phases, `attack` or `use` |
 
 Add an [automatic ring layer](living-models.md#animation-layers) to `guardian` and save the following in `weapon-animations/rare.yml`. Only off-hand swings with iron swords carrying the custom marker required by `rare-tag` switch the ring clip. Main clips keep their own selection.
 
@@ -40,6 +41,36 @@ rare.sword:
   # Redirect only swings. Other rules can still handle use.
   attack: spin
 ```
+
+## Independent weapon phases
+
+`strike`, `charge` and `release` select one-shot weapon actions independently of the main animation and bone layers. The local observer detects a sword swing. The server confirms drawing and releasing before sending those phases to the owner and tracking viewers.
+
+Use non-looping clips between 0.05 and 3600 seconds. A charge holds its last frame until release, cancellation or a limit of 72,000 ticks. Even a release-only rule remembers the item match at the start of the charge so the action can play after the item leaves the hand. If the observer sees a different item in that hand, the client ignores the charge and can match the current item again at release.
+
+```yaml
+# Replace the model, clips and trail IDs with names from your pack.
+ranger.sword:
+  model: ranger
+  hand: main-hand
+  item-condition:
+    material: DIAMOND_SWORD
+  strike: ranger_strike
+  strike-trail: ranger_blade_trail
+
+ranger.bow:
+  model: ranger
+  hand: main-hand
+  item-condition:
+    material: BOW
+  charge: ranger_charge
+  release: ranger_release
+  projectile-trail: ranger_arrow_trail
+```
+
+`strike` can use `strike-trail`, which must reference a trail preset with a `locator` and requires the locator trail capability. A release action can use `projectile-trail`, which follows the server-confirmed projectile UUID. The client must have access to the referenced trail preset. Particle and sound cues in a clip fire once at their authored clip time.
+
+Changing the held item or hand, cancelling a shot, unloading the model or leaving the world clears charge state and child effects. The server synchronizes visual actions without replacing vanilla shots, projectiles or damage. Older clients ignore this optional capability and keep using `attack`, `use`, `weapon-clips` and `state-clips`.
 
 ## Overrides and fallback
 

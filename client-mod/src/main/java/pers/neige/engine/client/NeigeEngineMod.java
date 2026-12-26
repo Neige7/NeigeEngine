@@ -404,7 +404,7 @@ public final class NeigeEngineMod {
         try {
             switch (payload.kind()) {
                 case "client-link", "client-status", "effect-data", "play-effect", "stop-effect", "animate-model",
-                     "entity-model", "costume", "block-model", "block-animation", "block-model-snapshot",
+                     "entity-model", "weapon-action", "costume", "block-model", "block-animation", "block-model-snapshot",
                      "block-speed-snapshot", "block-dig",
                      "camera", "navigate", "map-data", "map-align",
                      "map-image", "map-align-result", "client-event", "voice-groups" ->

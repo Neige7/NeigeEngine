@@ -72,7 +72,9 @@ class ClientLinkTest {
         assertEquals(8, ClientCapabilities.CUSTOM_BLOCK_SPEED);
         assertEquals(16, ClientCapabilities.NAVIGATION_STYLES);
         assertEquals(32, ClientCapabilities.COSTUME_LAYERS);
-        assertEquals(63, ClientCapabilities.SUPPORTED_EXTRA);
+        assertEquals(64, ClientCapabilities.PLAYER_CONTROLLERS);
+        assertEquals(128, ClientCapabilities.PLAYER_WEAPON_ACTIONS);
+        assertEquals(255, ClientCapabilities.SUPPORTED_EXTRA);
         val legacy = report().putInt("capabilities", Integer.MAX_VALUE).putString("client-version", "1.10.0");
         val original = check(NbtCodec.decode(NbtCodec.encode(legacy)));
         assertEquals(new ClientLink("ready", "1.10.0", 3, Integer.MAX_VALUE), original);
@@ -99,8 +101,12 @@ class ClientLinkTest {
         assertTrue(ClientCapabilities.supportsExtra(extra, ClientCapabilities.NAVIGATION_STYLES));
         assertTrue(ClientCapabilities.supportsExtra(extra, ClientCapabilities.COSTUME_LAYERS));
         assertFalse(ClientCapabilities.supportsExtra(31, ClientCapabilities.COSTUME_LAYERS));
-        assertFalse(ClientCapabilities.supportsExtra(extra, 64));
-        assertFalse(ClientCapabilities.supportsExtra(extra, ClientCapabilities.WORLD_GIF_FACING | 64));
+        assertTrue(ClientCapabilities.supportsExtra(extra, ClientCapabilities.PLAYER_CONTROLLERS));
+        assertFalse(ClientCapabilities.supportsExtra(63, ClientCapabilities.PLAYER_CONTROLLERS));
+        assertTrue(ClientCapabilities.supportsExtra(extra, ClientCapabilities.PLAYER_WEAPON_ACTIONS));
+        assertFalse(ClientCapabilities.supportsExtra(127, ClientCapabilities.PLAYER_WEAPON_ACTIONS));
+        assertFalse(ClientCapabilities.supportsExtra(extra, 256));
+        assertFalse(ClientCapabilities.supportsExtra(extra, ClientCapabilities.WORLD_GIF_FACING | 256));
 
         val old = report.putString("client-version", "1.10.0").putInt("capabilities-extra", 1);
         val oldLink = check(old);
@@ -127,7 +133,7 @@ class ClientLinkTest {
 
     @Test
     void malformedOrUnknownExtensionBitsDoNotPromoteClients() throws IOException {
-        for (val invalid : List.of(0, 64, -1, 0x80000001, true, 1L, 4294967297L, 1.5, "1", List.of(1), new NbtCompound())) {
+        for (val invalid : List.of(0, 256, -1, 0x80000001, true, 1L, 4294967297L, 1.5, "1", List.of(1), new NbtCompound())) {
             val data = report().put("capabilities-extra", invalid);
             val wire = NbtCodec.decode(NbtCodec.encode(data));
             val link = check(wire);

@@ -8,14 +8,20 @@ Choose one backend plugin and one mod for the same Minecraft version from [GitHu
 
 | Platform | Release asset | Directory |
 | --- | --- | --- |
-| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.9.0.jar` | Backend `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.9.0.jar` | Client `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.9.0.jar` | Backend `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.9.0.jar` | Client `mods/` |
-| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.9.0.jar` | Proxy `plugins/` |
+| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.10.0.jar` | Backend `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.10.0.jar` | Client `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.10.0.jar` | Backend `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.10.0.jar` | Client `mods/` |
+| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.10.0.jar` | Proxy `plugins/` |
 | Both versions · Backend dependency | `MySQLSaferModified-1.2.7.jar` | One copy in each backend's `plugins/` |
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
+
+## Player models on both clients in 1.10.0 {#player-motion}
+
+Forge 1.20.1 and NeoForge 26.3 share [player motion, emotes, controllers, dynamic bones and hand anchors](living-models.md). Each client draws custom arms during its vanilla empty-hand and two-handed map passes. Plaintext YSM spec 2 projects support separate arms and bow adjustments for both hands. Both clients implement the documented subset only and cannot load encrypted packages or ZIPs. Distribute only files you can share publicly.
+
+Both servers negotiate [weapon phases](weapon-animations.md), emotes and flight flags per viewer. Older clients keep the original weapon rules and receive no new commands. Update viewers' mods before using new models.
 
 ## Model bloom on both clients in 1.9.0 {#bloom-180}
 

@@ -1,4 +1,4 @@
-# NeigeEngine 1.9.0
+# NeigeEngine 1.10.0
 
 [简体中文](README.md) · **English**
 
@@ -15,6 +15,8 @@ Merge the sample files on a test server, reload, reconnect and run `/neigeengine
 Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 
 Try [aurora.bbmodel](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-animation) for global and quaternion rotations, weighted skinning, animated textures and a separate emission pass. Both formats share [MoLang animation expressions](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-molang). Generic Models support optional [LabPBR shaders with Iris and Oculus](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#pbr-study).
+
+In 1.10.0 both clients support [layered player motion, controllers, dynamic bones, hand anchors and first-person arms](docs/i18n/en/docusaurus-plugin-content-docs/current/living-models.md) and [weapon strikes, charging, cancellation and release](docs/i18n/en/docusaurus-plugin-content-docs/current/weapon-animations.md). See [compatibility](docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#player-motion) for the experimental plaintext YSM spec 2 subset.
 
 As of 1.9.0 both Forge 1.20.1 and NeoForge 26.3 support [custom chat and player heads](docs/i18n/en/docusaurus-plugin-content-docs/current/extension-guide.md#client-surfaces), [vanilla pose holds and recovery](docs/i18n/en/docusaurus-plugin-content-docs/current/camera.md#camera-timing), [held item and entity glow](docs/i18n/en/docusaurus-plugin-content-docs/current/item-models.md) and [model bloom](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-bloom). Use the existing emission layer or a separate mask for narrow and wide halos and control both with `entity-glow`.
 

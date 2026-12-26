@@ -91,6 +91,7 @@ final class MolangSnapshot {
                 return state.typeHolder().tags().map(tag -> tag.location().toString()).toList();
             });
         }
+        val flight = instance instanceof LivingModel modelActor ? modelActor.flight : null;
         val vehicle = entity == null ? null : entity.getVehicle();
         val rider = entity == null || entity.getPassengers().isEmpty() ? null : entity.getPassengers().get(0);
         float stateTime = (instance.age - instance.clipStart + delta) / 20;
@@ -109,6 +110,15 @@ final class MolangSnapshot {
                     yield properties;
                 }
                 case "q.frame_alpha", "c.frame_alpha" -> delta;
+                case "c.is_player_flying" -> {
+                    if (flight != null) yield flight.flying();
+                    yield model.controls != null && entity instanceof Player player && entity == mc.player
+                        ? player.getAbilities().flying : null;
+                }
+                case "q.can_fly" -> {
+                    if (flight != null) yield flight.canFly();
+                    yield entity == null ? null : entityValue(key, entity, delta);
+                }
                 case "q.delta_time" -> elapsed;
                 case "q.state_time" -> stateTime;
                 case "q.all_animations_finished", "q.any_animation_finished" ->

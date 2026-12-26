@@ -37,6 +37,8 @@ final class ActorStates {
             || states.contains("climb") || states.contains("heal"));
     }
 
+    @NonNull String motion() { return motion; }
+
     void reset() {
         previous = null;
         motion = "";

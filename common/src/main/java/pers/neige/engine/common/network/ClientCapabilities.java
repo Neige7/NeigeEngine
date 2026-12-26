@@ -54,8 +54,12 @@ public final class ClientCapabilities {
     public static final int NAVIGATION_STYLES = 16;
     /** Named costume layers and per-bone colors. Requires ITEM_MODELS. */
     public static final int COSTUME_LAYERS = 32;
+    /** Opt-in emotes and remote flight snapshots. Requires ENTITY_MODEL. */
+    public static final int PLAYER_CONTROLLERS = 64;
+    /** Per-observer, revision-scoped one-shot weapon phases. Requires ENTITY_MODEL. */
+    public static final int PLAYER_WEAPON_ACTIONS = 128;
     public static final int SUPPORTED_EXTRA = WORLD_GIF_FACING | BLOCK_ANIMATION | CUSTOM_BLOCK_MODELS | CUSTOM_BLOCK_SPEED
-        | NAVIGATION_STYLES | COSTUME_LAYERS;
+        | NAVIGATION_STYLES | COSTUME_LAYERS | PLAYER_CONTROLLERS | PLAYER_WEAPON_ACTIONS;
 
     /** All requested extension bits must be known and set. Zero and negative masks are invalid. */
     public static boolean supportsExtra(int available, int features) {
