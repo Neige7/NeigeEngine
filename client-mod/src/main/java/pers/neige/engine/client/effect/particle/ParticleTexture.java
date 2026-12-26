@@ -59,6 +59,16 @@ final class ParticleTexture {
 
     boolean used() { return references > 0; }
 
+    // Long flipbooks are common. Limit decoded area as well as the longest edge,
+    // without increasing the shared texture budget or the compressed byte limit.
+    static final class Budget {
+        static boolean fits(int width, int height, int leased) {
+            if (width < 1 || height < 1 || width > 2048 || height > 2048 || leased < 0) return false;
+            int size = width * height;
+            return size <= 1_048_576 && leased <= 2_097_152 - size;
+        }
+    }
+
     void retain() {
         if (++references > 1) return;
         val live = LIVE.get(path);
@@ -81,8 +91,7 @@ final class ParticleTexture {
                 return;
             }
             val info = PngInfo.fromBytes(bytes);
-            if (info.width() < 1 || info.height() < 1 || info.width() > 512
-                || info.height() > 512 || pixels + info.width() * info.height() > 2_097_152) {
+            if (!Budget.fits(info.width(), info.height(), pixels)) {
                 fallback = "texture-limit";
                 return;
             }

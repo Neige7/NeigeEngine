@@ -7,6 +7,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
@@ -16,6 +20,13 @@ import pers.neige.engine.client.gui.overlay.OverlayManager;
 
 public final class ClientAccess {
     private ClientAccess() {}
+
+    public static @NonNull ItemStack displayItem(@NonNull ClientLevel level, java.io.@NonNull InputStream bytes)
+            throws java.io.IOException {
+        try (val input = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(bytes))) {
+            return ItemStack.of(NbtIo.read(input, new NbtAccounter(524288L)));
+        }
+    }
 
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
         // Forge fires Pre before vanilla moves the tooltip above inventory items and their counts.

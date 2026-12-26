@@ -2,6 +2,8 @@
 
 ## 1. 协议定位
 
+1.7.0 在握手中增加布尔字段 `scene-placement-v1`，缺省为关。服务端只向本次连接已声明支持的玩家发送带 `instance` UUID 的 `play-effect` 和 `stop-effect`。实例标识与预设 ID 一起定位[单次播放](effects.md#scene-placement)，独立于原有能力位和普通同名效果。
+
 协议采用“服务端权威、客户端渲染”的模型：
 
 ```text

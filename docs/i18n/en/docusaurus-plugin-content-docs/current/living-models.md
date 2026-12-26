@@ -89,6 +89,21 @@ animation-layers:
 
 Interrupting a transition preserves the current pose. Clearing a layer without an automatic controller immediately restores its parent layer. Base and branch clips fire events independently. Put each effect on only one timeline. Older mods ignore new preset fields.
 
+## Automatic clips and animation libraries {#clip-library}
+
+Since 1.7.0, map backward and sideways steps to `walk-back`, `walk-left` and `walk-right` in `state-clips`. Define a base `ride`, `swim`, `fly` or `sneak` before adding the matching `-walk` variant. Riding, flying and crouching also support `-sprint`. Use `glide` for gliding and `sneak-back` for crouching backwards. Keep `idle` and `walk` as fallbacks.
+
+Add these fields at the top of the animation JSON. The referenced file contains a single Bedrock animation object with fields such as `animation_length` and `bones` directly at its root. Give each reference a name distinct from embedded animations.
+
+```json
+{
+  "variable-playback": true,
+  "clip-resources": {"spin": "demo:animations/spin.json"}
+}
+```
+
+Use `idle: spin@1.5` for the main living model clip. Exact names take precedence. Rates must be positive and at most 16. Clips with sound or particle cues require normal speed. Set `smooth_time` on a clip in milliseconds for a transition of up to 20 ticks. If an appearance request arrives before its entity, the client keeps the latest replacement for up to 64 UUIDs for at most 40 ticks.
+
 ## Model settings
 
 Use [numeric Bedrock geometry and animations](effects.md) or a [Blockbench Generic Model](effects.md#blockbench). Use group names for bones and locator names for held items and passengers. The origin is at the feet and orientation follows the body. Add fields as needed.

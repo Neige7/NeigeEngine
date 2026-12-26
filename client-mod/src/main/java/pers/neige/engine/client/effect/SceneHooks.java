@@ -10,6 +10,7 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
 import pers.neige.engine.client.effect.navigation.Navigation;
 import pers.neige.engine.client.effect.screen.ClientEnvironment;
 import pers.neige.engine.client.effect.screen.ScreenEffects;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.client.effect.world.WorldEffects;
 
 final class SceneHooks {
@@ -24,6 +25,10 @@ final class SceneHooks {
                          @NonNull ClientEnvironment environment, @NonNull ScreenEffects screenEffects) {
         ModLoadingContext.get().getActiveContainer().getEventBus().addListener(effects::registerLiving);
         val bus = NeoForge.EVENT_BUS;
+        bus.addListener((RenderFrameEvent.Pre event) -> EntityGlow.begin());
+        bus.addListener(EntityGlow::afterLevel);
+        bus.addListener((RenderFrameEvent.Post event) -> EntityGlow.end());
+        bus.addListener((ClientStoppingEvent event) -> EntityGlow.close());
         bus.addListener(world::extract);
         bus.addListener(world::submit);
         // GameRenderer.render prepares custom geometry synchronously before this event.

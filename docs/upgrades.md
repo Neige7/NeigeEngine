@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.7.0](../server-plugin/src/main/resources/migrations/1.7.0.md)** 新增[独立场景实例](effects.md#scene-placement)、[镜头与动作](camera.md#camera-timing)和[客户端界面扩展](extension-guide.md#client-surfaces)。无需手动迁移。从 1.6.0 升级只显示提示，保留原配置。使用新功能前更新对应版本的 Mod，并核对[平台差异](compatibility-1201.md#extensions-170)。
+
 **[1.6.0](../server-plugin/src/main/resources/migrations/1.6.0.md)** 为 26.3 和 1.20.1 增加[多层时装、骨骼与 RGB 遮罩染色](item-models.md#costume-layers)。无需手动迁移。从 1.5.0 升级只显示提示。保留原四槽动作，启用新语法时同步更新客户端。
 
 升级后可在测试服选装[羽翼工坊](gallery.md#wing-atelier)，按指导的第 3 步验证原装备、叠穿、染色和逐层撤回。示例单独下载，安装插件不会自动写入这些文件。

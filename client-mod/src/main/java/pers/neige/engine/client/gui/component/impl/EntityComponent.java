@@ -5,7 +5,7 @@ import java.util.UUID;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import pers.neige.engine.client.gui.SurfaceActor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -73,7 +73,7 @@ public final class EntityComponent extends GuiComponent {
             entity.setYRot(entityYaw(context));
             entity.setXRot(entityPitch(context));
             entity.setYHeadRot(entity.getYRot());
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, x, y, right, bottom,
+            SurfaceActor.inventory(graphics, x, y, right, bottom,
                 scale, offset, lookX, lookY, entity);
         } finally {
             entity.setYRot(yaw);

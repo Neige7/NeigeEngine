@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.sdl.SDLScancode;
 import pers.neige.engine.client.effect.block.ClientBlockDig;
 import pers.neige.engine.client.effect.camera.CameraDirector;
+import pers.neige.engine.client.effect.camera.CameraImpact;
 import pers.neige.engine.client.effect.camera.CameraPath;
 import pers.neige.engine.client.effect.input.ClientEvents;
 import pers.neige.engine.client.effect.input.KeyBindingScreen;
@@ -36,6 +37,7 @@ import pers.neige.engine.client.effect.input.KeySession;
 import pers.neige.engine.client.effect.navigation.Navigation;
 import pers.neige.engine.client.effect.screen.ClientEnvironment;
 import pers.neige.engine.client.effect.screen.ScreenEffects;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.client.effect.voice.LocalVoice;
 import pers.neige.engine.client.effect.world.WorldEffects;
 import pers.neige.engine.client.NeigeEngineMod;
@@ -127,6 +129,10 @@ public final class ClientEffects {
             digging.unload(chunk);
         });
         cameras.register(bus);
+        actions.registerSync("entity-glow", (context, content) -> {
+            if (context.screen() instanceof KeySession scope && scope != session) return ActionResult.STOP;
+            return EntityGlow.command("@action", content) ? ActionResult.SUCCESS : ActionResult.STOP;
+        });
         actions.registerSync("camera", (context, content) -> {
             if (context.screen() instanceof KeySession scope && scope != session) return ActionResult.STOP;
             return cameras.command(presets, content, ticks) ? ActionResult.SUCCESS : ActionResult.STOP;
@@ -180,6 +186,8 @@ public final class ClientEffects {
         navigation.clear();
         digging.clear(false, false);
         world.stop("*");
+        CameraImpact.reset();
+        EntityGlow.stop("*");
         world.items.clearCostumes();
     }
 
@@ -198,6 +206,8 @@ public final class ClientEffects {
         digging.clear(true, reason.equals("reload"));
         world.clear();
         cameras.clear();
+        EntityGlow.configure(null);
+        CameraImpact.configure(null);
         navigation.clear();
         navigations.clear();
         map.clear();
@@ -271,6 +281,12 @@ public final class ClientEffects {
         packRevision = NeigeEngineMod.resources().getPackRevision();
         val catalog = data.getCompound("presets");
         if (catalog != null) presets = catalog;
+        EntityGlow.configure(catalog);
+        try {
+            CameraImpact.configure(catalog);
+        } catch (IllegalArgumentException invalid) {
+            error = "camera-impact:" + invalid.getClass().getSimpleName();
+        }
         val styles = data.getCompound("navigations");
         if (styles != null && styles.values().size() <= NavigationStyle.MAX_ENTRIES) {
             for (val name : styles.values().keySet()) {
@@ -433,6 +449,11 @@ public final class ClientEffects {
             if ("block-model".equals(kind)) return world.block(presets, request.getString("command", ""));
             if ("block-animation".equals(kind)) return world.blockAnimation(request);
             if ("stop-effect".equals(kind)) {
+                if (request.contains("instance")) {
+                    return world.stop(id, java.util.UUID.fromString(request.getString("instance", "")));
+                }
+                EntityGlow.stop(id);
+                CameraImpact.stop(id);
                 cameras.stop(id);
                 environment.stop(id);
                 screenEffects.stop(id);
@@ -448,6 +469,15 @@ public final class ClientEffects {
             }
             if ("camera".equals(preset.getString("type", ""))) {
                 cameras.play(id, preset, null);
+            } else if ("entity-glow".equals(preset.getString("type", ""))) {
+                return EntityGlow.command(id, preset.getString("settings", ""));
+            } else if ("animation-hold".equals(preset.getString("type",""))) {
+                return "play-effect".equals(kind) && request.contains("target") && !request.contains("x")
+                    && !request.contains("clip") && world.hold(id,java.util.UUID.fromString(request.getString("target","")),
+                        preset.getInt("duration-ms",0));
+            } else if ("camera-impact".equals(preset.getString("type", ""))) {
+                return "play-effect".equals(kind) && !request.contains("target") && !request.contains("x")
+                    && !request.contains("clip") && CameraImpact.play(id, preset);
             } else if ("screen".equals(preset.getString("type", ""))) {
                 screenEffects.play(id, preset);
             } else world.play(id, presets, request, Math.clamp(preset.getInt("duration-ticks", 60), 1, 72000));
@@ -461,6 +491,19 @@ public final class ClientEffects {
 
     private void key(@NonNull InputEvent.Key event) {
         input(event.getKey(), event.getAction(), event.getModifiers());
+    }
+
+    /** An explicit local click, never an action parsed from remote text. */
+    public boolean button(@NonNull String id) {
+        val mc = Minecraft.getInstance();
+        if (!mc.isSameThread() || keys == null || mc.player == null || mc.gui.overlay() != null || session.sessionId().isEmpty()) return false;
+        val binding = actionsById.get(id);
+        val trigger = keys.button(id);
+        if (binding == null || trigger == null || held.values().stream().anyMatch(p -> p.binding.id().equals(id))) return false;
+        val press = new Press(binding, trigger, ticks + binding.threshold);
+        dispatch(press, true);
+        dispatch(press, false);
+        return true;
     }
 
     private void input(int key, int action, int modifiers) {
@@ -580,6 +623,9 @@ public final class ClientEffects {
         data.add("navigation", navigation.state());
         data.add("environment", environment.state());
         data.add("screen", screenEffects.state());
+        data.add("entity-glow", EntityGlow.state());
+        data.add("camera-impact", CameraImpact.state());
+        data.add("animation-hold", world.holdState());
         data.add("items", world.items.state());
         data.add("map", map.state());
         data.add("health-bars", NeigeEngineMod.healthBars().state());

@@ -25,7 +25,8 @@ final class EffectFactories {
     }
 
     private static final @NonNull Set<String> RESERVED = Set.of(
-        "camera", "sound", "trail", "shockwave", "gif", "screen", "environment");
+        "camera", "sound", "trail", "shockwave", "gif", "screen", "environment",
+        "camera-impact", "animation-hold", "entity-glow");
     private final @NonNull Map<String, Registration> types = new ConcurrentHashMap<>();
     private final @NonNull AtomicBoolean retired = new AtomicBoolean();
 

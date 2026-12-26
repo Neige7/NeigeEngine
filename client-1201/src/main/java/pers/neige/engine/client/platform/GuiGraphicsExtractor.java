@@ -40,6 +40,8 @@ public final class GuiGraphicsExtractor {
     public int guiHeight() { return graphics.guiHeight(); }
     public @NonNull GuiGraphicsExtractor pose() { return this; }
     public void pushMatrix() { graphics.pose().pushPose(); }
+    public void identity() { graphics.pose().setIdentity(); }
+    public void nextStratum() { graphics.flush(); }
     public void popMatrix() { graphics.pose().popPose(); }
     public void translate(double x, double y) { graphics.pose().translate(x, y, 0); }
     public void rotate(float radians) { graphics.pose().mulPose(Axis.ZP.rotation(radians)); }
@@ -82,6 +84,7 @@ public final class GuiGraphicsExtractor {
     }
 
     public void item(@NonNull ItemStack stack, int x, int y) { graphics.renderItem(stack, x, y); }
+    public void item(@NonNull ItemStack stack, int x, int y, int seed) { graphics.renderItem(stack, x, y, seed); }
     public void itemDecorations(@NonNull Font font, @NonNull ItemStack stack, int x, int y) {
         graphics.renderItemDecorations(font, stack, x, y);
     }

@@ -201,6 +201,21 @@ Bone `locators` accept three-value offsets or objects with `offset` and `rotatio
 
 `effect` must reference a public preset of the same type. Omitting `locator` uses the model anchor. Events run on client ticks. Time zero fires at startup and each loop. Crossed timestamps fire in order without duplicate render-frame events. Sounds move every tick. Particle emitters follow the locator by default. Set `"bind_to_actor": false` on a particle event to keep its emitter at the position and orientation where it fired, for example for impact dust. Without a locator this captures the model anchor. Switching the main clip or stopping the parent still clears its children. The flag does not change sounds. Event clips last 0.05–3600 seconds and support up to 128 events by default. Damage and item decisions stay on the server.
 
+## Concurrent instances of one preset {#scene-placement}
+
+Since 1.7.0, call `EffectManager.playScene` on the viewer's owning thread. This crystal starts at world coordinates and travels 0.02 blocks per tick along X for up to 100 ticks. Use a new UUID for another cast. To end this one early, call `effects.stopScene(viewer, "crystal", instance)` in a later task.
+
+```java
+UUID instance = UUID.randomUUID();
+ScenePlacement placement = new ScenePlacement(instance, null,
+    x, y, z, 0.02, 0, 0, 0, 0, 0, 1, 1, 1, 100, false);
+boolean sent = effects.playScene(viewer, "crystal", placement);
+```
+
+- Import `ScenePlacement` from `pers.neige.engine.common.network`. Passing a target UUID as the second argument makes the position a world-axis offset. Set the final flag to follow body rotation. Velocity is followed by yaw, pitch and roll in degrees, then scale on three axes. The lifetime is 1 to 72000 ticks.
+- Models and particles work directly. Third-party world assets require `allow-placement: true` in the preset and a local factory. Both calls return `false` for clients without `scene-placement-v1`. Ordinary playback remains available.
+- With `per-target: true`, attachments of one preset are keyed by target UUID. Use `follow-yaw`, `show-in-first-person` and `render-range` (1 to 128 blocks) to control rotation and visibility. `linked-clip` with `commit-tick` can cancel a scene when an animation is interrupted early. Target and instance entries share a limit of 64.
+
 ## Asset formats and limits
 
 Place files under `plugins/NeigeEngine/resources/assets/neigeengine/` and reference `neigeengine:subdirectory/filename`. Run `neigeengine resources reload` to update the manifest. `neigeengine reload` reloads presets and actions, clears active instances and resends bindings. During development try `/neigeengine resources refresh` on the client.

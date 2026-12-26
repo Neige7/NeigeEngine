@@ -87,6 +87,31 @@ Drafts hold up to 512 points at integer ticks 0–71999. Finish recording and ke
 
 World changes, server switches, disconnects and configuration resends discard the in-memory draft. Save locally with `/neigeengine camera export intro_1` and [reload it](camera-drafts.md) with `/neigeengine camera load intro_1`. Drafts stay local. Scripted sequences can use `space: world` and `path`. Controls check the session version and require negotiated `CAMERA` support.
 
+## Path timing and hit feedback {#camera-timing}
+
+With the default `timing: ticks`, each [path node](effects.md) uses `tick`. Since 1.7.0, `timing: distance` divides the total duration by segment length and relative endpoint speeds. Adjacent positions must differ. Omit `tick` and optionally set `speed` from 0.15 to 6, default 1. Both modes accept a per-node `fov-offset` from -175 to 175 degrees.
+
+```yaml
+# A shot in cameras/travel.yml.
+travel:
+  # Play for four seconds.
+  duration-ticks: 80
+  # Allocate time by distance.
+  timing: distance
+  # Path nodes.
+  path:
+    # Starting X offset.
+    - x: 0
+      # Start slowly.
+      speed: 0.5
+    # Final X offset.
+    - x: 4
+      # Narrow the field of view.
+      fov-offset: -10
+```
+
+In `effect-extensions/` define `type: camera-impact` with `match-clip` for the local player's current animation. Set `window-ms` to 50–5000, `duration-ms` to 16–1000 and `pitch` and `roll` to at most 8 degrees in either direction. Each animation accepts one response in its window. Attach a separate `type: animation-hold` to a non-player target to hold its pose for 1–200 milliseconds.
+
 ## Integration checks
 
 Inspect `recording`, `points`, `last-tick`, `playing` and `elapsed` in `neige-effects.camera-editor`. During playback `neige-effects.camera` is `@recording`. When focusing, `focus` is `entity` or `world`, `focus-samples` increments in render callbacks and `target-x`, `target-y`, `target-z` report the frame target. Cross-check game camera position, yaw and pitch independently. Check vanilla view and player position after stopping.

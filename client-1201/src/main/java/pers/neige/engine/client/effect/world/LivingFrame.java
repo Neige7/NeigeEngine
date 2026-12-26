@@ -24,11 +24,15 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
         ResourceLocations.fromNamespaceAndPath("neigeengine", "seat"));
 
     record Hand(@NonNull LivingEntity owner, @NonNull ItemStack stack, @NonNull ItemDisplayContext display,
-                @NonNull Matrix4f transform) {}
+                @NonNull Matrix4f transform, @Nullable ModelView fitted, float time) {}
+
+    static @NonNull Hand fitted(@NonNull LivingEntity entity, @NonNull Matrix4f transform, @NonNull ModelView view, float time) {
+        return new Hand(entity, ItemStack.EMPTY, ItemDisplayContext.NONE, transform, view, time);
+    }
 
     static @NonNull Hand hand(@NonNull LivingEntity entity, @NonNull ItemStack stack, @NonNull ItemDisplayContext view,
                              @NonNull Matrix4f transform) {
-        return new Hand(entity, stack, view, transform);
+        return new Hand(entity, stack, view, transform, null, 0);
     }
 
     static int overlay(@NonNull LivingEntity entity, @NonNull LivingSnapshot state) {
@@ -77,7 +81,8 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
         stack.pushPose();
         try {
             stack.mulPoseMatrix(hand.transform);
-            Minecraft.getInstance().getItemRenderer().renderStatic(hand.owner, hand.stack, hand.display,
+            if (hand.fitted != null) hand.fitted.draw(stack, collector, hand.time, pose.light(), pose.overlay());
+            else Minecraft.getInstance().getItemRenderer().renderStatic(hand.owner, hand.stack, hand.display,
                 hand.display == ItemDisplayContext.THIRD_PERSON_LEFT_HAND, stack, collector,
                 hand.owner.level(), pose.light(), pose.overlay(), hand.owner.getId());
         } finally {

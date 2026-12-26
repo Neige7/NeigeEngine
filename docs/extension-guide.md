@@ -274,6 +274,22 @@ addConsumer("my-action", true, (context, content) -> {
 
 不要只在客户端添加一个可以触发业务的组件。任何会改变服务器状态的行为都必须经过服务端会话和动作校验。
 
+## 本地界面、媒体与方块扩展 {#client-surfaces}
+
+1.7.0 起，客户端附属可以在初始化时注册绘制逻辑。保留各次注册返回的 `AutoCloseable`，在附属退出时关闭。窗口实例的 `close` 另负责释放该次打开持有的资源。
+
+| 入口 | 用法 |
+| --- | --- |
+| `GuiSurface.register(id, factory)` | 按 GUI ID 建立界面。绘制和命中共用 `PixelGrid`、`PixelClip` 与 `PixelScroll` 的坐标。可组合 `SurfaceActor`、`SurfaceMask`、`SurfaceCaptions` 和 `AlphaTrack`。 |
+| `HudSurface.register(id, factory)` | 按 HUD ID 为每次打开创建实例。 |
+| `ContainerSurface.register(factory)` | 先检查原版容器类型，无法处理时返回 `null`。`GuiScreen.surfaceItem` 提供展示物品。实际背包交互仍经原版容器和服务端校验。 |
+| `ChatSurface.register(surface)` | 26.3 上注册一个聊天界面，按需接管输入绘制和消息展示。 |
+| `NeigeEngineMod.activateBoundButton(id)` | 从本地点击回调在客户端主线程按已同步的绑定 ID 触发一次按下和松开。 |
+
+用 `screen.surfaceGif(id, true)` 流式读取动画。GIF 按逻辑画布合成各帧位置和处置方式。`screen.surfaceVideo(id)` 使用视频时间戳播放，`surfaceMediaFrame(id)` 查询帧号。本地附属可用 `MediaManager.registerVideoDecoder(resource, decoder)` 给指定资源注册解码器。在输出首帧前返回 `false` 可交回内置解码器。播放时检查停止信号。要按视频时间限制移动，用 `CameraMovement` 传入成对的起点和持续毫秒数，打开时用单调纳秒时间调用 `start`，跳过时调用 `close`。
+
+26.3 上用 `SkullModels.replace(namespace, entries)` 更新指定命名空间的头颅模型。落地玩家头颅的档案属性 `neige_model` 指向已注册 ID。移除时提交空映射。
+
 ## 4. 新增客户端能力
 
 客户端能力应通过明确的 `CustomPacketPayload`、已有 envelope 或 `client-actions` 安全 API 扩展，而不是通过屏幕坐标、聊天文本或 Computer Use 作为唯一接口。客户端动作不得获得 Bukkit、Player 或服务端命令对象。

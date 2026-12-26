@@ -79,4 +79,14 @@ class KeyGesturesTest {
         assertEquals("ok", loaded.bind("double", null));
         assertEquals("m m", loaded.current("double"));
     }
+
+    @Test void lookingUpAnActionDoesNotAdvanceOrResetThePhysicalSequence(@TempDir @NonNull Path root) {
+        val keys = gestures(root);
+        assertEquals("single", keys.press('m', 0, 0).id());
+        assertNull(keys.button("unknown"));
+        assertEquals("fixed", keys.button("fixed").id());
+        assertNull(keys.press('m', 0, 1));
+        keys.release('m');
+        assertEquals("double", keys.press('m', 0, 2).id());
+    }
 }

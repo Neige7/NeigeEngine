@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.7.0](../../../../../server-plugin/src/main/resources/migrations/1.7.0.md)** adds [scene instances](effects.md#scene-placement), [camera timing](camera.md#camera-timing) and [client surfaces](extension-guide.md#client-surfaces). No manual migration is required. Upgrading from 1.6.0 prints a notice. Keep existing configuration and update the matching mod before using the new features. Check the [platform differences](compatibility-1201.md#extensions-170).
+
 **[1.6.0](../../../../../server-plugin/src/main/resources/migrations/1.6.0.md)** adds [layered costumes, bone colors and RGB masks](item-models.md#costume-layers) to 26.3 and 1.20.1. No manual migration is required. Upgrading from 1.5.0 only prints a notice. Keep the original four-slot actions and update the client to use the new syntax.
 
 To try step 3 of the upgrade guide on a test server, use the optional [Wing Atelier](gallery.md#wing-atelier). Check armor, both layers, colors and individual removal. The sample is a separate download.

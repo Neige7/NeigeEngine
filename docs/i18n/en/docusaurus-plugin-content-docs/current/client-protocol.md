@@ -2,6 +2,8 @@
 
 ## 1. Protocol model
 
+The 1.7.0 handshake adds the optional boolean `scene-placement-v1`, defaulting to false. Only connections advertising this feature receive `play-effect` or `stop-effect` with an `instance` UUID. Together with the preset ID it identifies a [single cast](effects.md#scene-placement), independently of existing capability masks and ordinary named effects.
+
 The server holds authoritative state. The client renders it and submits input for validation.
 
 ```text

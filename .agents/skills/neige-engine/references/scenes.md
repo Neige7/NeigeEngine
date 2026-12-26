@@ -4,6 +4,12 @@
 
 ## 选择子系统
 
+手持隐藏和可见模型按同一视角的配置顺序匹配，先查左右手专用视角，再查共用视角。用 `engine-model-rules` 验证后置隐藏规则不会覆盖已命中的模型。
+
+独立实例查[单次播放](../../../../docs/effects.md#scene-placement)、`common:common.network.ScenePlacement`、`server-plugin:effect.EffectManager#playScene`、`server-plugin:effect.EffectManager#stopScene` 和 `client-mod:client.effect.world.SceneBinding`。按预设、目标或实例区分键。用 `engine-motion` 验证单独停止和位移，用 1.6.0 原 Mod 核对旧端未接收新指令。
+
+镜头查 `client-mod:client.effect.camera.CameraPath`、`client-mod:client.effect.camera.CameraImpact` 和 `client-mod:client.effect.camera.CameraMovement`。检查距离计时与逐刻计时互斥、动作匹配和关闭释放。生物替换查 `client-mod:client.effect.world.PendingEntityModels`、`client-mod:client.effect.world.ActorGait`、`client-mod:client.effect.world.ClipLibrary#playback`，核对变速后采样时间连续增长。左右手查 `client-mod:client.effect.world.ItemModels` 与 `client-mod:client.effect.world.ViewData`。26.3 的头颅模型和辉光看 `client-mod:client.effect.block.SkullModels#replace`、`client-mod:client.effect.screen.EntityGlow`。用 `engine-model-animation` 检查实绘和辉光，注意[平台差异](../../../../docs/compatibility-1201.md#extensions-170)。
+
 基岩动作的[分段关键帧](../../../../docs/effects.md#bedrock-keyframes)查 `client-mod:client.effect.AnimationClip#track` 和 `client-mod:client.effect.AnimationClip#visible`。逐个验证到点前的 `pre`、到点的 `post`、出段插值和仅出现在入帧的查询。隐藏骨骼及子树时定位器仍要更新。对照 `client-mod:client.effect.world.BedrockEventLimits#accepts`、`client-mod:client.effect.world.WorldEffects#attach` 与 `client-mod:client.effect.world.ParticleAnchor#capture`，检查同一刻两次触发的独立位置、跟随、父实例销毁和声音共享额度。动画事件总数超过解析上限时容错加载应保留骨骼、跳过整组事件。
 
 粒子表达式和轨迹查 `client-mod:client.effect.particle.ParticleMath`、`client-mod:client.effect.particle.ParticlePath#sample`、`client-mod:client.effect.particle.ParticleGradient` 与 `client-mod:client.effect.particle.ParticleFacing`。通过 `client-mod:client.effect.particle.BedrockParticles#locator` 对照模型单位和 `locator-block-units`。两版分别核对单粒寿命、渐变与朝向。对同路径的两个预设，检查换包、单停和全停后 `client-mod:client.effect.particle.ParticleTexture` 的引用及像素计数。

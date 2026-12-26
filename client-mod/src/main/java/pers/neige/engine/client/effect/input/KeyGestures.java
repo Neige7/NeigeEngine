@@ -50,6 +50,12 @@ public final class KeyGestures {
         endings.values().forEach(list -> list.sort(order));
     }
 
+    /** UI buttons may reuse one configured action without touching the physical key history. */
+    public @Nullable Trigger button(@NonNull String id) {
+        for (var list : endings.values()) for (var trigger : list) if (trigger.id().equals(id)) return trigger;
+        return null;
+    }
+
     public @Nullable Trigger press(int key, int modifiers, long tick) {
         if (!watched.contains(key)) {
             size = 0;

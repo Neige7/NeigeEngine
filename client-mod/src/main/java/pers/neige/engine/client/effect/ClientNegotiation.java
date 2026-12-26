@@ -11,6 +11,7 @@ import pers.neige.engine.client.NeigeEngineMod;
 import pers.neige.engine.client.network.GuiActionPayload;
 import pers.neige.engine.common.nbt.NbtCodec;
 import pers.neige.engine.common.nbt.NbtCompound;
+import pers.neige.engine.common.network.ScenePlacement;
 import pers.neige.engine.common.network.ClientCapabilities;
 
 /** Only report after the requested pack has reached a terminal state on the client thread. */
@@ -42,7 +43,7 @@ final class ClientNegotiation {
         if (reportedPack == pack && reportedFailure == failed) return;
         resourceVersion = failed ? 0 : readVersion(mc);
         val version = ModList.get().getModContainerById(NeigeEngineMod.MOD_ID).orElseThrow().getModInfo().getVersion();
-        val report = new NbtCompound().putString("revision", revision).putInt("protocol", ClientCapabilities.PROTOCOL)
+        val report = new NbtCompound().putBoolean(ScenePlacement.FEATURE, true).putString("revision", revision).putInt("protocol", ClientCapabilities.PROTOCOL)
             .putString("client-version", version.toString()).putInt("resource-version", resourceVersion)
             .putInt("capabilities", ClientCapabilities.SUPPORTED).putInt("capabilities-extra", ClientCapabilities.SUPPORTED_EXTRA)
             .putBoolean("failed", failed || resourceVersion < 0)

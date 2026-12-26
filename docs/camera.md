@@ -87,6 +87,31 @@ play-shot:
 
 切换世界、切服、断线或服务端重新下发配置会清空内存中的草稿。需保留时先执行本地命令 `/neigeengine camera export intro_1`，下次用 `/neigeengine camera load intro_1` [重新载入](camera-drafts.md)。草稿不会回传服务器。固定剧情可用现有 `space: world` 和 `path` 预设。控制消息沿用当前会话版本校验，仅向协商了 CAMERA 能力的客户端发送。
 
+## 路径计时与命中反馈 {#camera-timing}
+
+默认 `timing: ticks` 按 [path 节点](effects.md)的 `tick` 播放。1.7.0 起，`timing: distance` 按各段长度和两端的相对速度分配总时长。相邻坐标必须不同，节点省略 `tick`，可设 `speed` 为 0.15 至 6，默认 1。两种模式都可在节点用 `fov-offset` 叠加角度，范围为 -175 至 175 度。
+
+```yaml
+# cameras/travel.yml 中的一段运镜。
+travel:
+  # 播放四秒。
+  duration-ticks: 80
+  # 按距离分配时间。
+  timing: distance
+  # 路径节点。
+  path:
+    # 起点的横向偏移。
+    - x: 0
+      # 起步慢一些。
+      speed: 0.5
+    # 终点的横向偏移。
+    - x: 4
+      # 收窄视场。
+      fov-offset: -10
+```
+
+在 `effect-extensions/` 可定义 `type: camera-impact`，以 `match-clip` 指定本地玩家的动作，`window-ms` 为 50 至 5000，`duration-ms` 为 16 至 1000，`pitch` 和 `roll` 分别限制在正负 8 度。每次动作只接受一次窗口内反馈。另用 `type: animation-hold` 挂载到非玩家目标，使姿态短暂停留 1 至 200 毫秒。
+
 ## 联调
 
 读取测试客户端 `neige-effects.camera-editor`。检查 `recording`、`points`、`last-tick`、`playing` 和 `elapsed`。回放期间 `neige-effects.camera` 为 `@recording`。聚焦时 `focus` 为 entity 或 world，`focus-samples` 在渲染回调中递增，`target-x`、`target-y`、`target-z` 为本帧目标位置。用游戏相机位置、偏航和俯仰独立核对实际朝向。停止后核对原版视角及角色位置。

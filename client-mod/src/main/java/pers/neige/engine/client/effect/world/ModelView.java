@@ -3,12 +3,12 @@ package pers.neige.engine.client.effect.world;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import java.util.function.Consumer;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.world.item.ItemStack;
@@ -22,31 +22,19 @@ import pers.neige.engine.client.effect.EffectAsset;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 /** A compiled display transform. Render submissions capture time and never reference the live stack. */
-final class ModelView implements SpecialModelRenderer<Float> {
+final class ModelView extends ViewData implements SpecialModelRenderer<Float> {
     static final @NonNull Vector3fc[] EXTENTS = {new Vector3f(), new Vector3f(1)};
-    final @NonNull String id;
-    final @NonNull String part;
-    final @NonNull EffectAsset asset;
-    final @NonNull String mask;
-    final int maskIndex;
     final @NonNull EquipmentFrame.Piece plain = new EquipmentFrame.Piece(this, java.util.Map.of(), null);
-    private final @Nullable AnimationClip clip;
-    private final @NonNull Matrix4f transform;
-    private volatile int frames, vertices;
+    private volatile int frames, vertices, glowFrames;
     private volatile float lastTime;
 
     ModelView(@NonNull String rule, @NonNull String name, @NonNull EffectAsset asset, @NonNull NbtCompound preset,
               @NonNull NbtCompound view) {
-        this.id = rule + "/" + name;
-        this.asset = asset;
-        mask = view.getString("dye-mask", "");
-        maskIndex = view.getInt("dye-texture", 0);
-        val placement = ItemPlacement.parse(name, view);
-        part = placement.part();
-        transform = placement.transform();
-        val animation = view.getString("clip", preset.getString("clip", ""));
-        clip = animation.isEmpty() ? null : asset.clip(animation);
-        if (!animation.isEmpty() && clip == null) throw new IllegalArgumentException("Missing view clip");
+        super(rule, name, asset, preset, view);
+    }
+
+    ModelView(@NonNull ViewData base, @NonNull AnimationClip selected) {
+        super(base, selected);
     }
 
     void install(@NonNull ItemStackRenderState state, float time) {
@@ -101,15 +89,28 @@ final class ModelView implements SpecialModelRenderer<Float> {
             lastTime = time;
             frames++;
         });
-        if (asset instanceof BedrockModel model && model.emissive()) {
-            collector.submitCustomGeometry(stack, model.emissionType(), (pose, out) ->
-                model.drawModel(new Matrix4f(pose.pose()).mul(transform), out, sample, true));
+        if (asset instanceof BedrockModel model && (glow != null || model.emissive())) {
+            val render = glow == null ? model.emissionType() : RenderTypes.entityTranslucentEmissive(glow);
+            collector.submitCustomGeometry(stack, render, (pose, out) -> {
+                val matrix = new Matrix4f(pose.pose()).mul(transform);
+                boolean gui = id.endsWith("/gui");
+                if (glow != null) {
+                    val sink = gui ? out : pers.neige.engine.client.effect.screen.EntityGlow.capture(glow, matrix, out);
+                    val full = new ModelPose(clip, sample.time(), null, Set.of(), "", java.util.Map.of(),
+                        0xF000F0, overlay, time, null, null);
+                    model.drawModel(matrix, sink, full, false, dyes);
+                } else if (gui) model.drawModel(matrix, out, sample, true, java.util.Map.of());
+                else model.drawModel(matrix, out, sample, true);
+                glowFrames++;
+            });
         }
     }
 
     @NonNull JsonObject state() {
         val state = new JsonObject();
         state.addProperty("frames", frames);
+        if (!locator.isEmpty()) state.addProperty("locator", locator);
+        state.addProperty("emissive-frames", glowFrames);
         state.addProperty("vertices", vertices);
         state.addProperty("time", lastTime);
         return state;

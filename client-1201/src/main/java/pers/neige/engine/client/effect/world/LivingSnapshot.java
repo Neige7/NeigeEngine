@@ -21,7 +21,8 @@ public final class LivingSnapshot {
 
     final boolean humanoid, isInvisible, isInvisibleToPlayer;
     final int lightCoords;
-    final float partialTick, bodyRot;
+    final float partialTick, ageInTicks;
+    float bodyRot;
     final double x, y, z;
     public @Nullable Component nameTag;
     @Nullable Component scoreText;
@@ -31,6 +32,7 @@ public final class LivingSnapshot {
 
     public LivingSnapshot(@NonNull LivingEntity entity, float partial, int light, boolean humanoid, boolean showName) {
         partialTick = partial;
+        ageInTicks = entity.tickCount + partial;
         lightCoords = light;
         this.humanoid = humanoid;
         val pos = entity.getPosition(partial);

@@ -24,13 +24,17 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
     static final @NonNull ContextKey<LivingFrame> MODEL = new ContextKey<>(Identifier.parse("neigeengine:living_model"));
     static final @NonNull ContextKey<Quaternionf> SEAT = new ContextKey<>(Identifier.parse("neigeengine:seat"));
 
-    record Hand(@NonNull ItemStackRenderState item, @NonNull Matrix4f transform) {}
+    record Hand(@Nullable ItemStackRenderState item, @NonNull Matrix4f transform, @Nullable ModelView fitted, float time) {}
+
+    static @NonNull Hand fitted(@NonNull LivingEntity entity, @NonNull Matrix4f transform, @NonNull ModelView view, float time) {
+        return new Hand(null, transform, view, time);
+    }
 
     static @Nullable Hand hand(@NonNull LivingEntity entity, @NonNull ItemStack stack, @NonNull ItemDisplayContext view,
                                @NonNull Matrix4f transform) {
         val item = new ItemStackRenderState();
         Minecraft.getInstance().getItemModelResolver().updateForLiving(item, stack, view, entity);
-        return item.isEmpty() ? null : new Hand(item, transform);
+        return item.isEmpty() ? null : new Hand(item, transform, null, 0);
     }
 
     static int overlay(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state) {
@@ -78,7 +82,8 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
         stack.pushPose();
         try {
             stack.mulPose(hand.transform);
-            hand.item.submit(stack, collector, pose.light(), pose.overlay(), outline);
+            if (hand.fitted != null) hand.fitted.draw(stack, collector, hand.time, pose.light(), pose.overlay());
+            else if (hand.item != null) hand.item.submit(stack, collector, pose.light(), pose.overlay(), outline);
         } finally {
             stack.popPose();
         }

@@ -37,6 +37,7 @@ import pers.neige.engine.client.effect.particle.BedrockParticles;
 import pers.neige.engine.client.effect.world.EffectFactories.Registration;
 import pers.neige.engine.client.entity.ClientEntityView;
 import pers.neige.engine.common.nbt.NbtCompound;
+import pers.neige.engine.common.network.ScenePlacement;
 import pers.neige.engine.common.network.BlockAnimationCommand;
 import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.BlockModelSnapshot;
@@ -75,7 +76,7 @@ public final class WorldEffects {
 
     private record Frame(@NonNull EffectAsset asset, @NonNull Vec3 anchor, float time,
                          @Nullable AnimationClip clip, @NonNull Metrics metrics, @Nullable Matrix4f locator,
-                         @Nullable ModelPose modelPose, @Nullable EffectAssets<Registration, EffectAsset>.Lease owner) {}
+                         @Nullable ModelPose modelPose, @Nullable EffectAssets<Registration, EffectAsset>.Lease owner, boolean placed) {}
 
     static class Instance {
         final @NonNull String id;
@@ -84,7 +85,9 @@ public final class WorldEffects {
         final @Nullable UUID target;
         final @NonNull Vec3 offset;
         final int duration;
-        final int blendTicks;
+        final int defaultBlendTicks;
+        float blendTicks, playbackRate = 1f;
+        final @Nullable ScenePlacement placement;
         @Nullable Map<String, BoneBlend.Pose> outgoing;
         final @NonNull NbtCompound preset;
         final @Nullable NbtCompound states;
@@ -98,12 +101,19 @@ public final class WorldEffects {
         @Nullable SceneSound sound;
         @NonNull Metrics metrics = new Metrics();
         @NonNull String clipName = "";
+        // Automatic states retain the complete selector (e.g. walk@1.5), not just the resolved clip.
+        @NonNull String requestedClip = "";
         @Nullable AnimationClip clip;
         Molang.@Nullable Query query;
         Molang.@Nullable Variables variables;
         private float previousFrame = Float.NaN, frameDuration;
         int age, clipStart, eventCount;
         boolean automatic;
+        final boolean scoped, followYaw, showFirstPerson;
+        final int renderRange;
+        float lastYaw;
+        boolean hiddenInView;
+        boolean linked;
 
         Instance(@NonNull String id, @Nullable EffectAsset asset, @NonNull NbtCompound preset,
                  @NonNull NbtCompound request, int duration, @NonNull String locator) {
@@ -112,21 +122,36 @@ public final class WorldEffects {
             this.preset = preset;
             this.locator = locator;
             if (asset == null && "sound".equals(preset.getString("type", ""))) sound = new SceneSound(preset);
-            this.duration = duration;
-            blendTicks = Math.clamp(preset.getInt("blend-ticks", 0), 0, 20);
+            placement = request.contains("instance") ? ScenePlacement.read(request) : null;
+            this.duration = placement == null ? duration : placement.ticks();
+            blendTicks = defaultBlendTicks = Math.clamp(preset.getInt("blend-ticks", 0), 0, 20);
             val player = Minecraft.getInstance().player;
             target = request.contains("target") ? UUID.fromString(request.getString("target", "")) : null;
+            scoped = placement != null || target != null && preset.getBoolean("per-target", false);
+            followYaw = target != null && asset instanceof BedrockModel && preset.getBoolean("follow-yaw", false);
+            showFirstPerson = preset.getBoolean("show-in-first-person", true);
+            renderRange = Math.clamp(preset.getInt("render-range", 128), 1, 128);
             fixed = request.contains("x");
             origin = fixed
                 ? new Vec3(request.getDouble("x", 0), request.getDouble("y", 0), request.getDouble("z", 0))
                 : player.getEyePosition().add(player.getLookAngle().scale(preset.getDouble("distance", 3)));
-            offset = new Vec3(preset.getDouble("offset-x", 0), preset.getDouble("offset-y", 0), preset.getDouble("offset-z", 0));
+            var shift = new Vec3(preset.getDouble("offset-x", 0), preset.getDouble("offset-y", 0), preset.getDouble("offset-z", 0));
+            offset = placement == null || target == null ? shift : shift.add(placement.x(), placement.y(), placement.z());
             states = target == null ? null : preset.getCompound("state-clips");
             actorStates = target != null && ActorStates.enabled(states, preset.getCompound("animation-layers"))
                 ? new ActorStates() : null;
             automatic = states != null;
-            animate(preset.getString("clip", ""));
+            if (!(this instanceof LivingModel)) animate(preset.getString("clip", ""));
             if (asset instanceof BedrockParticles particles) particles.retain();
+        }
+
+        float rotation(@Nullable Entity entity, float delta) {
+            if (placement != null) {
+                float base = (float) Math.toRadians(placement.yaw());
+                return placement.followBody() && entity instanceof LivingEntity living ? base + LivingModel.yaw(living, delta) : base;
+            }
+            return followYaw && !(this instanceof LivingModel) && entity instanceof LivingEntity living
+                ? LivingModel.yaw(living, delta) : 0f;
         }
 
         void close() {
@@ -145,6 +170,24 @@ public final class WorldEffects {
             children.clear();
         }
 
+        @NonNull Object binding() {
+            return placement == null ? SceneBinding.key(id, target, scoped) : new SceneBinding(id, placement.instance(), true);
+        }
+
+        @NonNull Vec3 travel(@NonNull Vec3 start, double ticks) {
+            return placement == null ? start : start.add(placement.vx() * ticks, placement.vy() * ticks, placement.vz() * ticks);
+        }
+
+        @Nullable Matrix4f orient(@Nullable Matrix4f local, float yaw, boolean root) {
+            if (placement == null) return root
+                ? yaw == 0 ? null : new Matrix4f().rotationY(yaw)
+                : SceneBinding.orient(local, yaw);
+            var pose = new Matrix4f().rotationY(yaw)
+                .rotateX((float) Math.toRadians(placement.pitch())).rotateZ((float) Math.toRadians(placement.roll()))
+                .scale((float) placement.sx(), (float) placement.sy(), (float) placement.sz());
+            return local == null ? pose : pose.mul(local);
+        }
+
         private boolean closeRetired() {
             if (owner == null || !owner.retired()) return false;
             close();
@@ -152,7 +195,7 @@ public final class WorldEffects {
         }
 
         float time(float delta) {
-            float seconds = (age - clipStart + delta) / 20f;
+            float seconds = (age - clipStart + delta) * playbackRate / 20f;
             return clip == null ? seconds : clip.time(seconds);
         }
 
@@ -240,21 +283,34 @@ public final class WorldEffects {
                 if (attack && states.contains("attack")) return states.getString("attack", idle);
                 if (living.isUsingItem() && states.contains("use")) return states.getString("use", idle);
             }
-            if (entity.isPassenger() && states.contains("ride")) return states.getString("ride", idle);
-            if (entity.isSwimming() && states.contains("swim")) return states.getString("swim", idle);
-            if (entity.isCrouching() && states.contains("sneak")) return states.getString("sneak", idle);
+            val heading = ActorGait.heading(entity.getX() - entity.xo, entity.getZ() - entity.zo, entity.getYRot());
+            val variant = ActorGait.special(states, heading, entity.isSprinting(), entity.isPassenger(),
+                entity.isSwimming(), entity instanceof LivingEntity actor && actor.isFallFlying(),
+                entity instanceof net.minecraft.world.entity.player.Player player && player.getAbilities().flying,
+                entity.isCrouching());
+            if (variant != null) return states.getString(variant, idle);
             if (actorStates != null) {
                 val name = actorStates.choose(states, states == this.states);
                 if (name != null) return name;
             }
             if (!entity.onGround() && states.contains("air")) return states.getString("air", idle);
-            if (entity.isSprinting() && states.contains("sprint")) return states.getString("sprint", idle);
-            double dx = entity.getX() - entity.xo, dz = entity.getZ() - entity.zo;
-            return dx * dx + dz * dz > 0.00001 ? states.getString("walk", idle) : idle;
+            return ActorGait.ground(states, heading, entity.isSprinting(), idle);
         }
 
         void animate(@NonNull String name) {
-            applyClip(name, resolveClip(name), captureBlend());
+            if (this instanceof LivingModel && asset instanceof BedrockModel model) {
+                val playback = model.library.playback(name);
+                val next = resolveClip(playback.name());
+                float ticks = model.library.blend(playback.name(), defaultBlendTicks);
+                val from = ticks > 0 && clip != null
+                    ? BoneBlend.capture(clip, time(0), blend(0), model.dynamic() ? modelPose(0).context() : null) : null;
+                applyClip(playback.name(), next, from);
+                blendTicks = ticks;
+                playbackRate = playback.rate();
+            } else {
+                applyClip(name, resolveClip(name), captureBlend());
+            }
+            requestedClip = name;
         }
 
         @Nullable AnimationClip resolveClip(@NonNull String name) {
@@ -275,6 +331,10 @@ public final class WorldEffects {
             clip = next;
             simulation = null;
             clipName = name;
+            if (this instanceof LivingModel actor) {
+                pers.neige.engine.client.effect.screen.EntityGlow.animation(actor.entityId, name);
+                pers.neige.engine.client.effect.camera.CameraImpact.animation(actor.entityId, name);
+            }
             clipStart = age;
             metrics = new Metrics();
         }
@@ -315,8 +375,15 @@ public final class WorldEffects {
         }
     }
 
-    // Scene presets, living entities and block instances are keyed by String, UUID and BlockPos respectively.
+    // Named scenes, scoped scenes, entity substitutions, and blocks use separate key types.
     private final @NonNull Map<Object, Instance> instances = new LinkedHashMap<>();
+    private final PendingEntityModels pendingModels = new PendingEntityModels();
+    private final PoseHold holds = new PoseHold();
+
+    public boolean hold(String id,UUID entity,int milliseconds) {
+        return holds.request(id,entity,milliseconds);
+    }
+    public JsonObject holdState() { return holds.describe(); }
     public final @NonNull ItemModels items = new ItemModels();
 
     public void loadWeaponAnimations(@Nullable NbtCompound animations) {
@@ -384,24 +451,42 @@ public final class WorldEffects {
     }
 
     public void loadEntityModels(@NonNull NbtCompound presets, @Nullable NbtCompound rules, @Nullable NbtCompound conditions) {
+        pendingModels.clear();
         catalog = presets;
         entityModels.load(rules, conditions);
     }
 
+    public boolean stop(@NonNull String id, @NonNull UUID instance) {
+        var removed = instances.remove(new SceneBinding(id, instance, true));
+        if (removed == null) return false;
+        removed.close();
+        return true;
+    }
+
     public void stop(@NonNull String id) {
+        holds.clear(id);
         if ("*".equals(id)) {
             blockModels.stop();
+            pendingModels.clear();
             instances.values().forEach(Instance::close);
             instances.clear();
         } else {
             val removed = instances.remove(id);
             if (removed != null) removed.close();
+            instances.entrySet().removeIf(entry -> {
+                if (!(entry.getKey() instanceof SceneBinding binding) || !binding.id().equals(id)) return false;
+                entry.getValue().close();
+                return true;
+            });
         }
     }
 
     public boolean animate(@NonNull String id, @NonNull String name) {
-        val instance = instances.get(id);
-        return animate(instance, name);
+        boolean found = animate(instances.get(id), name);
+        for (val key : List.copyOf(instances.keySet())) {
+            if (key instanceof SceneBinding binding && binding.id().equals(id)) found |= animate(instances.get(key), name);
+        }
+        return found;
     }
 
     private boolean animate(@Nullable Instance instance, @NonNull String name) {
@@ -576,13 +661,21 @@ public final class WorldEffects {
         val target = UUID.fromString(request.getString("target", ""));
         val parts = request.getString("command", "").trim().split("\\s+");
         if ("restore".equals(parts[0]) || "set".equals(parts[0])) {
+            pendingModels.cancel(target);
             val previous = instances.remove(target);
             if (previous != null) previous.close();
             if ("restore".equals(parts[0])) return true;
             val level = Minecraft.getInstance().level;
-            if (level == null || !(pers.neige.engine.client.platform.ClientAccess.entity(level, target) instanceof LivingEntity entity) || !entity.isAlive()) return false;
+            if (level == null || parts.length != 2) return false;
             val preset = presets.getCompound(parts[1]);
-            if (preset == null || !(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
+            if (preset == null || !"model".equals(preset.getString("type", ""))) return false;
+            val found = pers.neige.engine.client.platform.ClientAccess.entity(level, target);
+            if (found == null) {
+                if (presets != catalog) return false;
+                return pendingModels.waitFor(level, target, parts[1]);
+            }
+            if (!(found instanceof LivingEntity entity) || !entity.isAlive()) return false;
+            if (!(resolve(parts[1], preset) instanceof BedrockModel model)) return false;
             if (!makeRoom()) throw new IllegalStateException("Model limit");
             catalog = presets;
             val actor = new LivingModel(parts[1], model, preset, request, entity);
@@ -691,11 +784,13 @@ public final class WorldEffects {
         return error;
     }
 
-    public boolean hasLivingModels() { return !instances.isEmpty() || items.hasViews(); }
+    public boolean hasLivingModels() { return !instances.isEmpty() || items.hasViews() || holds.active(); }
 
     public void extractLiving(@NonNull LivingEntity entity, @NonNull net.minecraft.client.renderer.entity.state.LivingEntityRenderState state) {
         float delta = state.partialTick;
-        if (instances.get(entity.getUUID()) instanceof LivingModel actor) actor.extract(entity, state, delta);
+        val bound = instances.get(entity.getUUID());
+        holds.extract(entity, state, bound instanceof LivingModel model ? model : null);
+        if (bound instanceof LivingModel actor) actor.extract(entity, state, delta, items);
         EquipmentFrame.extract(items, entity, state);
         if (entity.getVehicle() instanceof LivingEntity mount && instances.get(mount.getUUID()) instanceof LivingModel actor) {
             actor.seat(mount, entity, state, delta);
@@ -723,10 +818,18 @@ public final class WorldEffects {
     public void play(@NonNull String id, @NonNull NbtCompound catalog, @NonNull NbtCompound request,
               int duration) throws IOException {
         if (shutdown) throw new IllegalStateException("Effect renderer stopped");
-        if (!instances.containsKey(id) && (instances.keySet().stream().filter(String.class::isInstance).count() >= 16
-            || !makeRoom())) throw new IllegalStateException("Instance limit");
-        this.catalog = catalog;
         val preset = catalog.getCompound(id);
+        var placed = request.contains("instance") ? ScenePlacement.read(request) : null;
+        boolean scoped = placed != null || preset.getBoolean("per-target", false);
+        if (placed != null && factories.get(preset.getString("type", "")) == null)
+            throw new IllegalArgumentException("Not a world asset");
+        Object key = placed == null ? SceneBinding.key(id, scoped && request.contains("target")
+            ? UUID.fromString(request.getString("target", "")) : null, scoped) : new SceneBinding(id, placed.instance(), true);
+        if (!instances.containsKey(key)) {
+            long count = instances.keySet().stream().filter(key.getClass()::isInstance).count();
+            if (count >= (scoped ? SceneBinding.LIMIT : 16) || !makeRoom()) throw new IllegalStateException("Instance limit");
+        }
+        this.catalog = catalog;
         val instance = switch (preset.getString("type", "")) {
             case "trail" -> new EntityTrail(id, preset, request, duration,
                 target -> instances.get(target) instanceof LivingModel actor ? actor : null);
@@ -735,7 +838,7 @@ public final class WorldEffects {
             default -> instance(id, preset, request, duration, "");
         };
         start(instance);
-        val previous = instances.put(id, instance);
+        val previous = instances.put(key, instance);
         if (previous != null) previous.close();
     }
 
@@ -752,7 +855,7 @@ public final class WorldEffects {
             advance(instance, -1);
         } catch (RuntimeException failure) {
             val key = instance instanceof BlockInstance block ? block.pos
-                : instance instanceof LivingModel ? instance.target : instance.id;
+                : instance instanceof LivingModel ? instance.target : instance.binding();
             instances.remove(key, instance);
             instance.close();
             throw failure;
@@ -819,6 +922,9 @@ public final class WorldEffects {
         }
         val clip = asset.clip(instance.clipName);
         if (clip == null && !instance.clipName.isEmpty()) throw new IllegalArgumentException("Missing clip");
+        if (clip != null && instance.playbackRate != 1f && !clip.cues().isEmpty()) {
+            throw new IllegalArgumentException("Cannot retime a replacement with events");
+        }
         for (val child : instance.children) {
             if (child.detached != null || child.locator.isEmpty()) continue;
             if (!(asset instanceof BedrockModel model) || clip == null) throw new IllegalArgumentException("Missing model");
@@ -853,7 +959,7 @@ public final class WorldEffects {
         }
         if (entity != null && value.automatic) {
             val name = value.stateClip(entity, attack);
-            if (!value.clipName.equals(name)) {
+            if (!value.requestedClip.equals(name)) {
                 value.animate(name);
                 previous = -1;
             }
@@ -906,7 +1012,9 @@ public final class WorldEffects {
                     child.close();
                     return;
                 }
-                detach(child, anchor(value, entity), transform);
+                double cueTick = value.clipStart + cue.micros() / 50000.0;
+                var at = value.travel(anchor(value, entity), Math.clamp(cueTick - value.age, -1, 0));
+                detach(child, at, value.orient(transform, value.rotation(entity, 0), false));
             } catch (RuntimeException failure) {
                 child.close();
                 throw failure;
@@ -940,7 +1048,7 @@ public final class WorldEffects {
     private static @NonNull Vec3 anchor(@NonNull Instance value, @Nullable Entity entity) {
         val offset = value instanceof LivingModel actor && entity instanceof LivingEntity living
             ? actor.rotatedOffset(living, 0) : value.offset;
-        return (entity == null ? value.origin : entity.position()).add(offset);
+        return value.travel((entity == null ? value.origin : entity.position()).add(offset), value.age);
     }
 
     private void follow(@NonNull Instance value, @Nullable Entity entity) {
@@ -967,8 +1075,23 @@ public final class WorldEffects {
     }
 
     public @NonNull String tick() {
+        holds.tick();
         retire();
         var error = selectBlocks();
+        if (pendingModels.size() > 0) {
+            val level = Minecraft.getInstance().level;
+            val bindError = new String[1];
+            pendingModels.tick(level, id -> level != null && pers.neige.engine.client.platform.ClientAccess.entity(level, id) != null,
+                (id, preset) -> {
+                    try {
+                        val data = new NbtCompound().putString("target", id.toString()).putString("command", "set " + preset);
+                        model(catalog, data);
+                    } catch (IOException | RuntimeException failure) {
+                        bindError[0] = "entity-model:" + preset + ":" + failure.getClass().getSimpleName();
+                    }
+                });
+            if (bindError[0] != null) error = bindError[0];
+        }
         val iterator = instances.values().iterator();
         while (iterator.hasNext()) {
             val value = iterator.next();
@@ -979,7 +1102,20 @@ public final class WorldEffects {
                     iterator.remove();
                     continue;
                 }
-                if (value.asset instanceof BedrockParticles && value.target != null) {
+                if ((value.asset instanceof BedrockParticles || value.scoped) && value.target != null && !(value instanceof LivingModel)) {
+                    if (value.scoped && value.asset instanceof BedrockModel) {
+                        var required = value.preset.getString("linked-clip", "");
+                        if (!required.isEmpty()) {
+                            var playing = instances.get(value.target) instanceof LivingModel source ? source.clipName : "";
+                            if (SceneBinding.interrupted(required, playing, value.age,
+                                    value.preset.getInt("commit-tick", 0), value.linked)) {
+                                value.close();
+                                iterator.remove();
+                                continue;
+                            }
+                            value.linked |= required.equals(playing);
+                        }
+                    }
                     val level = Minecraft.getInstance().level;
                     val entity = level == null ? null : pers.neige.engine.client.platform.ClientAccess.entity(level, value.target);
                     // A custom payload may precede the vanilla spawn packet.
@@ -1005,6 +1141,7 @@ public final class WorldEffects {
                         continue;
                     }
                 }
+                if (value instanceof LivingModel actor && holds.skip(actor)) continue;
                 if (++value.age < value.duration) {
                     if (value instanceof WorldMotion motion) {
                         if (motion.update()) continue;
@@ -1046,10 +1183,15 @@ public final class WorldEffects {
             if (value.asset == null) continue;
             var pos = value.origin;
             var offset = value.offset;
+            float yaw = value.lastYaw = value.rotation(null, delta);
             if (value.target != null) {
                 val entity = pers.neige.engine.client.platform.ClientAccess.entity(event.getLevel(), value.target);
                 if (entity == null) continue;
-                if (value.asset instanceof BedrockParticles && (!entity.isAlive() || entity.isInvisible() || entity.isSpectator())) continue;
+                if ((value.asset instanceof BedrockParticles || value.scoped) && (!entity.isAlive() || entity.isInvisible() || entity.isSpectator())) continue;
+                val mc = Minecraft.getInstance();
+                value.hiddenInView = SceneBinding.hidden(value.showFirstPerson, mc.options.getCameraType().isFirstPerson(), entity == mc.getCameraEntity());
+                if (value.hiddenInView) continue;
+                yaw = value.lastYaw = value.rotation(entity, delta);
                 if (value instanceof LivingModel && (!(entity instanceof LivingEntity living)
                     || !LivingModel.visible(living) || value.children.isEmpty())) continue;
                 pos = entity.getPosition(delta);
@@ -1059,27 +1201,28 @@ public final class WorldEffects {
                 }
             }
             if (value.target == null) value.snapshot(null, delta);
-            pos = pos.add(offset);
+            pos = value.travel(pos.add(offset), value.age + delta);
             // A masked block must keep a visual representation until the chunk unloads.
-            val visible = pos.distanceToSqr(event.getCamera().position()) <= 128 * 128
+            val visible = pos.distanceToSqr(event.getCamera().position()) <= value.renderRange * value.renderRange
                 || value instanceof BlockInstance block && block.mask != null;
             if (visible && !(value instanceof LivingModel)) {
-                frames.add(frame(value, event, delta, pos, null, collisionBudget));
+                frames.add(frame(value, event, delta, pos, value.orient(null, yaw, true), collisionBudget));
             }
             for (val child : value.children) {
                 if (child.asset == null) continue;
                 val spawn = child.detached;
                 if (spawn != null) {
                     val fixed = new Vec3(spawn.x(), spawn.y(), spawn.z());
-                    if (fixed.distanceToSqr(event.getCamera().position()) <= 128 * 128) {
+                    if (fixed.distanceToSqr(event.getCamera().position()) <= value.renderRange * value.renderRange) {
                         frames.add(frame(child, event, delta, fixed, spawn.orientation(), collisionBudget));
                     }
                     continue;
                 }
                 if (!visible) continue;
                 child.snapshot(null, delta);
-                val transform = value.transform(child.locator, delta);
-                if (transform == null && !child.locator.isEmpty()) continue;
+                val local = value.transform(child.locator, delta);
+                if (local == null && !child.locator.isEmpty()) continue;
+                val transform = value.orient(local, yaw, false);
                 frames.add(frame(child, event, delta, located(pos, transform).add(child.offset), transform, collisionBudget));
             }
         }
@@ -1094,7 +1237,7 @@ public final class WorldEffects {
         val time = instance.time(delta);
         if (asset instanceof BedrockParticles particles) {
             if (locator != null && !instance.locator.isEmpty()) locator = particles.locator(locator);
-            if (instance.target != null && particles.rotate()) {
+            if (instance.placement == null && instance.target != null && particles.rotate()) {
                 val entity = pers.neige.engine.client.platform.ClientAccess.entity(event.getLevel(), instance.target);
                 if (entity != null) locator = new Matrix4f().rotateY((float) Math.toRadians(-entity.getYRot()));
             }
@@ -1104,7 +1247,8 @@ public final class WorldEffects {
             }
         }
         return new Frame(asset, pos, time, instance.clip, instance.metrics, locator,
-            asset instanceof BedrockModel ? instance.modelPose(delta) : null, instance.owner);
+            asset instanceof BedrockModel ? instance.modelPose(delta) : null, instance.owner,
+            instance.placement != null && !(instance.asset instanceof BedrockParticles));
     }
 
     // The render thread consumes only the extracted frame, never the live world or instance map.
@@ -1124,6 +1268,7 @@ public final class WorldEffects {
                 frame.metrics.submitted++;
                 val relative = frame.anchor.subtract(camera.pos);
                 stack.translate(relative.x, relative.y, relative.z);
+                if ((asset instanceof BedrockModel || frame.placed) && frame.locator != null) stack.mulPose(frame.locator);
                 int index = asset instanceof WorldSprite sprite ? sprite.frame(frame.time) : 0;
                 val type = asset instanceof WorldSprite sprite ? sprite.renderType(index) : asset.renderType();
                 event.getSubmitNodeCollector().submitCustomGeometry(stack, type, (pose, out) -> {
@@ -1203,9 +1348,13 @@ public final class WorldEffects {
         for (val value : instances.values()) {
             val item = describe(value);
             item.addProperty("clip", value.clipName);
+            item.addProperty("playback-rate", value.playbackRate);
+            item.addProperty("transition-ticks", value.blendTicks);
             item.addProperty("anchor", value.target != null ? "entity" : value.fixed ? "position" : "view");
             item.addProperty("submitted", value.metrics.submitted);
             item.addProperty("sample-time", value.metrics.time);
+            if(value instanceof LivingModel actor && actor.heldPartial>=0)
+                item.addProperty("held-partial",actor.heldPartial);
             item.addProperty("events", value.eventCount);
             val attached = new com.google.gson.JsonArray();
             for (val child : value.children) attached.add(describe(child));
@@ -1220,6 +1369,13 @@ public final class WorldEffects {
                 item.addProperty("replace", block.mask != null);
                 item.addProperty("clip-start", block.clipStart);
                 result.add("block:" + block.pos.toShortString(), item);
+            } else if (value.scoped) {
+                if (value.target != null) item.addProperty("target", value.target.toString());
+                if (value.placement != null) item.addProperty("instance", value.placement.instance().toString());
+                item.addProperty("body-yaw-radians", value.lastYaw);
+                item.addProperty("hidden-first-person", value.hiddenInView);
+                item.addProperty("render-range", value.renderRange);
+                result.add(((SceneBinding) value.binding()).stateKey(), item);
             } else result.add(value.id, item);
         }
         return result;

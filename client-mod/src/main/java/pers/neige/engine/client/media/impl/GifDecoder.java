@@ -50,13 +50,31 @@ public final class GifDecoder {
     }
 
     public static @NonNull List<MediaFrame> decodeFrames(@NonNull InputStream input, boolean world) throws IOException {
+        val frames = new ArrayList<MediaFrame>();
+        decodeEach(input, world, (index, frame) -> { frames.add(frame); return true; });
+        return List.copyOf(frames);
+    }
+
+    /** A caller may apply backpressure or stop at any complete frame. */
+    @FunctionalInterface public interface Sink {
+        boolean emit(int index, @NonNull MediaFrame frame) throws IOException;
+    }
+
+    public static void decodeEach(@NonNull InputStream input, boolean world, @NonNull Sink sink) throws IOException {
         try (ImageInputStream stream = ImageIO.createImageInputStream(input)) {
             if (stream == null) throw new IOException("Could not create GIF input stream");
             ImageReader reader = ImageIO.getImageReadersByFormatName("gif").next();
             try {
                 reader.setInput(stream, false, false);
-                int canvasWidth = reader.getWidth(0);
-                int canvasHeight = reader.getHeight(0);
+                // A GIF may store even its first image as an offset patch of the logical screen.
+                // Validate the actual canvas before allocation and before computing the world budget.
+                IIOMetadata info = reader.getStreamMetadata();
+                Node descriptor = info == null ? null
+                        : child(info.getAsTree("javax_imageio_gif_stream_1.0"), "LogicalScreenDescriptor");
+                int canvasWidth = descriptor == null ? reader.getWidth(0)
+                        : integer(attribute(descriptor, "logicalScreenWidth"), -1);
+                int canvasHeight = descriptor == null ? reader.getHeight(0)
+                        : integer(attribute(descriptor, "logicalScreenHeight"), -1);
                 validateDimensions(canvasWidth, canvasHeight);
                 int frameCount = reader.getNumImages(true);
                 if (frameCount < 1 || frameCount > MAX_FRAMES) {
@@ -68,7 +86,6 @@ public final class GifDecoder {
                 }
 
                 val canvas = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
-                val frames = new ArrayList<MediaFrame>(frameCount);
                 String previousDisposal = "none";
                 Rectangle previousBounds = null;
                 BufferedImage restoreCanvas = null;
@@ -80,12 +97,11 @@ public final class GifDecoder {
                     val metadata = metadata(reader.getImageMetadata(index), source, canvasWidth, canvasHeight);
                     restoreCanvas = "restoreToPrevious".equals(metadata.disposal) ? copy(canvas) : null;
                     draw(canvas, source, metadata.left, metadata.top);
-                    frames.add(new MediaFrame(canvasWidth, canvasHeight, canvas.getRGB(
-                        0, 0, canvasWidth, canvasHeight, null, 0, canvasWidth), metadata.delayNanos));
+                    if (!sink.emit(index, new MediaFrame(canvasWidth, canvasHeight, canvas.getRGB(
+                        0, 0, canvasWidth, canvasHeight, null, 0, canvasWidth), metadata.delayNanos))) return;
                     previousDisposal = metadata.disposal;
                     previousBounds = metadata.bounds;
                 }
-                return List.copyOf(frames);
             } finally {
                 reader.dispose();
             }

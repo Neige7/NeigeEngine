@@ -1,5 +1,11 @@
 # 界面、渲染与槽位
 
+## 客户端附属界面
+
+从[本地扩展](../../../../docs/extension-guide.md#client-surfaces)选择入口。普通界面看 `client-mod:client.gui.GuiSurface#register`，HUD 看 `client-mod:client.gui.overlay.HudSurface#register`，容器看 `client-mod:client.gui.ContainerSurface#register`。聊天接管 `client-mod:client.gui.ChatSurface#register` 仅在 26.3 可用。分别检查返回空值的回退、坐标与输入、关闭后重开和原工厂重新注册。旧句柄再次关闭不能注销新实例。
+
+媒体查 `client-mod:client.gui.GuiScreen#surfaceGif`、`client-mod:client.media.MediaManager#registerVideoDecoder`。核对 GIF 的局部帧和回退、视频乱序时间戳、关闭中断和纹理释放。用 `client-mod:client.NeigeEngineMod#activateBoundButton` 验证本地按钮触发已绑定动作，避免把服务端字符串当成本地指令执行。
+
 ## 一次打开
 
 1. 先读[第一个菜单](../../../../docs/first-menu.md)和[组件参考](../../../../docs/gui-schema.md)，核对 `gui/` 和 `component-templates/`。模板参数的展开看 `server-plugin:data.ComponentTemplates#resolve`。定义读取看 `server-plugin:data.GuiDefinition#loadSection`、`server-plugin:data.GuiDefinition#loadComponents`。检查模板循环、重复 ID、加载顺序与嵌套 ID。

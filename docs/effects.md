@@ -197,6 +197,21 @@ change-animation:
 
 `effect` 必须引用同类型的公开预设，省略 `locator` 使用模型锚点。事件由客户端按游戏刻处理，时间零在播放和每次循环开始时执行。跨过多个时间点会依次补发，渲染多帧不会重复触发。声音位置每刻更新，粒子默认随定位器移动和转向。在粒子事件中设置 `"bind_to_actor": false` 可让发射器保持触发时的世界位置和朝向，例如落地扬尘。省略定位器时使用当时的模型锚点。发射器仍受父实例管理，切换主动作或停止父实例时清理，声音不受此字段影响。带事件的动作长度在 0.05 到 3600 秒之间，默认最多 128 个事件。事件只控制本地表现，伤害和物品操作仍由服务端裁定。
 
+## 同一预设同时播放多次 {#scene-placement}
+
+1.7.0 起可在玩家所属线程调用 `EffectManager.playScene`。下面让一个晶体在世界坐标处出现，沿 X 轴每刻移动 0.02 格，最多持续 100 刻。再次播放时换一个 UUID。需要提前撤下时，在后续任务中调用 `effects.stopScene(viewer, "crystal", instance)`。
+
+```java
+UUID instance = UUID.randomUUID();
+ScenePlacement placement = new ScenePlacement(instance, null,
+    x, y, z, 0.02, 0, 0, 0, 0, 0, 1, 1, 1, 100, false);
+boolean sent = effects.playScene(viewer, "crystal", placement);
+```
+
+- `ScenePlacement` 位于 `pers.neige.engine.common.network`。第二个参数为目标 UUID 时，位置变为沿世界轴的相对偏移，末尾的 `true` 让朝向跟随身体。速度后依次为偏航、俯仰、翻滚角度和三轴缩放。寿命范围为 1 至 72000 刻。
+- 模型、粒子可直接使用。第三方世界资源需在预设中声明 `allow-placement: true` 并在本地注册工厂。旧端没有 `scene-placement-v1` 时两项调用均返回 `false`。普通播放继续使用原接口。
+- 用 `per-target: true` 按目标 UUID 区分同名挂载。可用 `follow-yaw`、`show-in-first-person` 和 `render-range`（1 至 128 格）控制朝向、第一人称可见性和范围。`linked-clip` 与 `commit-tick` 可在动作提前中断时撤销场景。按目标和按实例播放合计最多 64 份。
+
 ## 资源格式与边界
 
 将资源放在 `plugins/NeigeEngine/resources/assets/neigeengine/` 下，使用 `neigeengine:子目录/文件名` 引用。执行 `neigeengine resources reload` 更新资源清单。使用 `neigeengine reload` 重载预设和动作会清空活跃实例并重新下发绑定。开发期可使用客户端 `/neigeengine resources refresh` 验证资源重载。

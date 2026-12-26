@@ -82,7 +82,7 @@ final class CameraTrack {
             .interpolate(new CameraPath.Pose(pos.x, pos.y, pos.z,
                 point.yaw() + (path.relative ? camera.yRot() : 0),
                 Math.clamp(point.pitch() + (path.relative ? camera.xRot() : 0), -90, 90),
-                point.roll(), point.fovScale()), weight(t));
+                point.roll(), point.fovScale(), point.fovOffset()), weight(t));
         lastRoll = result.roll();
         angleSamples++;
         return result;
@@ -108,8 +108,8 @@ final class CameraTrack {
 
     void fov(@NonNull ViewportEvent.ComputeFov event) {
         double time = age + event.getPartialTick();
-        float scale = 1 + ((path == null ? fov : path.sample(time).fovScale()) - 1) * weight(time);
-        event.setFOV(Math.clamp(event.getFOV() * scale, 1f, 175f));
+        if (path != null) event.setFOV((float) path.sample(time).fieldOfView(event.getFOV(), weight(time)));
+        else event.setFOV(Math.clamp(event.getFOV() * (1 + (fov - 1) * weight(time)), 1f, 175f));
         lastFov = (float) event.getFOV();
         fovSamples++;
     }

@@ -17,6 +17,12 @@ Choose one backend plugin and one mod for the same Minecraft version from [GitHu
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
 
+## Extensions in 1.7.0 {#extensions-170}
+
+Both versions support [scene instances](effects.md#scene-placement), [variable animation speed](living-models.md#clip-library), [camera timing](camera.md#camera-timing), separate hand views and local GUI, HUD and container surfaces. Compile extensions against the client types of each platform.
+
+Chat replacement, player head block models and glow post-processing are exclusive to 26.3. Forge keeps vanilla chat and heads, renders emissive textures and reports `entity-glow.supported` as `false`. On Forge, held poses apply only to replacement models.
+
 ## Support on 1.20.1
 
 Both 1.4.0 clients share [Bedrock keyframes](effects.md#bedrock-keyframes), visibility, particle events and [particle expressions](particles.md). Test attached and detached particles on the same locator. Check textures after a pack reload and confirm both kinds disappear when their parent stops. Update the clients to see these changes.

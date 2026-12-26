@@ -1,5 +1,7 @@
 package pers.neige.engine.client.media;
 
+import pers.neige.engine.client.internal.Registration;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +26,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jcodec.api.FrameGrab;
-import org.jcodec.api.PictureWithMetadata;
 import org.jcodec.common.io.FileChannelWrapper;
 import org.jcodec.common.io.NIOUtils;
 import lombok.Getter;
@@ -38,6 +39,23 @@ import pers.neige.engine.client.media.impl.Mp4Decoder;
 /** Owns asynchronous media decoders and their render-thread-owned dynamic textures for one GUI. */
 @Getter
 public final class MediaManager implements AutoCloseable {
+    /** Opt-in, local registration for a specific packaged video. A resource pack
+     * cannot select executable code, a command or a decoder by name. */
+    @FunctionalInterface
+    public interface VideoDecoder {
+        boolean play(Path localCopy, java.util.function.BooleanSupplier stopped, FrameConsumer frames)
+            throws IOException, InterruptedException;
+    }
+    @FunctionalInterface
+    public interface FrameConsumer {
+        void put(MediaFrame frame) throws InterruptedException;
+    }
+    private static final Map<Identifier, VideoDecoder> VIDEO_DECODERS = new java.util.concurrent.ConcurrentHashMap<>();
+    public static @NonNull AutoCloseable registerVideoDecoder(@NonNull Identifier resource, @NonNull VideoDecoder decoder) {
+        if (VIDEO_DECODERS.putIfAbsent(resource, decoder) != null) throw new IllegalStateException("Duplicate decoder: " + resource);
+        return new Registration(() -> VIDEO_DECODERS.remove(resource, decoder));
+    }
+
     private static final @NonNull AtomicLong IDS = new AtomicLong();
     private static final @NonNull ExecutorService DECODERS =
         Executors.newCachedThreadPool(new MediaThreadFactory());
@@ -97,6 +115,7 @@ public final class MediaManager implements AutoCloseable {
                                     @NonNull String signature, boolean loop, boolean autoplay) {
         return switch (type) {
             case "gif", "animated-gif", "world-gif" -> new GifPlayer(resource, signature, loop, autoplay, type.equals("world-gif"));
+            case "stream-gif" -> new StreamingGifPlayer(resource, signature, loop, autoplay);
             case "video", "mp4" -> new Mp4Player(resource, signature, loop, autoplay);
             default -> null;
         };
@@ -249,6 +268,60 @@ public final class MediaManager implements AutoCloseable {
         }
     }
 
+    /** Keeps a bounded number of decoded frames alive for long GUI tutorials. */
+    private final class StreamingGifPlayer extends Player {
+        private record Item(int index, MediaFrame value) {}
+        private final BlockingQueue<Item> frames = new ArrayBlockingQueue<>(2);
+        private final Future<?> task;
+        private long nextAt;
+        private MediaFrame current;
+
+        private StreamingGifPlayer(Identifier resource, String signature, boolean loop, boolean autoplay) {
+            super(resource, signature);
+            task = DECODERS.submit(() -> {
+                try {
+                    Resource file = resources.getResource(resource)
+                            .orElseThrow(() -> new IOException("GIF resource not found: " + resource));
+                    do {
+                        try (InputStream input = file.open()) {
+                            GifDecoder.decodeEach(input, false, (index, frame) -> {
+                                if (closed || Thread.currentThread().isInterrupted()) return false;
+                                try {
+                                    frames.put(new Item(index, frame));
+                                    return autoplay;
+                                } catch (InterruptedException stop) {
+                                    Thread.currentThread().interrupt();
+                                    return false;
+                                }
+                            });
+                        }
+                    } while (autoplay && loop && !closed && !Thread.currentThread().isInterrupted());
+                } catch (Throwable error) {
+                    if (!closed) fail(error);
+                }
+            });
+        }
+
+        @Override protected @Nullable MediaFrame currentFrame(long now) {
+            // Poll only, with a bounded catch-up after pausing or changing window size.
+            for (int left = 3; left > 0 && (current == null || now >= nextAt); left--) {
+                Item next = frames.poll();
+                if (next == null) break;
+                if (current == null) nextAt = now;
+                frameIndex = next.index;
+                current = next.value;
+                nextAt += current.durationNanos();
+            }
+            return current;
+        }
+
+        @Override protected void stop() {
+            task.cancel(true);
+            frames.clear();
+            current = null;
+        }
+    }
+
     private final class Mp4Player extends Player {
         private static final int QUEUE_SIZE = 4;
         private final boolean loop;
@@ -274,15 +347,23 @@ public final class MediaManager implements AutoCloseable {
                 try (InputStream input = media.open()) {
                     Files.copy(input, temporary, StandardCopyOption.REPLACE_EXISTING);
                 }
+                VideoDecoder provider = VIDEO_DECODERS.get(resource);
                 do {
-                    try (FileChannelWrapper channel = NIOUtils.readableChannel(temporary.toFile())) {
-                        FrameGrab grab = FrameGrab.createFrameGrab(channel);
-                        while (!closed) {
-                            PictureWithMetadata decoded = grab.getNativeFrameWithMetadata();
-                            if (decoded == null) break;
-                            queue.put(new QueueItem(Mp4Decoder.toFrame(decoded), false));
+                    if (closed) break;
+                    boolean[] emitted = {false};
+                    FrameConsumer frames = frame -> {
+                        queue.put(new QueueItem(frame, false));
+                        emitted[0] = true;
+                    };
+                    boolean handled = provider != null && provider.play(temporary, () -> closed, frames);
+                    if (!handled && emitted[0]) throw new IOException("Video decoder declined after emitting frames");
+                    if (!handled && !closed) {
+                        try (FileChannelWrapper channel = NIOUtils.readableChannel(temporary.toFile())) {
+                            FrameGrab grab = FrameGrab.createFrameGrab(channel);
+                            Mp4Decoder.play(grab, () -> closed, (pts, frame) -> frames.put(frame));
                         }
                     }
+                    if (!closed && !emitted[0]) throw new IOException("Video decoder emitted no frames");
                     if (loop && !closed) queue.put(new QueueItem(null, true));
                 } while (loop && !closed);
             } catch (InterruptedException interrupted) {

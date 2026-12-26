@@ -4,6 +4,10 @@ package pers.neige.engine.client.platform;
 public final class Numbers {
     private Numbers() {}
 
+    public static int ceilDiv(int value, int divisor) {
+        return (int) -Math.floorDiv(-(long) value, divisor);
+    }
+
     public static int abgr(int argb) {
         return (argb & 0xff00ff00) | ((argb >> 16) & 255) | ((argb & 255) << 16);
     }

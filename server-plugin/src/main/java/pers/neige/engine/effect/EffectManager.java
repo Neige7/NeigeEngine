@@ -35,6 +35,7 @@ import pers.neige.engine.effect.weapon.WeaponListener;
 import pers.neige.engine.effect.weapon.WeaponRules;
 import pers.neige.engine.NeigeEnginePlugin;
 import pers.neige.engine.common.nbt.NbtCompound;
+import pers.neige.engine.common.network.ScenePlacement;
 import pers.neige.engine.common.network.BlockAnimationCommand;
 import pers.neige.engine.common.network.BlockModelCommand;
 import pers.neige.engine.common.network.CameraCommand;
@@ -74,6 +75,7 @@ public final class EffectManager {
         private final @NonNull Catalog catalog;
         private final @NonNull String manifest;
         private final @NonNull String revision = UUID.randomUUID().toString();
+        private boolean scenePlacement;
         private int extraCapabilities;
         private boolean navigationStyles;
         private final @NonNull KeyState keys = new KeyState();
@@ -416,6 +418,7 @@ public final class EffectManager {
         }
         // Publish this session's immutable extension bits through the volatile ready link.
         val extra = link.readExtra(data);
+        session.scenePlacement = link.ready() && data.getBoolean(ScenePlacement.FEATURE, false);
         session.extraCapabilities = extra;
         session.link = link;
         plugin.recordEvent("client-link:" + player.getName() + ":" + link.status());
@@ -752,6 +755,27 @@ public final class EffectManager {
         return true;
     }
 
+    /** One independent cast per instance ID. Never fall back to replacing a named effect on older clients. */
+    public boolean playScene(@NonNull Player viewer, @NonNull String id, @NonNull ScenePlacement placement) {
+        return control(viewer, "play-effect", id, placement.data());
+    }
+
+    public boolean stopScene(@NonNull Player viewer, @NonNull String id, @NonNull UUID instance) {
+        return control(viewer, "stop-effect", id,
+            new NbtCompound().putString("instance", instance.toString()));
+    }
+
+    private static boolean sceneAllowed(@NonNull Session session, @NonNull String id) {
+        if (!session.scenePlacement || id.isBlank() || id.indexOf(' ') >= 0 || "*".equals(id)) return false;
+        val preset = session.catalog.effects.getCompound(id);
+        return preset != null && switch (preset.getString("type", "")) {
+            case "model", "particle" -> true;
+            case "camera", "sound", "trail", "shockwave", "gif", "screen", "environment",
+                 "camera-impact", "animation-hold", "entity-glow" -> false;
+            default -> preset.getBoolean("allow-placement", false);
+        };
+    }
+
     public boolean play(@NonNull Player viewer, @NonNull String id) {
         return control(viewer, "play-effect", id, new NbtCompound());
     }
@@ -914,6 +938,7 @@ public final class EffectManager {
     private boolean control(@NonNull Player viewer, @NonNull String kind, @NonNull String content, @NonNull NbtCompound data) {
         val session = sessions.get(viewer.getUniqueId());
         if (session == null || session.player != viewer || session.catalog != catalog || !session.link.ready()) return false;
+        if (data.contains("instance") && !sceneAllowed(session, content)) return false;
         val split = content.trim().split(" ", 2);
         val id = split[0];
         if (!session.catalog.effects.contains(id) && !("stop-effect".equals(kind) && "*".equals(id))) return false;
@@ -930,7 +955,10 @@ public final class EffectManager {
                 rule -> rule.allows(viewer, actions))) return false;
         }
         if ("play-effect".equals(kind)) {
-            switch (session.catalog.effects.getCompound(id).getString("type", "")) {
+            val preset = session.catalog.effects.getCompound(id);
+            if (preset.getBoolean("per-target", false) && !data.contains("instance")
+                && (!session.scenePlacement || !data.contains("target"))) return false;
+            switch (preset.getString("type", "")) {
                 case "trail", "shockwave" -> { if (!session.link.supports(ClientCapabilities.WORLD_MOTION)) return false; }
             }
         }

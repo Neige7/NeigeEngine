@@ -89,6 +89,21 @@ animation-layers:
 
 层切换中再次打断会保留当时的姿态。移除没有自动控制的层后立即恢复父层。基础动作与分支动作各自触发资源中的事件，同一特效只应放在一个动作时间轴内。模型预设中的新字段会被旧 Mod 忽略。
 
+## 自动动作与动画库 {#clip-library}
+
+1.7.0 起，`state-clips` 可以把后退、左移和右移分别映射为 `walk-back`、`walk-left`、`walk-right`。先设置基础状态 `ride`、`swim`、`fly` 或 `sneak`，再按需加 `-walk`。骑乘、飞行和潜行还可加 `-sprint`。滑翔使用 `glide`，潜行后退使用 `sneak-back`。保留 `idle` 与 `walk` 作为回退。
+
+在模型的动画 JSON 顶层加入以下两个字段。这里的 `spin` 指向单个基岩动作对象，文件中直接写 `animation_length`、`bones` 等字段，不再包一层 `animations`。引用名称不能与内嵌动作重复。
+
+```json
+{
+  "variable-playback": true,
+  "clip-resources": {"spin": "demo:animations/spin.json"}
+}
+```
+
+现在可在生物主动作中使用 `idle: spin@1.5`。完整同名动作优先，倍率须大于 0 且不超过 16。包含声音或粒子事件的动作只允许原速。单个动作中的 `smooth_time` 以毫秒指定切换过渡，最多 20 刻。外观指令先于实体到达时，客户端最多暂存 64 个 UUID，每个保留最新一次替换，等待最多 40 刻。
+
 ## 模型配置
 
 可用[基岩数值型几何和动作](effects.md)或 [Blockbench 自由模型](effects.md#blockbench)。自由模型里的组名就是骨骼名，手持物和乘客使用定位器名称。出生点以脚底为原点，朝向随身体旋转。按需在 model 预设上添加下列字段。

@@ -19,6 +19,12 @@ public abstract class ForgeScreen extends Screen {
     // GLFW sends supplementary characters as two consecutive UTF-16 units on 1.20.
     // Apply selection and the length limit once, never commit a lone half of a pair.
     @Override public final boolean charTyped(char value, int modifiers) {
+        return charTyped(new CharacterEvent(value, modifiers));
+    }
+
+    public boolean charTyped(@NonNull CharacterEvent event) {
+        char value = (char) event.codepoint();
+        int modifiers = event.modifiers();
         var input = getFocused();
         var pending = pendingInput;
         pendingInput = null;
@@ -44,6 +50,10 @@ public abstract class ForgeScreen extends Screen {
 
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int x, int y, float partial) {
         super.render(graphics.getGraphics(), x, y, partial);
+    }
+
+    public void extractBackground(@NonNull GuiGraphicsExtractor graphics, int x, int y, float partial) {
+        renderBackground(graphics.getGraphics());
     }
 
     public final void init(int width, int height) { super.init(Minecraft.getInstance(), width, height); }

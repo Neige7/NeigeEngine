@@ -17,30 +17,18 @@ import pers.neige.engine.client.effect.EffectAsset;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 /** A compiled display transform. The 1.20.1 item renderer supplies a centered pose at method entry. */
-final class ModelView {
-    final @NonNull String id;
-    final @NonNull String part;
-    final @NonNull EffectAsset asset;
-    final @NonNull String mask;
-    final int maskIndex;
+final class ModelView extends ViewData {
     final @NonNull EquipmentFrame.Piece plain = new EquipmentFrame.Piece(this, java.util.Map.of(), null);
-    private final @Nullable AnimationClip clip;
-    private final @NonNull Matrix4f transform;
-    private volatile int frames, vertices;
+    private volatile int frames, vertices, glowFrames;
     private volatile float lastTime;
 
     ModelView(@NonNull String rule, @NonNull String name, @NonNull EffectAsset asset, @NonNull NbtCompound preset,
               @NonNull NbtCompound view) {
-        this.id = rule + "/" + name;
-        this.asset = asset;
-        mask = view.getString("dye-mask", "");
-        maskIndex = view.getInt("dye-texture", 0);
-        val placement = ItemPlacement.parse(name, view);
-        part = placement.part();
-        transform = placement.transform();
-        val animation = view.getString("clip", preset.getString("clip", ""));
-        clip = animation.isEmpty() ? null : asset.clip(animation);
-        if (!animation.isEmpty() && clip == null) throw new IllegalArgumentException("Missing view clip");
+        super(rule, name, asset, preset, view);
+    }
+
+    ModelView(@NonNull ViewData base, @NonNull AnimationClip selected) {
+        super(base, selected);
     }
 
     void install(@NonNull ItemRenderContext state, float time) {
@@ -61,7 +49,15 @@ final class ModelView {
             val sample = new ModelPose(clip, clip == null ? time : clip.time(time), null, Set.of(), "",
                 java.util.Map.of(), light, overlay, time, null, null);
             vertices = model.drawModel(matrix, output, sample, false, dyes);
-            if (model.emissive()) model.drawModel(matrix, buffers.getBuffer(model.emissionType()), sample, true);
+            if (glow != null) {
+                val full = new ModelPose(clip, sample.time(), null, Set.of(), "", java.util.Map.of(),
+                    0xF000F0, overlay, time, null, null);
+                model.drawModel(matrix, buffers.getBuffer(RenderType.entityTranslucentEmissive(glow)), full, false, dyes);
+                glowFrames++;
+            } else if (model.emissive()) {
+                model.drawModel(matrix, buffers.getBuffer(model.emissionType()), sample, true);
+                glowFrames++;
+            }
         } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());
         lastTime = time;
         frames++;
@@ -70,6 +66,8 @@ final class ModelView {
     @NonNull JsonObject state() {
         val state = new JsonObject();
         state.addProperty("frames", frames);
+        if (!locator.isEmpty()) state.addProperty("locator", locator);
+        state.addProperty("emissive-frames", glowFrames);
         state.addProperty("vertices", vertices);
         state.addProperty("time", lastTime);
         return state;

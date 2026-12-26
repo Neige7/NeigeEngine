@@ -42,6 +42,15 @@ final class LivingModel extends WorldEffects.Instance {
     private int seats;
     int seatSamples;
     int invisibleTicks;
+    float heldPartial=-1;
+    private int lastDrawTick=-1;
+    private float lastDrawPartial;
+
+    float holdFrom(float delta) {
+        // The tick that would consume a wrapped partial may have been skipped.
+        // Keep the last drawn pose when that tick still belongs to this model.
+        return lastDrawTick==age ? lastDrawPartial : delta;
+    }
     @Nullable EntityModelSelector.Match selected;
 
     LivingModel(@NonNull String id, @NonNull BedrockModel model, @NonNull NbtCompound preset,
@@ -54,6 +63,7 @@ final class LivingModel extends WorldEffects.Instance {
         weapons = preset.getCompound("weapon-clips");
         controllers = LayerCommand.controllers(preset);
         validate(model);
+        animate(preset.getString("clip", ""));
     }
 
     void validate(@NonNull BedrockModel model) {
@@ -144,7 +154,7 @@ final class LivingModel extends WorldEffects.Instance {
         return point.rotateLocalY(yaw(living, delta));
     }
 
-    private static float yaw(@NonNull LivingEntity entity, float delta) {
+    static float yaw(@NonNull LivingEntity entity, float delta) {
         return (180 - Mth.rotLerp(delta, entity.yBodyRotO, entity.yBodyRot)) * Mth.DEG_TO_RAD;
     }
 
@@ -224,6 +234,7 @@ final class LivingModel extends WorldEffects.Instance {
     private @NonNull BedrockModel model() { return (BedrockModel) asset; }
 
     private @NonNull ModelPose pose(float delta, int light, int overlay) {
+        if (heldPartial>=0) delta=heldPartial;
         Map<String, ModelPose> samples = Map.of();
         if (!layers.isEmpty()) {
             val active = new LinkedHashMap<String, ModelPose>(layers.size());
@@ -232,7 +243,11 @@ final class LivingModel extends WorldEffects.Instance {
             }
             samples = Map.copyOf(active);
         }
-        return new ModelPose(clip, time(delta), blend(delta), hidden, clipName, samples, light, overlay,
+        float time = time(delta);
+        if (clip != null && clip.cues().isEmpty()) {
+            time = pers.neige.engine.client.effect.camera.CameraImpact.pose(entityId, clipName, playbackRate, time);
+        }
+        return new ModelPose(clip, time, blend(delta), hidden, clipName, samples, light, overlay,
             (age + delta) / 20f, query, variables);
     }
 
@@ -256,12 +271,41 @@ final class LivingModel extends WorldEffects.Instance {
         return LivingFrame.hand(entity, stack, view, transform.scale(16));
     }
 
-    void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta) {
+    void extract(@NonNull LivingEntity entity, @NonNull LivingEntityRenderState state, float delta, ItemModels items) {
         if (entityId != entity.getId() || !visible(entity, state)) return;
-        snapshot(entity, delta);
-        val pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
-        val frame = new LivingFrame(model(), pose, offset, hand(entity, mainHand, true, pose),
-            hand(entity, offHand, false, pose), metrics);
+        lastDrawTick = age;
+        lastDrawPartial = heldPartial >= 0 ? heldPartial : delta;
+        snapshot(entity, lastDrawPartial);
+        var pose = pose(delta, state.lightCoords, LivingFrame.overlay(entity, state));
+        LivingFrame.Hand primary = null;
+        if (!mainHand.isEmpty()) {
+            val fitted = items.lookup(entity.getMainHandItem(), "actor");
+            if (fitted != null && model().hasLocator(fitted.locator)) {
+                var point = model().locator(fitted.locator, pose);
+                if (point != null) {
+                    if (!fitted.palm.isEmpty() && model().hasLocator(fitted.palm) && model().hasLocator(fitted.support)) {
+                        val primaryGrip = model().locator(fitted.palm, pose);
+                        val secondGrip = model().locator(fitted.support, pose);
+                        if (primaryGrip != null && secondGrip != null) {
+                            point = GripFit.apply(point, primaryGrip, secondGrip, fitted.reach);
+                        }
+                    }
+                    val motion = HeldMotion.sample(entity, fitted);
+                    primary = LivingFrame.fitted(entity, point.scale(16),
+                        motion == null ? fitted : motion.model(), motion == null ? items.time : motion.seconds());
+                    if (!fitted.maskBone.isEmpty() && model().hasBone(fitted.maskBone)) {
+                        // The mount may itself carry an embedded prop. Keep its parent transform for this frame.
+                        var excluded = new HashSet<>(pose.hidden());
+                        excluded.add(fitted.maskBone);
+                        pose = new ModelPose(pose.clip(), pose.time(), pose.blend(), Set.copyOf(excluded),
+                                pose.name(), pose.layers(), pose.light(), pose.overlay(),
+                                pose.elapsed(), pose.query(), pose.variables());
+                    }
+                }
+            }
+        }
+        if (primary == null) primary = hand(entity, mainHand, true, pose);
+        val frame = new LivingFrame(model(), pose, offset, primary, hand(entity, offHand, false, pose), metrics);
         state.setRenderData(LivingFrame.MODEL, frame);
         if (hideName) {
             state.nameTag = null;

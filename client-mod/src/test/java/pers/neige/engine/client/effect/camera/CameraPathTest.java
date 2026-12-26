@@ -10,6 +10,67 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CameraPathTest {
     @Test
+    void inputClockHandlesAdjacentLocksWithoutRemovingAuthoredGaps() {
+        int[] main = {7500, 1500, 9000, 1500, 12000, 3000, 15000, 3000, 40000, 4000};
+        for (long t : new long[]{0, 7499, 10500, 11999, 18000, 39999, 44000}) assertFalse(CameraMovement.holds(main, t));
+        for (long t : new long[]{7500, 8999, 9000, 10499, 12000, 14999, 15000, 40000, 43999})
+            assertTrue(CameraMovement.holds(main, t));
+        int[] intro = {0, 12000, 7500, 12000, 18000, 15000, 29300, 15000, 36500, 15000, 48000, 15000};
+        for (int i = 0; i < 63000; i++) assertTrue(CameraMovement.holds(intro, i));
+        assertFalse(CameraMovement.holds(intro, 63000));
+    }
+
+    @Test
+    void checksMovementCuesAndKeepsItsOwnCopy() {
+        int[] source = {0, 12000, 7500, 12000, 18000, 15000, 20000, 0};
+        int[] cues = CameraMovement.checked(source);
+        source[1] = 20;
+        assertEquals(12000, cues[1]);
+        for (int[] invalid : List.of(new int[]{1}, new int[]{0, -1}, new int[]{9, 1, 8, 2},
+                new int[]{-1, 30}, new int[]{0, 120001}, new int[1026])) {
+            assertThrows(IllegalArgumentException.class, () -> CameraMovement.checked(invalid));
+        }
+    }
+
+    @Test
+    void distancesDriveTimingAndTheWholePathEasesOnce() throws Exception {
+        val preset = new NbtCompound().putString("timing", "distance").putBoolean("smooth", false)
+            .put("path", List.of(Map.of("x", 0), Map.of("x", 1), Map.of("x", 1, "z", 3)));
+        val linear = new CameraPath(NbtCodec.decode(NbtCodec.encode(preset)), 40);
+        assertEquals(1, linear.sample(10).x());
+        assertEquals(1, linear.sample(20).z());
+        val eased = new CameraPath(preset.putBoolean("smooth", true), 40);
+        assertEquals(0.625, eased.sample(10).x());
+        assertEquals(1, eased.sample(20).z());
+        assertEquals(3, eased.sample(40).z());
+    }
+
+    @Test
+    void pointSpeedsSlowDownIntoThePeakAndOffsetsRemainDegrees() throws Exception {
+        val preset = new NbtCompound().putString("timing", "distance").putBoolean("smooth", false)
+            .put("path", List.of(Map.of("speed", 4, "fov-offset", -2), Map.of("speed", 0.15, "y", 100,
+                "fov-offset", 1.6792029), Map.of("speed", 4, "y", 0)));
+        val path = new CameraPath(NbtCodec.decode(NbtCodec.encode(preset)), 200);
+        assertEquals(68, path.sample(0).fieldOfView(70, 1));
+        assertEquals(71.6792029, path.sample(100).fieldOfView(70, 1), 1e-6);
+        assertEquals(101.6792029, path.sample(100).lookAt(20, 45, 2, 0.5).fieldOfView(100, 1), 1e-6);
+        assertEquals(70, path.sample(100).fieldOfView(70, 0));
+        assertEquals(175, path.sample(100).fieldOfView(174, 1));
+        assertTrue(path.sample(50).y() > 70);
+        assertEquals(path.sample(50).y(), path.sample(150).y(), 1e-9);
+        assertEquals(0, path.sample(200).y());
+    }
+
+    @Test
+    void rejectsMixedTimelinesAndUnsafeLensValues() {
+        for (val p : List.of(Map.of("x", 0), Map.of("x", 1, "tick", 1), Map.of("x", 1, "speed", 0),
+                Map.of("x", 1, "speed", 6.1), Map.of("x", 1, "fov-offset", Double.NaN))) {
+            val data = new NbtCompound().putString("timing", "distance").put("path", List.of(Map.of("x", 0), p));
+            assertThrows(IllegalArgumentException.class, () -> new CameraPath(data, 10));
+        }
+    }
+
+    @Test
     void wireRoundTripHonoursPositionTimingAndShortestArc() throws Exception {
         val data = new NbtCompound().putString("space", "world").putBoolean("collision", true)
             .putBoolean("smooth", false).put("path", List.of(

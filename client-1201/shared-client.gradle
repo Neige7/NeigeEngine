@@ -4,7 +4,8 @@ def source = rootProject.file('client-mod/src/main/java')
 def local = file('src/main/java')
 def aliases = [
     'net.minecraft.world.inventory.ContainerInput': 'net.minecraft.world.inventory.ClickType',
-    'ContainerInput.PICKUP': 'ClickType.PICKUP',
+    'ContainerInput.': 'ClickType.',
+    'ContainerInput kind': 'ClickType kind',
     'gameMode.handleContainerInput(': 'gameMode.handleInventoryMouseClick(',
     'net.neoforged.neoforge.client.event.RegisterGuiLayersEvent': 'net.minecraftforge.client.event.RegisterGuiOverlaysEvent',
     'RegisterGuiLayersEvent': 'RegisterGuiOverlaysEvent',
@@ -23,6 +24,11 @@ def aliases = [
     'RecipeBookComponent<?>': 'RecipeBookComponent',
     'screen.getLeftPos()': 'screen.getGuiLeft()',
     'screen.getTopPos()': 'screen.getGuiTop()',
+    'host.getLeftPos()': 'host.getGuiLeft()',
+    'host.getTopPos()': 'host.getGuiTop()',
+    'event.getScrollDeltaX(), event.getScrollDeltaY()': '0, event.getScrollDelta()',
+    '.getGameProfile().name()': '.getGameProfile().getName()',
+    'stack.mulPose(frame.locator)': 'stack.mulPoseMatrix(frame.locator)',
     'BuiltInRegistries.ITEM.getValue(': 'BuiltInRegistries.ITEM.get(',
     'new DynamicTexture(() -> "Neige Engine media " + textureId, image)': 'new DynamicTexture(image)',
     'new DynamicTexture(() -> "Neige Engine surface", image)': 'new DynamicTexture(image)',
@@ -119,7 +125,7 @@ def aliases = [
     'board.getPlayerScoreInfo(entity, objective)': 'board.getPlayerScores(entity.getScoreboardName()).get(objective)',
     'scores.put(objective.getName(), score.value())': 'scores.put(objective.getName(), score.getScore())',
     'entity.getNearestViewDirection()': 'net.minecraft.core.Direction.getNearest(entity.getLookAngle().x, entity.getLookAngle().y, entity.getLookAngle().z)',
-    'actor.getScale()': 'actor.isBaby() ? 0.5f : 1f',
+    'actor.getScale()': '(actor.isBaby() ? 0.5f : 1f)',
     'actor.getInvulnerableTime()': 'actor.invulnerableTime',
     'actor.getSwingAnimation(delta)': 'actor.getAttackAnim(delta)',
     'actor.getUseItem().getUseDuration(actor)': 'actor.getUseItem().getUseDuration()',
@@ -157,6 +163,10 @@ def aliases = [
     'event.getMouseButtonEvent()': 'pers.neige.engine.client.platform.MouseButtonEvent.from(event)',
     'event.isDoubleClick()': 'false',
     'event.buttonInfo()': 'event.button()',
+    'e.buttonInfo()': 'e.button()',
+    'host.mouseClicked(translate(e, index), twice)': 'translate(e, index).press(host)',
+    'host.mouseDragged(translate(e,index),dx,dy)': 'translate(e,index).drag(host, dx, dy)',
+    'host.mouseReleased(translate(e,index))': 'translate(e,index).release(host)',
     'button.onPress(event)': 'button.onPress()',
     'host.mouseClicked(map(event, index), twice)': 'map(event, index).press(host)',
     'host.mouseDragged(map(event, index), dx, dy)': 'map(event, index).drag(host, dx, dy)',
@@ -199,12 +209,14 @@ def aliases = [
     'widget.mouseClicked(event, doubleClick)': 'widget.mouseClicked(event.x(), event.y(), event.button())',
     'box.mouseScrolled(mouseX, mouseY, xAmount, yAmount)': 'box.mouseScrolled(mouseX, mouseY, yAmount)',
     'import net.minecraft.client.renderer.RenderPipelines;': '',
+    'net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ': '',
     'RenderPipelines.GUI_TEXTURED, ': '',
     '.gui.screen()': '.screen',
     'gui.screen()': 'gui.screen',
     '.setScreenAndShow(': '.setScreen(',
     '.getPlainTextName()': '.getName().getString()',
     'Math.clamp(': 'pers.neige.engine.client.platform.Numbers.clamp(',
+    'Math.ceilDiv(': 'pers.neige.engine.client.platform.Numbers.ceilDiv(',
     'Identifier.fromNamespaceAndPath(': 'pers.neige.engine.client.platform.ResourceLocations.fromNamespaceAndPath(',
     'Identifier.parse(': 'pers.neige.engine.client.platform.ResourceLocations.parse(',
     'Identifier.withDefaultNamespace(': 'pers.neige.engine.client.platform.ResourceLocations.withDefaultNamespace(',
@@ -215,6 +227,9 @@ def shared = tasks.register('sharedClient', Sync) {
     from(source) {
         exclude { entry -> !entry.directory && new File(local, entry.path).isFile() }
         exclude '**/mixin/**', '**/network/**'
+        // These extension points target the NeoForge chat, skull and GPU submission pipelines.
+        exclude '**/gui/ChatSurface.java', '**/effect/block/Skull*.java', '**/effect/world/DecorationModel.java',
+            '**/effect/screen/GlowBatch.java', '**/effect/screen/GlowShaders.java'
         filteringCharset = 'UTF-8'
         filter { String line ->
             aliases.each { key, value -> line = line.replace(key, value) }

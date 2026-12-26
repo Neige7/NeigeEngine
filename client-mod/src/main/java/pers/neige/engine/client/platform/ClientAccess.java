@@ -7,6 +7,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
@@ -16,6 +21,13 @@ import pers.neige.engine.client.gui.overlay.OverlayManager;
 
 public final class ClientAccess {
     private ClientAccess() {}
+
+    public static @NonNull ItemStack displayItem(@NonNull ClientLevel level, java.io.@NonNull InputStream bytes)
+            throws java.io.IOException {
+        var nbt = NbtIo.readCompressed(bytes, NbtAccounter.create(524288L));
+        var context = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        return ItemStack.CODEC.parse(context, nbt).result().orElse(ItemStack.EMPTY);
+    }
 
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
         gui.renderTooltip(event.getGraphics(), event.getItemStack(), event.getX(), event.getY(),

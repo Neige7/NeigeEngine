@@ -47,6 +47,7 @@ public final class InterfaceManager {
     private @Nullable Screen host;
     private @Nullable GuiScreen decoration, hotbar;
     private @Nullable NativeSurface surface, bar;
+    private @Nullable ContainerPanel containerPanel;
     private @Nullable Target hotbarTarget;
     private @NonNull String decorated = "";
     private int decorationFrames, hotbarFrames;
@@ -87,6 +88,13 @@ public final class InterfaceManager {
         closeDecoration();
         val screen = event.getNewScreen();
         if (screen == null || screen instanceof GuiScreen) return;
+        if (screen instanceof AbstractContainerScreen<?> container && !(screen instanceof InventoryScreen)) {
+            containerPanel = ContainerPanel.open(container);
+            if (containerPanel != null) {
+                host = screen;
+                return;
+            }
+        }
         val target = findTarget(screen);
         if (target == null) return;
         if (decorate(target.data.target().type())) {
@@ -123,6 +131,10 @@ public final class InterfaceManager {
     }
 
     private void closeDecoration() {
+        if (containerPanel != null) {
+            containerPanel.close();
+            containerPanel = null;
+        }
         if (surface != null) surface.release();
         surface = null;
         if (decoration != null) decoration.closeResources();
@@ -154,6 +166,10 @@ public final class InterfaceManager {
 
     @SubscribeEvent
     public void replaceScreen(@NonNull ScreenEvent.Render.Pre event) {
+        if (containerPanel != null && host == event.getScreen()) {
+            if (containerPanel.draw(event.getGuiGraphics(), event.getMouseX(), event.getMouseY())) event.setCanceled(true);
+            return;
+        }
         if (surface == null || host != event.getScreen()) return;
         if (surface.draw(event.getGuiGraphics(), event.getMouseX(), event.getMouseY()) && !decorated.equals("chat")) {
             event.setCanceled(true);
@@ -169,20 +185,42 @@ public final class InterfaceManager {
 
     @SubscribeEvent
     public void nativePress(@NonNull ScreenEvent.MouseButtonPressed.Pre event) {
+        if (host == event.getScreen() && containerPanel != null
+                && containerPanel.press(event.getMouseButtonEvent(),event.isDoubleClick())) {
+            event.setCanceled(true);
+            return;
+        }
         if (surface != null && surface.active() && host == event.getScreen()
             && surface.press(event.getMouseButtonEvent(), event.isDoubleClick())) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public void nativeDrag(@NonNull ScreenEvent.MouseDragged.Pre event) {
+        if (host == event.getScreen() && containerPanel != null
+                && containerPanel.drag(event.getMouseButtonEvent(),event.getDragX(),event.getDragY())) {
+            event.setCanceled(true);
+            return;
+        }
         if (surface != null && surface.active() && host == event.getScreen()
             && surface.drag(event.getMouseButtonEvent(), event.getDragX(), event.getDragY())) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public void nativeUp(@NonNull ScreenEvent.MouseButtonReleased.Pre event) {
+        if (host == event.getScreen() && containerPanel != null
+                && containerPanel.up(event.getMouseButtonEvent())) {
+            event.setCanceled(true);
+            return;
+        }
         if (surface != null && surface.active() && host == event.getScreen()
             && surface.up(event.getMouseButtonEvent())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void containerWheel(@NonNull ScreenEvent.MouseScrolled.Pre event) {
+        if (host == event.getScreen() && containerPanel != null
+                && containerPanel.scroll(event.getMouseX(), event.getMouseY(), event.getScrollDeltaX(), event.getScrollDeltaY()))
+            event.setCanceled(true);
     }
 
     public void registerLayer(@NonNull RegisterGuiLayersEvent event) {
@@ -191,6 +229,7 @@ public final class InterfaceManager {
 
     public void tick(ClientTickEvent.@NonNull Post event) {
         val client = Minecraft.getInstance();
+        if (containerPanel != null && client.gui.screen() != host) closeDecoration();
         if (decoration != null) {
             if (client.gui.screen() == host) {
                 decoration.updateOriginalScreen(OriginalScreenInfo.capture(host, decorated));

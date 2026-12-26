@@ -58,7 +58,7 @@ Define up to 16 `variable.name` curves in `particle_effect.curves` with 1–64 A
 
 ## Performance and cleanup
 
-Each JSON is limited to 128 KiB. PNGs are limited to 1 MiB and 512 pixels per side. Each client allows 48 dynamic particle texture IDs and 2,097,152 pixels. Presets using the same path count once. Bad paths, missing textures or exceeded budgets fall back to the entire vanilla `glow` texture. Missing or invalid JSON prevents creation and records `neige-effects.error`. Refresh rereads assets and restarts emission at frame one, preserving attachment and expiry. Groups containing invalid particles stop.
+Each JSON is limited to 128 KiB. Since 1.7.0 each PNG is limited to 1 MiB, 2048 pixels per side and 1,048,576 pixels in total. Each client allows 48 dynamic particle texture IDs and 2,097,152 pixels. Presets using the same path count once. Bad paths, missing textures or exceeded budgets fall back to the entire vanilla `glow` texture. Missing or invalid JSON prevents creation and records `neige-effects.error`. Refresh rereads assets and restarts emission at frame one, preserving attachment and expiry. Groups containing invalid particles stop.
 
 Emitters keep the latest 256 particles or 64 with collision. Ordinary local particles derive positions from age. Collision uses 20 steps per second with interpolation, 512 steps per frame across all emitters and up to four catch-up steps per particle. Excess or unloaded-chunk crossings discard particles. Emitters beyond 128 blocks skip rendering and collision. Stop, expiry, entity loss, invisibility or disconnect release references. The final reference releases the texture. Entity spawn packets may arrive up to 20 ticks late.
 

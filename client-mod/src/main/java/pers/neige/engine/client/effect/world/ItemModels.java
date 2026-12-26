@@ -58,7 +58,8 @@ public final class ItemModels {
             return matcher.matches(item, NeigeEngineMod.getTOOLTIPS().getCatalog());
         }
     }
-    private record Candidate(@NonNull Rule rule, @NonNull ModelView view) {}
+    // A matching rule with no model hides this hand. It still participates in configuration order.
+    private record Candidate(@NonNull Rule rule, @Nullable ModelView view) {}
 
     private final @NonNull Map<String, List<Candidate>> byView = new HashMap<>();
     private final @NonNull Map<String, ModelView> views = new LinkedHashMap<>();
@@ -70,6 +71,7 @@ public final class ItemModels {
     float time;
 
     void clear() {
+        HeldMotion.clear();
         costumes.clear();
         clearRules();
     }
@@ -107,6 +109,14 @@ public final class ItemModels {
             for (val name : list.values().keySet()) {
                 try {
                     val view = list.getCompound(name);
+                    if (view.getBoolean("hidden", false)) {
+                        if (rule == null || view.contains("preset") || !java.util.Set.of("first-person", "third-person",
+                                "first-person-left", "first-person-right", "third-person-left", "third-person-right").contains(name)) {
+                            throw new IllegalArgumentException("Hidden hand view needs a rule and no preset");
+                        }
+                        byView.computeIfAbsent(name, ignored -> new ArrayList<>()).add(new Candidate(rule, null));
+                        continue;
+                    }
                     val key = view.getString("preset", "");
                     val preset = presets.getCompound(key);
                     if (preset == null) throw new IllegalArgumentException("Missing preset");
@@ -134,6 +144,7 @@ public final class ItemModels {
     }
 
     public void tick(float time) {
+        HeldMotion.tick();
         this.time = time;
         if (costumes.isEmpty() && !textures.dirty) return;
         val level = Minecraft.getInstance().level;
@@ -166,7 +177,7 @@ public final class ItemModels {
         return true;
     }
 
-    boolean hasViews() { return !views.isEmpty(); }
+    boolean hasViews() { return !views.isEmpty() || !byView.isEmpty(); }
 
     void equipment(@NonNull LivingEntity entity, @NonNull HumanoidRenderState state) {
         if (views.isEmpty() || !LivingModel.visible(entity, state) || state.getRenderData(LivingFrame.MODEL) != null) return;
@@ -193,6 +204,11 @@ public final class ItemModels {
     }
 
     @Nullable ModelView lookup(@NonNull ItemStack stack, @NonNull String context) {
+        val selected = select(stack, context);
+        return selected == null ? null : selected.view;
+    }
+
+    private @Nullable Candidate select(@NonNull ItemStack stack, @NonNull String context) {
         if (stack.isEmpty()) return null;
         val list = byView.get(context);
         if (list == null) return null;
@@ -201,7 +217,7 @@ public final class ItemModels {
             val rule = candidate.rule;
             if (rule.material != null && rule.material != stack.getItem()) continue;
             if (item == null) item = ClientItemCondition.view(stack);
-            if (rule.matches(item)) return candidate.view;
+            if (rule.matches(item)) return candidate;
         }
         fallback++;
         return null;
@@ -217,9 +233,20 @@ public final class ItemModels {
             case FIXED -> "fixed";
             default -> "";
         };
-        val view = lookup(stack, context);
-        if (view == null) return false;
-        view.install(state, time);
+        val side = switch (display) {
+            case FIRST_PERSON_LEFT_HAND, THIRD_PERSON_LEFT_HAND -> "-left";
+            case FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_RIGHT_HAND -> "-right";
+            default -> "";
+        };
+        var selected = side.isEmpty() ? null : select(stack, context + side);
+        if (selected == null) selected = select(stack, context);
+        if (selected == null) return false;
+        val view = selected.view;
+        if (view == null) return true;
+        val motion = context.equals("first-person") && !view.track.isEmpty()
+            ? HeldMotion.sample(net.minecraft.client.Minecraft.getInstance().player, view) : null;
+        if (motion == null) view.install(state, time);
+        else motion.model().install(state, motion.seconds());
         return true;
     }
 
