@@ -30,7 +30,7 @@ The server filters by negotiated capabilities. Material-only clients receive rep
 
 Since 1.7.0, `views` accepts `first-person-left`, `first-person-right`, `third-person-left` and `third-person-right`. Check the specific side first, then the general view. To hide a matched held item, use `hidden: true` in the hand view and omit `preset`. The first matching rule in each view wins, including hidden entries. Visible models accept `scale-x`, `scale-y`, `scale-z` and `mirror-x`. First-person views can also specify `motion-track`.
 
-The `actor` view needs a `locator`. Use `mask-bone` to hide a bone. For two-hand placement set `palm`, `support` and a `reach` between 2 and 256 together. Set `emissive` for an explicit Bedrock emissive texture. On 26.3 use client actions `entity-glow: start` and `entity-glow: stop`. For a default profile, define an entry in `effect-extensions/` with both ID and `type` set to `entity-glow` and use `settings: 'set@enable=true@strength=1.2@radius=3'`.
+The `actor` view needs a `locator`. Use `mask-bone` to hide a bone. For two-hand placement set `palm`, `support` and a `reach` between 2 and 256 together. Set `emissive` for an explicit Bedrock emissive texture. On both clients use the actions `entity-glow: start` and `entity-glow: stop`. For a default profile, define an entry in `effect-extensions/` with both ID and `type` set to `entity-glow` and use `settings: 'set@enable=true@strength=1.2@radius=3'`.
 
 ## Equipment and costumes
 

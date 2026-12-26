@@ -283,12 +283,12 @@ addConsumer("my-action", true, (context, content) -> {
 | `GuiSurface.register(id, factory)` | 按 GUI ID 建立界面。绘制和命中共用 `PixelGrid`、`PixelClip` 与 `PixelScroll` 的坐标。可组合 `SurfaceActor`、`SurfaceMask`、`SurfaceCaptions` 和 `AlphaTrack`。 |
 | `HudSurface.register(id, factory)` | 按 HUD ID 为每次打开创建实例。 |
 | `ContainerSurface.register(factory)` | 先检查原版容器类型，无法处理时返回 `null`。`GuiScreen.surfaceItem` 提供展示物品。实际背包交互仍经原版容器和服务端校验。 |
-| `ChatSurface.register(surface)` | 26.3 上注册一个聊天界面，按需接管输入绘制和消息展示。 |
+| `ChatSurface.register(surface)` | 两端均可注册一个聊天界面，按需接管消息、输入绘制和点击位置映射。 |
 | `NeigeEngineMod.activateBoundButton(id)` | 从本地点击回调在客户端主线程按已同步的绑定 ID 触发一次按下和松开。 |
 
 用 `screen.surfaceGif(id, true)` 流式读取动画。GIF 按逻辑画布合成各帧位置和处置方式。`screen.surfaceVideo(id)` 使用视频时间戳播放，`surfaceMediaFrame(id)` 查询帧号。本地附属可用 `MediaManager.registerVideoDecoder(resource, decoder)` 给指定资源注册解码器。在输出首帧前返回 `false` 可交回内置解码器。播放时检查停止信号。要按视频时间限制移动，用 `CameraMovement` 传入成对的起点和持续毫秒数，打开时用单调纳秒时间调用 `start`，跳过时调用 `close`。
 
-26.3 上用 `SkullModels.replace(namespace, entries)` 更新指定命名空间的头颅模型。落地玩家头颅的档案属性 `neige_model` 指向已注册 ID。移除时提交空映射。
+两端均可用 `SkullModels.replace(namespace, entries)` 更新指定命名空间的头颅模型。落地玩家头颅的档案属性 `neige_model` 指向已注册 ID。移除时提交空映射，恢复原版外观和选区。1.20.1 从 1.9.0 起提供这两个接口，附属请使用对应平台的资源标识和绘制类型编译。
 
 ## 4. 新增客户端能力
 

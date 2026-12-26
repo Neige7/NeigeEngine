@@ -72,6 +72,11 @@ public final class WorldFrame {
     public void submitCustomGeometry(@NonNull PoseStack pose, @NonNull RenderType type,
                                      @NonNull BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
         pending = true;
+        draw(buffers, pose, type, draw);
+    }
+
+    public static void draw(@NonNull MultiBufferSource buffers, @NonNull PoseStack pose, @NonNull RenderType type,
+                            @NonNull BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
         draw.accept(pose.last(), buffers.getBuffer(type));
     }
 

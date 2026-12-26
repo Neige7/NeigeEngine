@@ -3,6 +3,16 @@
 def source = rootProject.file('client-mod/src/main/java')
 def local = file('src/main/java')
 def aliases = [
+    'net.minecraft.client.multiplayer.chat.GuiMessage': 'net.minecraft.client.GuiMessage',
+    'net.minecraft.client.renderer.SubmitNodeCollector': 'net.minecraft.client.renderer.MultiBufferSource',
+    'SubmitNodeCollector nodes': 'MultiBufferSource nodes',
+    'pose.rotateDegrees(Axis.YP, -22.5f * rotation)': 'pose.mulPose(Axis.YP.rotationDegrees(-22.5f * rotation))',
+    'profile.partialProfile().properties().get(PROPERTY)': 'profile.getProperties().get(PROPERTY)',
+    'properties.iterator().next().value()': 'properties.iterator().next().getValue()',
+    'import net.minecraft.util.LightCoordsUtil;': 'import net.minecraft.client.renderer.LightTexture;',
+    'LightCoordsUtil.FULL_BRIGHT': 'LightTexture.FULL_BRIGHT',
+    'LightCoordsUtil.lightCoordsWithEmission(light, emission)': 'LightTexture.pack(Math.max(LightTexture.block(light), emission), Math.max(LightTexture.sky(light), emission))',
+    'net.neoforged.neoforge.client.NeoForgeRenderTypes': 'net.minecraftforge.client.ForgeRenderTypes',
     'net.minecraft.world.inventory.ContainerInput': 'net.minecraft.world.inventory.ClickType',
     'ContainerInput.': 'ClickType.',
     'ContainerInput kind': 'ClickType kind',
@@ -198,6 +208,7 @@ def aliases = [
     'net.minecraft.client.input.': 'pers.neige.engine.client.platform.',
     'net.minecraft.client.renderer.rendertype.RenderTypes': 'net.minecraft.client.renderer.RenderType',
     'RenderTypes.': 'RenderType.',
+    'NeoForgeRenderType.getEntityUnlitTranslucent(': 'ForgeRenderTypes.getUnlitTranslucent(',
     'net.minecraft.client.renderer.rendertype.RenderType': 'net.minecraft.client.renderer.RenderType',
     'net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket': 'pers.neige.engine.client.network.ServerboundCustomPayloadPacket',
     '.gui.setScreen(': '.setScreen(',
@@ -227,10 +238,12 @@ def shared = tasks.register('sharedClient', Sync) {
     from(source) {
         exclude { entry -> !entry.directory && new File(local, entry.path).isFile() }
         exclude '**/mixin/**', '**/network/**'
-        // These extension points target the NeoForge chat, skull and GPU submission pipelines.
-        exclude '**/gui/ChatSurface.java', '**/effect/block/Skull*.java', '**/effect/world/DecorationModel.java',
-            '**/effect/screen/GlowBatch.java', '**/effect/screen/GlowShaders.java'
+        exclude '**/effect/screen/GlowShaders.java'
         filteringCharset = 'UTF-8'
+        filesMatching('**/effect/world/DecorationModel.java') {
+            filter { line -> line.replace('nodes.submitCustomGeometry(stack, ',
+                'pers.neige.engine.client.platform.WorldFrame.draw(nodes, stack, ') }
+        }
         filter { String line ->
             aliases.each { key, value -> line = line.replace(key, value) }
             if (line =~ /LinkedHashMap<.*> (sequences|withdrawn|tiles) = /) {

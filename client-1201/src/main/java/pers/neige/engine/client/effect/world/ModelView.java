@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import pers.neige.engine.client.effect.AnimationClip;
 import pers.neige.engine.client.effect.EffectAsset;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 /** A compiled display transform. The 1.20.1 item renderer supplies a centered pose at method entry. */
@@ -52,10 +53,13 @@ final class ModelView extends ViewData {
             if (glow != null) {
                 val full = new ModelPose(clip, sample.time(), null, Set.of(), "", java.util.Map.of(),
                     0xF000F0, overlay, time, null, null);
-                model.drawModel(matrix, buffers.getBuffer(RenderType.entityTranslucentEmissive(glow)), full, false, dyes);
+                val layer = buffers.getBuffer(RenderType.entityTranslucentEmissive(glow));
+                model.drawModel(matrix, id.endsWith("/gui") ? layer : EntityGlow.capture(glow, matrix, layer), full, false, dyes);
                 glowFrames++;
             } else if (model.emissive()) {
-                model.drawModel(matrix, buffers.getBuffer(model.emissionType()), sample, true);
+                val layer = buffers.getBuffer(model.emissionType());
+                if (id.endsWith("/gui")) model.drawModel(matrix, layer, sample, true, java.util.Map.of());
+                else model.drawModel(matrix, layer, sample, true);
                 glowFrames++;
             }
         } else vertices = asset.draw(matrix, output, time, null, new Quaternionf());

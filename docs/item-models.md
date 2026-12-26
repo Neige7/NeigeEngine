@@ -30,7 +30,7 @@
 
 1.7.0 起，`views` 可按 `first-person-left`、`first-person-right`、`third-person-left` 和 `third-person-right` 细分。先查对应的一侧，再查通用视角。在匹配规则的手持视角中用 `hidden: true` 隐藏物品，此时省略 `preset`。同一视角的显示和隐藏规则均按配置顺序取首次匹配。显示模型时可用 `scale-x`、`scale-y`、`scale-z`、`mirror-x`，第一人称还可指定 `motion-track`。
 
-生物手持视角 `actor` 需要 `locator`。用 `mask-bone` 隐藏指定骨骼。双手定位同时提供 `palm`、`support` 和 2 至 256 范围内的 `reach`。基岩模型可用 `emissive` 指定发光贴图。26.3 上用客户端动作 `entity-glow: start` 打开辉光，`entity-glow: stop` 关闭。要预设默认值，在 `effect-extensions/` 下定义 ID 和 `type` 均为 `entity-glow` 的条目，设置 `settings: 'set@enable=true@strength=1.2@radius=3'`。
+生物手持视角 `actor` 需要 `locator`。用 `mask-bone` 隐藏指定骨骼。双手定位同时提供 `palm`、`support` 和 2 至 256 范围内的 `reach`。基岩模型可用 `emissive` 指定发光贴图。两个版本都可用客户端动作 `entity-glow: start` 打开辉光，`entity-glow: stop` 关闭。要预设默认值，在 `effect-extensions/` 下定义 ID 和 `type` 均为 `entity-glow` 的条目，设置 `settings: 'set@enable=true@strength=1.2@radius=3'`。
 
 ## 穿戴与时装
 

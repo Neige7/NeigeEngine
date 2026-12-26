@@ -1,4 +1,4 @@
-# NeigeEngine 1.8.0
+# NeigeEngine 1.9.0
 
 **简体中文** · [English](README.en.md)
 
@@ -16,7 +16,7 @@
 
 用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。两种模型共用 [MoLang 动画表达式](docs/effects.md#model-molang)。自由模型可选用 [Iris 和 Oculus 的 LabPBR 光影](docs/effects.md#pbr-study)。
 
-1.8.0 起，26.3 的世界模型和生物外观可通过[模型泛光](docs/effects.md#model-bloom)给指定纹路添加近远光晕。沿用已有发光层或使用独立遮罩，由 `entity-glow` 统一控制。
+1.9.0 起，Forge 1.20.1 与 NeoForge 26.3 都支持[聊天接管与玩家头颅模型](docs/extension-guide.md#client-surfaces)、[原版生物姿态定格与恢复](docs/camera.md#camera-timing)、[手持与实体辉光](docs/item-models.md)和[模型泛光](docs/effects.md#model-bloom)。近远光晕可沿用发光层或使用独立遮罩，由 `entity-glow` 统一控制。
 
 ## 安装
 

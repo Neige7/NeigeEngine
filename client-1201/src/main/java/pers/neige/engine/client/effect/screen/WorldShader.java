@@ -41,10 +41,16 @@ final class WorldShader implements AutoCloseable {
         uniform vec4 params;
         """;
     private final @NonNull String fragment;
+    private final @NonNull String vertex;
     private final @NonNull String[] samplers;
     private int program, vao, matrix, params;
 
-    private WorldShader(@NonNull String fragment, @NonNull String... samplers) {
+    WorldShader(@NonNull String fragment, @NonNull String... samplers) {
+        this(VERTEX, fragment, samplers);
+    }
+
+    WorldShader(@NonNull String vertex, @NonNull String fragment, @NonNull String[] samplers) {
+        this.vertex = vertex;
         this.fragment = fragment;
         this.samplers = samplers;
     }
@@ -64,8 +70,12 @@ final class WorldShader implements AutoCloseable {
     private void init() {
         program = glCreateProgram();
         try {
-            attach(GL_VERTEX_SHADER, VERTEX);
+            attach(GL_VERTEX_SHADER, vertex);
             attach(GL_FRAGMENT_SHADER, HEADER + fragment);
+            if (vertex != VERTEX) {
+                glBindAttribLocation(program, 0, "Position");
+                glBindAttribLocation(program, 1, "UV0");
+            }
             glLinkProgram(program);
             if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE) throw new IllegalStateException(glGetProgramInfoLog(program));
             glUseProgram(program);
@@ -79,6 +89,21 @@ final class WorldShader implements AutoCloseable {
         }
     }
 
+    // Batched passes save and restore state once around the entire chain.
+    void use() {
+        if (program == 0) init();
+        glUseProgram(program);
+        glBindVertexArray(vao);
+    }
+
+    void projection(@NonNull Matrix4f value, @NonNull MemoryStack stack) {
+        glUniformMatrix4fv(matrix, false, value.get(stack.mallocFloat(16)));
+    }
+
+    void parameters(float x, float y, float z, float w) {
+        glUniform4f(params, x, y, z, w);
+    }
+
     void draw(int @NonNull [] textures, @NonNull Matrix4f inverse, @NonNull Vector4f values) {
         int previous = glGetInteger(GL_CURRENT_PROGRAM);
         int array = glGetInteger(GL_VERTEX_ARRAY_BINDING);
@@ -88,9 +113,7 @@ final class WorldShader implements AutoCloseable {
             val saved = stack.mallocInt(samplers.length);
             int changed = 0;
             try {
-                if (program == 0) init();
-                glUseProgram(program);
-                glBindVertexArray(vao);
+                use();
                 if (blend) glDisable(GL_BLEND);
                 if (depth) glDisable(GL_DEPTH_TEST);
                 if (cull) glDisable(GL_CULL_FACE);

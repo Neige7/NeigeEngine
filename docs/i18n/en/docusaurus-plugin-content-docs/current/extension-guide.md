@@ -284,12 +284,12 @@ Since 1.7.0 client add-ons can register drawing logic at startup. Keep each retu
 | `GuiSurface.register(id, factory)` | Create a surface for a GUI ID. Use the same `PixelGrid`, `PixelClip` and `PixelScroll` coordinates for rendering and hit testing. Compose `SurfaceActor`, `SurfaceMask`, `SurfaceCaptions` and `AlphaTrack` as needed. |
 | `HudSurface.register(id, factory)` | Create a separate surface for each opened HUD of this ID. |
 | `ContainerSurface.register(factory)` | Check the vanilla container type and return `null` for unsupported screens. `GuiScreen.surfaceItem` supplies display items. Real inventory changes still go through vanilla container handling and server validation. |
-| `ChatSurface.register(surface)` | Register one chat surface on 26.3 for input and message presentation. |
+| `ChatSurface.register(surface)` | Register one chat surface on either client for messages, input drawing and click-to-caret mapping. |
 | `NeigeEngineMod.activateBoundButton(id)` | Dispatch one press and release of a synchronized binding from a local click on the client thread. |
 
 Stream an animation with `screen.surfaceGif(id, true)`. GIF frames respect logical canvas offsets and disposal. Use `screen.surfaceVideo(id)` for timestamped playback and `surfaceMediaFrame(id)` for its frame index. A local add-on can register `MediaManager.registerVideoDecoder(resource, decoder)` for a specific resource. Return `false` before emitting any frames to use the built-in decoder. Observe the stop signal. To restrict movement during a video, give `CameraMovement` pairs of start times and durations in milliseconds. Call `start` with a monotonic nanosecond timestamp when opening and `close` when skipping.
 
-On 26.3, `SkullModels.replace(namespace, entries)` updates head models for one namespace. A floor-mounted player head selects a registered ID using the `neige_model` profile property. Pass an empty map to clear the namespace.
+On both clients, `SkullModels.replace(namespace, entries)` updates head models for one namespace. A floor-mounted player head selects a registered ID using the `neige_model` profile property. Pass an empty map to restore vanilla rendering and selection bounds. Forge 1.20.1 provides both APIs from 1.9.0. Compile add-ons against the resource and rendering types for their platform.
 
 ## 4. Add client capabilities
 

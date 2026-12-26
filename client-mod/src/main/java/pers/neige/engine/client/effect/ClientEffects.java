@@ -587,6 +587,7 @@ public final class ClientEffects {
             NeigeEngineMod.healthBars().release();
             environment.refresh();
             screenEffects.refresh();
+            EntityGlow.refresh();
             val failure = world.refresh();
             navigation.refresh(world, presets);
             world.items.refresh(world, presets);

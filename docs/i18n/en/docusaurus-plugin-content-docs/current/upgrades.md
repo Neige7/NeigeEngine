@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.9.0](../../../../../server-plugin/src/main/resources/migrations/1.9.0.md)** brings [custom chat, player head models, pose holds, entity and held item glow and model bloom](compatibility-1201.md#bloom-180) to Forge 1.20.1. No manual migration is required. Upgrading from 1.8.0 only prints a notice. Existing glow settings now take effect on updated Forge clients.
+
 **[1.8.0](../../../../../server-plugin/src/main/resources/migrations/1.8.0.md)** adds [model bloom](effects.md#model-bloom) on 26.3. No manual migration is required. Upgrading from 1.7.0 prints a notice and keeps existing presets. Update the client mod before enabling bloom on individual models.
 
 **[1.7.0](../../../../../server-plugin/src/main/resources/migrations/1.7.0.md)** adds [scene instances](effects.md#scene-placement), [camera timing](camera.md#camera-timing) and [client surfaces](extension-guide.md#client-surfaces). No manual migration is required. Upgrading from 1.6.0 prints a notice. Keep existing configuration and update the matching mod before using the new features. Check the [platform differences](compatibility-1201.md#extensions-170).

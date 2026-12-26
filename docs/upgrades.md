@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.9.0](../server-plugin/src/main/resources/migrations/1.9.0.md)** 为 Forge 1.20.1 补齐[聊天接管、头颅模型、姿态定格、实体和手持辉光及模型泛光](compatibility-1201.md#bloom-180)。无需手动迁移。从 1.8.0 升级仅提示，旧配置中的辉光设置会在更新后的 Forge 客户端生效。
+
 **[1.8.0](../server-plugin/src/main/resources/migrations/1.8.0.md)** 在 26.3 增加[模型泛光](effects.md#model-bloom)。无需手动迁移。从 1.7.0 升级只显示提示，原有预设继续有效。更新客户端后可按模型启用近远光晕。
 
 **[1.7.0](../server-plugin/src/main/resources/migrations/1.7.0.md)** 新增[独立场景实例](effects.md#scene-placement)、[镜头与动作](camera.md#camera-timing)和[客户端界面扩展](extension-guide.md#client-surfaces)。无需手动迁移。从 1.6.0 升级只显示提示，保留原配置。使用新功能前更新对应版本的 Mod，并核对[平台差异](compatibility-1201.md#extensions-170)。

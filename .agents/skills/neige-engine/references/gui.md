@@ -2,7 +2,7 @@
 
 ## 客户端附属界面
 
-从[本地扩展](../../../../docs/extension-guide.md#client-surfaces)选择入口。普通界面看 `client-mod:client.gui.GuiSurface#register`，HUD 看 `client-mod:client.gui.overlay.HudSurface#register`，容器看 `client-mod:client.gui.ContainerSurface#register`。聊天接管 `client-mod:client.gui.ChatSurface#register` 仅在 26.3 可用。分别检查返回空值的回退、坐标与输入、关闭后重开和原工厂重新注册。旧句柄再次关闭不能注销新实例。
+从[本地扩展](../../../../docs/extension-guide.md#client-surfaces)选择入口。普通界面看 `client-mod:client.gui.GuiSurface#register`，HUD 看 `client-mod:client.gui.overlay.HudSurface#register`，容器看 `client-mod:client.gui.ContainerSurface#register`。1.9.0 起双端聊天接管共用 `client-mod:client.gui.ChatSurface#register`，Forge 入口查 `client-1201:client.mixin.ChatScreenMixin` 和 `client-1201:client.mixin.ChatEntryMixin`。用 `engine-native` 检查绘制、光标落点和注销回退。分别检查返回空值的回退、坐标与输入、关闭后重开和原工厂重新注册。旧句柄再次关闭不能注销新实例。
 
 媒体查 `client-mod:client.gui.GuiScreen#surfaceGif`、`client-mod:client.media.MediaManager#registerVideoDecoder`。核对 GIF 的局部帧和回退、视频乱序时间戳、关闭中断和纹理释放。用 `client-mod:client.NeigeEngineMod#activateBoundButton` 验证本地按钮触发已绑定动作，避免把服务端字符串当成本地指令执行。
 

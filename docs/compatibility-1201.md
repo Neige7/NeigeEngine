@@ -4,24 +4,24 @@
 
 | 运行环境 | 发布文件名 | 安装目录 |
 | --- | --- | --- |
-| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.8.0.jar` | 后端 `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.8.0.jar` | 客户端 `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.8.0.jar` | 后端 `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.8.0.jar` | 客户端 `mods/` |
-| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.8.0.jar` | 代理 `plugins/` |
+| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.9.0.jar` | 后端 `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.9.0.jar` | 客户端 `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.9.0.jar` | 后端 `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.9.0.jar` | 客户端 `mods/` |
+| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.9.0.jar` | 代理 `plugins/` |
 | 两个版本共用 · 后端前置 | `MySQLSaferModified-1.2.7.jar` | 每个后端的 `plugins/`，只放一份 |
 
 26.3 的后端和客户端使用 Java 25，1.20.1 使用 Java 17。Velocity 统一使用 Java 25。两个版本共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
 
-## 1.8.0 模型泛光 {#bloom-180}
+## 1.9.0 双版本模型泛光 {#bloom-180}
 
-26.3 支持[独立遮罩与近远光晕](effects.md#model-bloom)。1.20.1 保留原有全亮发光面，忽略泛光设置。为双版本资源保留发光贴图，单独的 `_bloom.png` 不会产生全亮层。
+26.3 从 1.8.0、1.20.1 从 1.9.0 起支持[独立遮罩与近远光晕](effects.md#model-bloom)。两端共用档位、预算和辉光动作。为关闭后处理的客户端保留发光贴图，单独的 `_bloom.png` 不会产生全亮层。
 
 ## 1.7.0 扩展范围 {#extensions-170}
 
 两个版本都支持[实例播放](effects.md#scene-placement)、[自动变速动作](living-models.md#clip-library)、[镜头路径计时](camera.md#camera-timing)、分手持视角和 GUI、HUD、容器绘制接口。各平台附属需要针对相应客户端类型编译。
 
-26.3 另有聊天接管、玩家头颅方块模型和辉光后处理。Forge 保留原聊天和头颅渲染，发光贴图正常显示，`entity-glow.supported` 为 `false`。Forge 的手持姿态只用于替换模型。
+1.9.0 起，Forge 也支持[聊天接管和落地玩家头颅模型](extension-guide.md#client-surfaces)、[原版生物定格和恢复](camera.md#camera-timing)以及[实体和手持辉光](item-models.md)。两端的 `entity-glow.supported` 均为 `true`，实际绘制还取决于档位、光影包和渲染目标。
 
 ## 1.20.1 的支持范围
 

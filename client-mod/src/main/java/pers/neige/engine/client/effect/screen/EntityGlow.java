@@ -1,50 +1,37 @@
 package pers.neige.engine.client.effect.screen;
 
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
-import java.util.List;
 import java.util.function.BooleanSupplier;
 import lombok.NonNull;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.Projection;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Vector4f;
 import pers.neige.engine.common.nbt.NbtCompound;
 
 /** Opt-in bloom of authored emission textures. Render targets belong to the render thread.
  * Nothing in the scene colour buffer, menus or the HUD participates in the light mask. */
-public final class EntityGlow {
-    private static final GlowBatch batch = new GlowBatch();
-    private static final BloomSettings.Quality QUALITY = BloomSettings.Quality.read(
+public final class EntityGlow extends GlowRenderer {
+    static final GlowBatch batch = new GlowBatch();
+    static final BloomSettings.Quality QUALITY = BloomSettings.Quality.read(
         System.getProperty("neigeengine.bloom", "medium"));
     private static final int MAX_VERTICES = 262144, MAX_DRAWS = 128;
     private static @Nullable BooleanSupplier shaderPack;
     private static boolean checkedPack;
-    private static volatile int modelDraws, modelVertices, masks, fallbacks, dropped, layers;
-    private static volatile long targetBytes;
-    private static volatile GlowProfile defaults = GlowProfile.OFF, profile = GlowProfile.OFF;
-    private static volatile String error = "", active = "";
+    static volatile int modelDraws, modelVertices, masks, fallbacks, dropped, layers;
+    static volatile long targetBytes;
+    static volatile GlowProfile defaults = GlowProfile.OFF, profile = GlowProfile.OFF;
+    static volatile String error = "", active = "";
     private record Trigger(String id, GlowProfile value) {}
     private static volatile java.util.Map<String,Trigger> clips = java.util.Map.of();
     private static volatile boolean reset;
-    private static boolean accepting;
-    private static @Nullable Targets targets;
-    private static int idle;
-    private static volatile int frames, skipped, rejected, lastVertices, width, height;
-    private static volatile int handFrames, handVertices;
-    private static volatile long worldPixels, handPixels, fullPixels;
-    private static volatile float projectionA, projectionB;
-    private static final Matrix4f IDENTITY = new Matrix4f();
+    static boolean accepting;
+    static int idle;
+    static volatile int frames, skipped, rejected, lastVertices, width, height;
+    static volatile int handFrames, handVertices;
+    static volatile long worldPixels, handPixels, fullPixels;
+    static volatile float projectionA, projectionB;
 
     private EntityGlow() {}
 
@@ -95,6 +82,12 @@ public final class EntityGlow {
         if (name.equals("*") || name.equals(active)) { profile = defaults; active = ""; }
     }
 
+    /** Invalidate cached mask sizes even when only the client resource pack changes. */
+    public static void refresh() {
+        if (!error.equals("profile")) error = "";
+        reset = true;
+    }
+
     public static void begin() {
         if (reset) {
             reset = false;
@@ -122,7 +115,12 @@ public final class EntityGlow {
 
     private static @NonNull BooleanSupplier detectShaderPack() {
         try {
-            var api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Class<?> api;
+            try {
+                api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            } catch (ClassNotFoundException older) {
+                api = Class.forName("net.coderbot.iris.api.v0.IrisApi");
+            }
             var instance = api.getMethod("getInstance").invoke(null);
             var active = api.getMethod("isShaderPackInUse");
             return () -> {
@@ -160,14 +158,9 @@ public final class EntityGlow {
             dropped++;
             return emission == null || !batch.fits(vertices / 4) ? output : capture(emission,pose,output,intensity);
         }
-        if (mask != null) {
-            var manager = Minecraft.getInstance().getTextureManager();
-            var source = manager.getTexture(texture).getTexture();
-            var weight = manager.getTexture(mask).getTexture();
-            if (source.getWidth(0) != weight.getWidth(0) || source.getHeight(0) != weight.getHeight(0)) {
-                mask = null;
-                fallbacks++;
-            }
+        if (mask != null && !matches(texture, mask)) {
+            mask = null;
+            fallbacks++;
         }
         if (mask == null && emission == null) return output;
         modelDraws++;
@@ -177,80 +170,8 @@ public final class EntityGlow {
             settings.total() * (mask == null ? intensity : 1), settings.farShare(QUALITY));
     }
 
-    public static void afterLevel(@NonNull RenderLevelStageEvent.AfterLevel event) {
-        accepting = false;
-        var camera = event.getLevelRenderState().cameraRenderState;
-        lastVertices = batch.vertices();
-        if (lastVertices == 0) {
-            skipped++;
-            if (targets != null && ++idle >= 120) release();
-            return;
-        }
-        var matrix = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);
-        draw(matrix, camera.projectionMatrix, Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(), false);
-    }
-
     public static void beginHands() {
         beginLayer();
-    }
-
-    // Hand vertices include the inverse camera rotation and view bob. Vanilla uses a
-    // separate projection and can attach an alternate depth target to the main colour.
-    public static void afterHands(@NonNull CameraRenderState camera, @NonNull Projection projection,
-                                  @NonNull GpuTextureView depth) {
-        accepting = false;
-        handVertices = batch.vertices();
-        if (handVertices == 0) return;
-        var lens = projection.getMatrix(new Matrix4f());
-        draw(new Matrix4f(lens).mul(camera.viewRotationMatrix), lens, depth, true);
-    }
-
-    private static void draw(Matrix4f matrix, Matrix4fc projection, @Nullable GpuTextureView depth, boolean hands) {
-        var cfg = profile;
-        var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        var color = main.getColorTextureView();
-        if (color == null || depth == null || !ScreenPreset.supportsTarget(
-                color.getWidth(0), color.getHeight(0), color.texture().getFormat() == GpuFormat.RGBA8_UNORM)) {
-            skipped++;
-            return;
-        }
-        int w = color.getWidth(0), h = color.getHeight(0), scale = cfg.divisor(w,h);
-        try {
-            idle = 0;
-            boolean hdr = !hands && modelDraws > 0;
-            // Promote once for model bloom. A subsequent hand pass must not resize the shared mask.
-            if (targets != null && (!targets.matches(w,h,scale) || hdr && !targets.hdr)) release();
-            if (targets == null) targets = new Targets(w,h,scale,hdr);
-            var t = targets;
-            batch.render(t.mask, matrix);
-            // 26.3 uses reversed depth with zero at the far plane.
-            projectionA = projection.m22();
-            projectionB = projection.m32();
-            int count = !batch.wide ? 1 : QUALITY == BloomSettings.Quality.HIGH ? 3 : 2;
-            var input = List.of(t.mask.getColorTextureView(),t.mask.getDepthTextureView(),depth);
-            long pixels = 0, full = 0;
-            for (int i = 0; i < count; i++) {
-                var layer = t.layer(i);
-                pixels += layer.blur(matrix,input,cfg, batch.wide ? (i == 0 ? -1 : 1) : 0);
-                full += (long)layer.w * layer.h * (1+2*cfg.iterations());
-            }
-            var near = t.layer(0).ping;
-            var wide = count >= 2 ? t.layer(1).ping : near;
-            var outer = count == 3 ? t.layer(2).ping : wide;
-            // The coarsest layer has the widest filter footprint. Include the bilinear upsample margin.
-            int margin = cfg.margin() * (scale << (count-1));
-            var area = batch.area(matrix,w,h).spread(w,h,margin,margin);
-            GlowShaders.COMBINE.drawInto(color,List.of(near,wide,outer,depth),IDENTITY,
-                new Vector4f(projectionA,projectionB,cfg.strength(),count-1),area,false);
-            fullPixels = full;
-            if (hands) { handFrames++; handPixels = pixels; }
-            else { frames++; worldPixels = pixels; layers = count; }
-        } catch (RuntimeException failure) {
-            error = failure.getClass().getSimpleName();
-            java.util.logging.Logger.getLogger("NeigeEngine").log(java.util.logging.Level.WARNING,
-                "Entity glow disabled until resource reload",failure);
-            release();
-        }
     }
 
     public static void end() {
@@ -258,9 +179,8 @@ public final class EntityGlow {
         batch.reset();
     }
 
-    private static void release() {
-        if (targets != null) targets.close();
-        targets = null;
+    static void release() {
+        releaseTargets();
         width = height = 0;
         targetBytes = 0;
     }
@@ -268,87 +188,13 @@ public final class EntityGlow {
     public static void close() {
         end();
         release();
-        GlowShaders.close();
-    }
-
-    private static GpuTextureView buffer(String name, int w, int h) {
-        var device = RenderSystem.getDevice();
-        var tex = device.createTexture(name,GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
-            GpuFormat.RGBA16_FLOAT,w,h,1,1);
-        try { return device.createTextureView(tex); }
-        catch (RuntimeException failed) { tex.close(); throw failed; }
-    }
-
-    private static final class Layer implements AutoCloseable {
-        final int w, h;
-        final GpuTextureView ping, pong;
-
-        Layer(int w, int h) {
-            this.w = w;
-            this.h = h;
-            ping = buffer("NeigeEngine emission horizontal",w,h);
-            try { pong = buffer("NeigeEngine emission vertical",w,h); }
-            catch (RuntimeException failed) { WorldShader.release(ping); throw failed; }
-            targetBytes += 16L * w * h;
-        }
-
-        long blur(@NonNull Matrix4f matrix, @NonNull List<GpuTextureView> input, @NonNull GlowProfile cfg, int split) {
-            var area = batch.area(matrix,w,h);
-            long pixels = area.pixels();
-            GlowShaders.VISIBLE.drawInto(ping,input,IDENTITY,new Vector4f(projectionA,projectionB,0,split),area,true);
-            var from = List.of(ping);
-            var back = List.of(pong);
-            for (int i = 0; i < cfg.iterations(); i++) {
-                float radius = cfg.radiusAt(i);
-                int reach = cfg.reach(i);
-                // Clear on first use and expand the scissor by the filter margin on every pass.
-                area = area.spread(w,h,reach,0);
-                pixels += area.pixels();
-                GlowShaders.BLUR.drawInto(pong,from,IDENTITY,new Vector4f(radius,0,0,0),area,i==0);
-                area = area.spread(w,h,0,reach);
-                pixels += area.pixels();
-                GlowShaders.BLUR.drawInto(ping,back,IDENTITY,new Vector4f(0,radius,0,0),area,false);
-            }
-            return pixels;
-        }
-
-        @Override public void close() {
-            WorldShader.release(pong);
-            WorldShader.release(ping);
-        }
-    }
-
-    private static final class Targets implements AutoCloseable {
-        final int w, h, divisor;
-        final boolean hdr;
-        final TextureTarget mask;
-        final Layer[] buffers = new Layer[3];
-        Targets(int w, int h, int scale, boolean hdr) {
-            this.w=w; this.h=h; divisor=scale;
-            this.hdr=hdr;
-            width = Math.ceilDiv(w,scale);
-            height = Math.ceilDiv(h,scale);
-            mask = new TextureTarget("NeigeEngine emission",w,h,
-                hdr ? GpuFormat.RGBA16_FLOAT : GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
-            targetBytes = (hdr ? 12L : 8L) * w * h;
-        }
-        @NonNull Layer layer(int index) {
-            if (buffers[index] == null) {
-                int scale = divisor << index;
-                buffers[index] = new Layer(Math.ceilDiv(w,scale),Math.ceilDiv(h,scale));
-            }
-            return buffers[index];
-        }
-        boolean matches(int x, int y, int scale) { return w==x && h==y && divisor==scale; }
-        @Override public void close() {
-            for (var layer : buffers) if (layer != null) layer.close();
-            mask.destroyBuffers();
-        }
+        closeShaders();
     }
 
     public static @NonNull JsonObject state() {
         var data = new JsonObject();
         var cfg = profile;
+        data.addProperty("supported",true);
         data.addProperty("enabled",cfg.enabled());
         data.addProperty("bloom-quality",QUALITY.name().toLowerCase(java.util.Locale.ROOT));
         data.addProperty("bloom-draws",modelDraws);

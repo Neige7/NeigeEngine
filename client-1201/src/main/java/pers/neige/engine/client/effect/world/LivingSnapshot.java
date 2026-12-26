@@ -23,6 +23,12 @@ public final class LivingSnapshot {
     final int lightCoords;
     final float partialTick, ageInTicks;
     float bodyRot;
+    @Nullable HeldPose hold;
+
+    public static float present(@NonNull LivingEntity entity, int field, float live) {
+        val state = ((Holder)entity).neigeengine$frame();
+        return state == null || state.hold == null ? live : state.hold.sample(field, live);
+    }
     final double x, y, z;
     public @Nullable Component nameTag;
     @Nullable Component scoreText;

@@ -57,9 +57,9 @@ public record LivingFrame(@NonNull BedrockModel model, @NonNull ModelPose pose, 
             stack.translate(frame.offset.x, frame.offset.y, frame.offset.z);
             val metrics = frame.metrics;
             val out = collector.getBuffer(frame.model.renderType());
-            metrics.vertices = frame.model.drawModel(new Matrix4f(stack.last().pose()), out, frame.pose);
+            metrics.vertices = frame.model.drawWorld(new Matrix4f(stack.last().pose()), out, frame.pose, false);
             if (frame.model.emissive()) {
-                metrics.emissiveVertices = frame.model.drawModel(new Matrix4f(stack.last().pose()),
+                metrics.emissiveVertices = frame.model.drawWorld(new Matrix4f(stack.last().pose()),
                     collector.getBuffer(frame.model.emissionType()), frame.pose, true);
             }
             metrics.layers = frame.pose.layers();

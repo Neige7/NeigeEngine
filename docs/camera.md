@@ -112,6 +112,8 @@ travel:
 
 在 `effect-extensions/` 可定义 `type: camera-impact`，以 `match-clip` 指定本地玩家的动作，`window-ms` 为 50 至 5000，`duration-ms` 为 16 至 1000，`pitch` 和 `roll` 分别限制在正负 8 度。每次动作只接受一次窗口内反馈。另用 `type: animation-hold` 挂载到非玩家目标，使姿态短暂停留 1 至 200 毫秒。
 
+1.9.0 起，两个客户端均可定格原版生物与替换模型。原版生物在释放后用 250 毫秒平滑恢复到当前姿态。定格只影响显示，实体移动、AI 和游戏刻照常运行。
+
 ## 联调
 
 读取测试客户端 `neige-effects.camera-editor`。检查 `recording`、`points`、`last-tick`、`playing` 和 `elapsed`。回放期间 `neige-effects.camera` 为 `@recording`。聚焦时 `focus` 为 entity 或 world，`focus-samples` 在渲染回调中递增，`target-x`、`target-y`、`target-z` 为本帧目标位置。用游戏相机位置、偏航和俯仰独立核对实际朝向。停止后核对原版视角及角色位置。

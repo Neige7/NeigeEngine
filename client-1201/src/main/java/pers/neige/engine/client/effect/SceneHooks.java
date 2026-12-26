@@ -9,6 +9,7 @@ import net.minecraftforge.event.TickEvent;
 import pers.neige.engine.client.platform.WorldFrame;
 import pers.neige.engine.client.effect.navigation.Navigation;
 import pers.neige.engine.client.effect.screen.ClientEnvironment;
+import pers.neige.engine.client.effect.screen.EntityGlow;
 import pers.neige.engine.client.effect.screen.ScreenEffects;
 import pers.neige.engine.client.effect.world.WorldEffects;
 
@@ -27,6 +28,7 @@ final class SceneHooks {
             if (event.getLevel() == Minecraft.getInstance().level) pers.neige.engine.client.platform.WorldProjection.clear();
         });
         bus.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) EntityGlow.afterLevel(event);
             if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
             val level = Minecraft.getInstance().level;
             if (level == null) return;
@@ -42,7 +44,11 @@ final class SceneHooks {
             }
         });
         bus.addListener((TickEvent.RenderTickEvent event) -> {
-            if (event.phase == TickEvent.Phase.END) world.afterFrame();
+            if (event.phase == TickEvent.Phase.START) EntityGlow.begin();
+            else {
+                EntityGlow.end();
+                world.afterFrame();
+            }
         });
         environment.register();
         bus.addListener(navigation::hud);

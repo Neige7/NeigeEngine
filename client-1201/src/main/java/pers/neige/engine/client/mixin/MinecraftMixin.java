@@ -14,5 +14,6 @@ abstract class MinecraftMixin {
     private void neigeengine$shutdown(@NotNull CallbackInfo ci) {
         var effects = WorldFrame.effects();
         if (effects != null) effects.shutdown();
+        pers.neige.engine.client.effect.screen.EntityGlow.close();
     }
 }

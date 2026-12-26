@@ -327,7 +327,7 @@ The 26.3 test pack in this screenshot includes a deliberately broken scale chann
 
 #### Model bloom {#model-bloom}
 
-Since 1.8.0, the 26.3 client can draw a soft halo around selected regions of world models and living entity replacements. Add `bloom` next to `geometry` in a preset under `models/`. The example enables this optional effect and keeps the default numeric values.
+Both clients (26.3 from 1.8.0 and 1.20.1 from 1.9.0) can draw a soft halo around selected regions of world models and living entity replacements. Add `bloom` next to `geometry` in a preset under `models/`. The example enables this optional effect and keeps the default numeric values.
 
 ```yaml
 # Preset ID.
@@ -356,7 +356,7 @@ For Bedrock, place a matching `gem_bloom.png` beside the base texture. White sel
 
 Run `neigeengine reload` and try the client action `play-effect: glowing-gem`. A model can opt in independently. It shares range, strength, blur settings and depth tests with [ordinary glow](item-models.md). Each model contributes once. Use `entity-glow: start` to include ordinary emission, `entity-glow: stop` to disable both while keeping full-bright textures, and `entity-glow: default` to restore the configured defaults. Disabling model bloom still allows ordinary glow on emissive textures.
 
-Set the client JVM option `-Dneigeengine.bloom=medium` to choose quality. The narrow pass defaults to half resolution and follows global quality and resolution limits. `low` combines both weights in that pass. `medium` adds a wide halo at half its width and height when needed. `high` halves both dimensions again for an outer halo. `off` and unknown values disable glow post-processing. Model bloom reserves up to 128 draws and 262,144 quad vertices per frame. Models beyond this budget fall back to ordinary emission glow if enabled and space permits. GUI previews, 1.20.1, active Iris shader packs and unsupported targets retain existing emission.
+Set the client JVM option `-Dneigeengine.bloom=medium` to choose quality. The narrow pass defaults to half resolution and follows global quality and resolution limits. `low` combines both weights in that pass. `medium` adds a wide halo at half its width and height when needed. `high` halves both dimensions again for an outer halo. `off` and unknown values disable glow post-processing. Model bloom reserves up to 128 draws and 262,144 quad vertices per frame. Models beyond this budget fall back to ordinary emission glow if enabled and space permits. GUI previews, active Iris or Oculus shader packs and unsupported targets retain existing emission.
 
 #### Common MoLang expressions
 

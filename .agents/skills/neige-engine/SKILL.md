@@ -7,6 +7,8 @@ description: 在 NeigeEngine 源码仓库中配置、排查、开发和验证 Mi
 
 ## English
 
+For 1.9.0, verify custom chat, player head models, pose holds, entity and hand glow and model bloom on [both clients](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#bloom-180).
+
 Answer in the user's language. For English requests, start with the [English manual](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/source-guide.md) and the matching source in this checkout. Load only the relevant shared symbol maps below. Their notes are in Chinese. Keep identifiers, configuration keys, command names and paths unchanged.
 
 | Task | Source map | English manual |
@@ -24,6 +26,8 @@ Source references such as `server-plugin:manager.GuiManager#open` identify a mod
 When updating the manual, keep Chinese and English pages under the same document ID. Follow the [bilingual site guide](../../../docs/README.en.md) and run `python -B .agents/skills/neige-engine/scripts/check_sources.py` from the repository root.
 
 ## 中文
+
+1.9.0 起，聊天接管、玩家头颅模型、姿态定格、实体与手持辉光、模型泛光均按[双版本范围](../../../docs/compatibility-1201.md#bloom-180)核查。
 
 从当前检出的仓库回答。先识别用户要的是配置、附属、引擎改动、故障复现还是文档。只加载命中的参考页。检查已有差异，保留用户改动。如有 `AGENTS.md`，遵循其适用范围内的指引。引擎根目录有 `settings.gradle`、`common/`、`server-plugin/` 和 `client-mod/`。若仅有运行包，按相同版本的手册回答，说明哪些实现细节尚未核实。
 

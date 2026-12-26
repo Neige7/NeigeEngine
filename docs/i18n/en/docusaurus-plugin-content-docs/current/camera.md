@@ -112,6 +112,8 @@ travel:
 
 In `effect-extensions/` define `type: camera-impact` with `match-clip` for the local player's current animation. Set `window-ms` to 50–5000, `duration-ms` to 16–1000 and `pitch` and `roll` to at most 8 degrees in either direction. Each animation accepts one response in its window. Attach a separate `type: animation-hold` to a non-player target to hold its pose for 1–200 milliseconds.
 
+As of 1.9.0 both clients can hold vanilla and replacement models. Vanilla mobs blend back to their current pose over 250 milliseconds after release. Movement, AI and game ticks continue throughout the visual hold.
+
 ## Integration checks
 
 Inspect `recording`, `points`, `last-tick`, `playing` and `elapsed` in `neige-effects.camera-editor`. During playback `neige-effects.camera` is `@recording`. When focusing, `focus` is `entity` or `world`, `focus-samples` increments in render callbacks and `target-x`, `target-y`, `target-z` report the frame target. Cross-check game camera position, yaw and pitch independently. Check vanilla view and player position after stopping.

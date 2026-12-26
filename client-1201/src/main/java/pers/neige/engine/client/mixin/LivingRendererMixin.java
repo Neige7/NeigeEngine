@@ -7,6 +7,8 @@ import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -20,6 +22,47 @@ import pers.neige.engine.client.platform.WorldFrame;
 @Mixin(LivingEntityRenderer.class)
 abstract class LivingRendererMixin extends EntityRenderer<LivingEntity> {
     protected LivingRendererMixin(EntityRendererProvider.@NotNull Context context) { super(context); }
+
+    private static final String RENDER = "m_7392_(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
+    private static final String BOB = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;m_6930_(Lnet/minecraft/world/entity/LivingEntity;F)F";
+    // Fourth model access is immediately before prepareMobModel, after the baby walk multiplier.
+    private static final String MODEL = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;f_115290_:Lnet/minecraft/client/model/EntityModel;";
+
+    @ModifyVariable(method = RENDER, index = 8, remap = false,
+        at = @At(value = "INVOKE", target = BOB))
+    private float neigeengine$bodyYaw(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 0, live);
+    }
+
+    @ModifyVariable(method = RENDER, index = 10, remap = false,
+        at = @At(value = "FIELD", target = MODEL, ordinal = 3))
+    private float neigeengine$headYaw(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 1, live);
+    }
+
+    @ModifyVariable(method = RENDER, index = 11, remap = false,
+        at = @At(value = "FIELD", target = MODEL, ordinal = 3))
+    private float neigeengine$pitch(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 2, live);
+    }
+
+    @ModifyVariable(method = RENDER, index = 12, remap = false,
+        slice = @Slice(from = @At(value = "INVOKE", target = BOB)), at = @At("STORE"))
+    private float neigeengine$age(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 3, live);
+    }
+
+    @ModifyVariable(method = RENDER, index = 13, remap = false,
+        at = @At(value = "FIELD", target = MODEL, ordinal = 3))
+    private float neigeengine$speed(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 4, live);
+    }
+
+    @ModifyVariable(method = RENDER, index = 14, remap = false,
+        at = @At(value = "FIELD", target = MODEL, ordinal = 3))
+    private float neigeengine$walk(float live, LivingEntity entity) {
+        return LivingSnapshot.present(entity, 5, live);
+    }
 
     @Inject(method = "m_7392_(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
         at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;m_85836_()V", ordinal = 0),
