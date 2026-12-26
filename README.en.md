@@ -47,7 +47,7 @@ If the engine cannot support your use case, [open an issue](https://github.com/N
 
 ## Sponsors
 
-Thank you for supporting NeigeEngine. Your donations help us develop and maintain this free, open source project.
+Thank you to our sponsors! Each donation helps us develop and maintain both NeigeEngine and NeigeMobs.
 
 | Sponsor | Contribution |
 | --- | ---: |
@@ -61,7 +61,7 @@ Thank you for supporting NeigeEngine. Your donations help us develop and maintai
 | 绝世嘉豪 | CNY 100 |
 | fake | CNY 50 |
 
-If you find NeigeEngine useful, you can [support Neige on Afdian](https://ifdian.net/a/Neige).
+If you find NeigeEngine or NeigeMobs useful, you can [support Neige on Afdian](https://ifdian.net/a/Neige).
 
 ## Development
 

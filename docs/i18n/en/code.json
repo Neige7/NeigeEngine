@@ -188,8 +188,8 @@
   "赞助致谢": {
     "message": "Sponsors"
   },
-  "感谢以下朋友无偿赞助 NeigeEngine，支持这个免费开源项目的开发与维护！": {
-    "message": "Thank you for supporting NeigeEngine. Your donations help us develop and maintain this free, open source project."
+  "感谢以下朋友的慷慨捐赠！每笔捐赠同时支持 NeigeEngine 和 NeigeMobs 的开发与维护。": {
+    "message": "Thank you to our sponsors! Each donation helps us develop and maintain both NeigeEngine and NeigeMobs."
   },
   "{amount} 元": {
     "message": "CNY {amount}"
