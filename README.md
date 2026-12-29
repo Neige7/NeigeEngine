@@ -49,7 +49,7 @@
 
 ## 赞助致谢
 
-感谢以下朋友的慷慨捐赠！每笔捐赠同时支持 NeigeEngine 和 NeigeMobs 的开发与维护。
+感谢以下朋友的慷慨捐赠！每笔捐赠同时支持 NeigeEngine、NeigeMobs 和 NeigeDungeon 的开发与维护。
 
 | 赞助者 | 赞助金额 |
 | --- | ---: |
@@ -63,7 +63,7 @@
 | 绝世嘉豪 | 100 元 |
 | fake | 50 元 |
 
-如果 NeigeEngine 或 NeigeMobs 对你有帮助，欢迎[在爱发电支持 Neige](https://ifdian.net/a/Neige)。
+如果 NeigeEngine、NeigeMobs 或 NeigeDungeon 对你有帮助，欢迎[在爱发电支持 Neige](https://ifdian.net/a/Neige)。
 
 ## 开发
 
