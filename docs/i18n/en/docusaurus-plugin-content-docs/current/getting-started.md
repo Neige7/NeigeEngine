@@ -44,7 +44,22 @@ In this 26.3 `layout-test` screen, scroll to reveal the third row. Clicking a ch
 
 Skip this section if you already have the JARs. Use JDK 25 with the repository's Gradle Wrapper. The 1.20.1 builds target Java 17. Supply local game libraries separately.
 
-Gradle resolves NeigeItems 1.22.2 from `https://r.irepo.space/maven/`, reads MySQLSaferModified 1.2.7 from `libs/` and fetches PlaceholderAPI 2.11.6 from Maven. PlaceholderAPI is optional at runtime. Install the full NeigeItems release on the server instead of its compile-time API.
+Gradle resolves NeigeItems 1.22.3 from `https://r.irepo.space/maven/`, reads MySQLSaferModified 1.2.7 from `libs/` and fetches PlaceholderAPI 2.11.6 from Maven. PlaceholderAPI is optional at runtime. Install the full NeigeItems release on the server instead of its compile-time API.
+
+Before the first build, use JDK 21, Git, Ant and Maven to run these commands from the repository root. Use the same [Nashorn fork](https://github.com/Neige7/nashorn/tree/f6ab51eee21cd3ebee41027669feb932d2749e3a) as NeigeItems 1.22.3. Install the POM with the JAR to resolve ASM 9.11.1. Skip this step if the same version is already installed.
+
+```bash
+git clone https://github.com/Neige7/nashorn.git build/nashorn-source
+(
+  cd build/nashorn-source
+  git checkout --detach f6ab51eee21cd3ebee41027669feb932d2749e3a
+  ant -f make/nashorn/build.xml artifacts
+  artifact=build/nashorn/artifacts/nashorn-core-15.11.10
+  mvn -B install:install-file -Dfile="$artifact.jar" -DpomFile="$artifact.pom"
+)
+```
+
+Switch back to JDK 25 for Gradle. Both mods embed the same JAR from the `relocateNashorn` task. Shadow relocates Nashorn and ASM. The full NeigeItems plugin runs server scripts.
 
 Put the required files in `platforms/` or point `-Pplatform_root=/path/to/libraries` at an equivalent tree. A single-version build only needs that game's libraries. The proxy module requires Velocity.
 

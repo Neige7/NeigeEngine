@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("pers.neige.neigeitems:NeigeItems:1.22.2")
+    compileOnly("pers.neige.neigeitems:NeigeItems:1.22.3")
     compileOnly files(rootProject.file('libs/MySQLSaferModified-1.2.7.jar'))
     compileOnly('me.clip:placeholderapi:2.11.6') { transitive = false }
 }

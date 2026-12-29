@@ -1,4 +1,4 @@
-# NeigeEngine 1.10.0
+# NeigeEngine 1.10.1
 
 [简体中文](README.md) · **English**
 
@@ -15,6 +15,8 @@ Merge the sample files on a test server, reload, reconnect and run `/neigeengine
 Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 
 Try [aurora.bbmodel](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-animation) for global and quaternion rotations, weighted skinning, animated textures and a separate emission pass. Both formats share [MoLang animation expressions](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-molang). Generic Models support optional [LabPBR shaders with Iris and Oculus](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#pbr-study).
+
+In 1.10.1 both client mods bundle Nashorn 15.11.10, matching NeigeItems 1.22.3. Update the mod for your game version and restart the client. [No manual migration is required](docs/i18n/en/migrations/1.10.1.md).
 
 In 1.10.0 both clients support [layered player motion, controllers, dynamic bones, hand anchors and first-person arms](docs/i18n/en/docusaurus-plugin-content-docs/current/living-models.md) and [weapon strikes, charging, cancellation and release](docs/i18n/en/docusaurus-plugin-content-docs/current/weapon-animations.md). See [compatibility](docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#player-motion) for the experimental plaintext YSM spec 2 subset.
 
@@ -67,7 +69,7 @@ If you find NeigeEngine, NeigeMobs or NeigeDungeon useful, you can [support Neig
 
 ## Development
 
-- Use JDK 25 and the repository's Gradle Wrapper. [Prepare the game libraries](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md#5-build-from-source) and run `bash gradlew buildBoth` or `gradlew.bat buildBoth` on Windows. Each module writes JARs to `build/libs/`.
+- [Prepare the game libraries and install the Nashorn 15.11.10 fork with its POM](docs/i18n/en/docusaurus-plugin-content-docs/current/getting-started.md#5-build-from-source) in local Maven. Use JDK 25 to run `bash gradlew buildBoth` or `gradlew.bat buildBoth` on Windows. Each module writes JARs to `build/libs/`.
 - Gradle resolves NeigeItems from Maven. This repository includes the full MySQLSaferModified plugin. Both dependencies are compile-only and must be installed separately at runtime.
 - In `docs/`, run `npm ci`. Preview English with `npm start -- --locale en` or Chinese with `npm start`. Run `npm run build` for both. See [source navigation](docs/i18n/en/docusaurus-plugin-content-docs/current/source-guide.md) and the [server API](docs/i18n/en/docusaurus-plugin-content-docs/current/server-api.md).
 

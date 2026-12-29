@@ -18,7 +18,6 @@ sourceSets.main.java.srcDir rootProject.file('minecraft-shared/src/main/java')
 def clientLibraries = new File(modern_root, 'client/.minecraft/libraries')
 def patchedMinecraft = new File(clientLibraries, "net/neoforged/minecraft-client-patched/${neo_version}/minecraft-client-patched-${neo_version}.jar")
 def neoForge = new File(clientLibraries, "net/neoforged/neoforge/${neo_version}/neoforge-${neo_version}-universal.jar")
-def relocatedNashorn = file('libs/relocated-nashorn-15.4.jar')
 def supportingLibraries = fileTree(clientLibraries) {
     include '**/*.jar'
     exclude '**/net/minecraft/**'
@@ -71,7 +70,7 @@ processResources {
     from(mediaFixtureOutput) {
         into('assets/neigeengine/media')
     }
-    from(relocatedNashorn) {
+    from(rootProject.tasks.named('relocateNashorn')) {
         into('neigeengine-runtime')
     }
     from('src/main/templates') {

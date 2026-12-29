@@ -205,7 +205,7 @@ Client actions run in context order. Async-safe actions in `async` can run on an
 
 Loading compiles server lifecycle entries (`actions.server.open`, `actions.server.close`, their legacy forms and `open-actions`/`close-actions`), post conditions, allow and deny actions and component handlers. Server reload rebuilds them. It prepares `actions.client` for compilation when the mod receives a new description.
 
-The mod embeds `relocated-nashorn-15.4.jar` in an independent unnamed class loader. A syntax error records a client event and stops the chain. It grants no server access.
+NeigeItems supplies the server script engine. Both client mods load the bundled Nashorn 15.11.10 fork in a separate class loader. A syntax error records a client event and stops the chain. Client scripts have no server privileges.
 
 ## 9. Trust boundary
 

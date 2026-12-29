@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.10.1](../server-plugin/src/main/resources/migrations/1.10.1.md)** 将两个版本的[客户端脚本引擎](actions-and-scripting.md)更新到 Nashorn 15.11.10。无需手动迁移。更新对应的客户端 Mod 后重启游戏，复查按钮和 post 回调。
+
 **[1.10.0](../server-plugin/src/main/resources/migrations/1.10.0.md)** 在[两个版本](compatibility-1201.md#player-motion)增加玩家模型动作、明文 YSM 工程和武器阶段。无需手动迁移。先更新观察者的 Mod，再启用新预设。工程文件会以明文同步给客户端。
 
 **[1.9.0](../server-plugin/src/main/resources/migrations/1.9.0.md)** 为 Forge 1.20.1 补齐[聊天接管、头颅模型、姿态定格、实体和手持辉光及模型泛光](compatibility-1201.md#bloom-180)。无需手动迁移。从 1.8.0 升级仅提示，旧配置中的辉光设置会在更新后的 Forge 客户端生效。

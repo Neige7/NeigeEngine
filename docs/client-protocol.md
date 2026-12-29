@@ -380,7 +380,7 @@ post:
 
 点击按钮、复选框、物品/槽位或其他配置了客户端动作的组件，以及文本框变化、滚动和悬浮事件发生时，客户端先执行该组件的本地动作链，再发送 `neigeengine:action` 消息。客户端动作返回 `false` 时停止本地链，但不会改变服务端消息的权限校验。复选框本地状态和滚动偏移也会在客户端先更新。
 
-客户端动作由本地 ActionManager 调度，界面操作在客户端线程执行，使用 Mod 内嵌并由独立非命名类加载器加载的 `relocated-nashorn-15.4.jar`。它只获得 `client`、GUI ID、组件 ID、动作名、输入值和本地变量快照；不能访问 Bukkit、Player、服务端动作管理器或服务端命令。
+本地 ActionManager 调度客户端动作，界面操作在客户端线程执行。两个 Mod 都用独立类加载器加载 `neigeengine-runtime/relocated-nashorn.jar`（改版 Nashorn 15.11.10）。脚本只获得 `client`、GUI ID、组件 ID、动作名、输入值和本地变量快照，不能访问 Bukkit、Player、服务端动作管理器或服务端命令。
 
 客户端状态接口会额外暴露 `client-variables`、`hidden-components` 和 `client-events`，用于自动化测试观察纯客户端变更。这些字段只是客户端状态，不代表服务端已经接受任何业务操作。
 

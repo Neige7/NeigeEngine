@@ -44,7 +44,22 @@
 
 已有成套 JAR 的服主可跳过本节。源码构建使用仓库的 Gradle Wrapper 和 JDK 25。1.20.1 构件的编译目标为 Java 17。工程使用本地游戏库，单独下载仓库并不足以还原这些依赖。
 
-Gradle 从 `https://r.irepo.space/maven/` 下载 NeigeItems 1.22.2，使用仓库 `libs/` 下的 MySQLSaferModified 1.2.7。PlaceholderAPI 2.11.6 通过 Maven 解析，运行时按需安装。不要把用于编译的 NeigeItems 依赖包直接当作服务端发行包。
+Gradle 从 `https://r.irepo.space/maven/` 下载 NeigeItems 1.22.3，使用仓库 `libs/` 下的 MySQLSaferModified 1.2.7。PlaceholderAPI 2.11.6 通过 Maven 解析，运行时按需安装。不要把用于编译的 NeigeItems 依赖包直接当作服务端发行包。
+
+首次构建前，在仓库根目录用 JDK 21、Git、Ant 和 Maven 构建与 NeigeItems 1.22.3 相同的[改版 Nashorn](https://github.com/Neige7/nashorn/tree/f6ab51eee21cd3ebee41027669feb932d2749e3a)。安装时保留 POM 中的 ASM 9.11.1 依赖。已安装同一版本时可跳过此步。
+
+```bash
+git clone https://github.com/Neige7/nashorn.git build/nashorn-source
+(
+  cd build/nashorn-source
+  git checkout --detach f6ab51eee21cd3ebee41027669feb932d2749e3a
+  ant -f make/nashorn/build.xml artifacts
+  artifact=build/nashorn/artifacts/nashorn-core-15.11.10
+  mvn -B install:install-file -Dfile="$artifact.jar" -DpomFile="$artifact.pom"
+)
+```
+
+切回 JDK 25 后构建。两个 Mod 共用 `relocateNashorn` 任务生成的独立 JAR，Shadow 会重定位 Nashorn 和 ASM。服务端脚本由 NeigeItems 完整插件提供。
 
 把需要的平台文件按下表放在仓库的 `platforms/` 下，也可以传 `-Pplatform_root=/你的游戏库目录` 指向具有相同结构的外部目录。仅构建一个版本时只需对应的游戏库，代理插件单独依赖 Velocity。
 

@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.10.1](../../../../../server-plugin/src/main/resources/migrations/1.10.1.md)** updates the [client script engine](actions-and-scripting.md) to Nashorn 15.11.10 on both game versions. No manual migration is required. Update the mod, restart the client and check button actions and post callbacks.
+
 **[1.10.0](../../../../../server-plugin/src/main/resources/migrations/1.10.0.md)** adds player animation, plaintext YSM projects and weapon phases on [both versions](compatibility-1201.md#player-motion). No manual migration is required. Update viewers' mods before enabling new presets. Clients receive project files in plaintext.
 
 **[1.9.0](../../../../../server-plugin/src/main/resources/migrations/1.9.0.md)** brings [custom chat, player head models, pose holds, entity and held item glow and model bloom](compatibility-1201.md#bloom-180) to Forge 1.20.1. No manual migration is required. Upgrading from 1.8.0 only prints a notice. Existing glow settings now take effect on updated Forge clients.

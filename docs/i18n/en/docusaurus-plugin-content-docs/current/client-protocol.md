@@ -373,7 +373,7 @@ post:
 
 Clicks on buttons, checkboxes, items, slots or other components with client actions, plus typing, scrolling and hovering, run the local chain before sending `neigeengine:action`. A `false` result stops the local chain without changing server permission checks. Checkbox state and scrolling offsets also update locally first.
 
-The local ActionManager schedules actions. GUI operations run on the client thread. The mod embeds `relocated-nashorn-15.4.jar` in a separate unnamed class loader. Exposed context includes `client`, GUI ID, component ID, action name, input and a local variable snapshot. It has no Bukkit, Player, server action manager or server commands.
+The local ActionManager schedules actions. GUI operations run on the client thread. Both mods load `neigeengine-runtime/relocated-nashorn.jar` (the Nashorn 15.11.10 fork) in a separate class loader. Exposed context includes `client`, GUI ID, component ID, action name, input and a local variable snapshot. It has no Bukkit, Player, server action manager or server commands.
 
 Client diagnostics expose `client-variables`, `hidden-components` and `client-events` for automation. Local state alone cannot establish server acceptance.
 

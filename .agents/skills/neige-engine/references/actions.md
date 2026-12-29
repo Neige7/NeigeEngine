@@ -2,6 +2,8 @@
 
 ## 先判断执行端
 
+- 服务端使用 NeigeItems 提供的 Nashorn。两个 Mod 共用根任务 `relocateNashorn`，按[构建说明](../../../../docs/getting-started.md#5-从源码构建)安装改版 15.11.10 和 POM。核对成品的 `neigeengine-runtime/relocated-nashorn.jar`、脚本工厂和 Dynalink 服务声明，运行 `ClientScriptPolicyTest` 检查绑定和 Java 访问限制。
+
 - [动作和脚本](../../../../docs/actions-and-scripting.md)、[处理器参数](../../../../docs/action-reference.md)。从 `server-plugin:data.GuiDefinition#loadServerActions` 与 `server-plugin:data.GuiDefinition#loadClientActions` 确认分层。按键和事件也使用动作，但上下文未必有打开的 GUI。后端逻辑查 `server-plugin:manager.GuiActionManager`、`server-plugin:effect.EffectManager`、`server-plugin:effect.IntegrationManager`，未注册在引擎里的动作回到当前 NeigeItems 版本的 BaseActionManager。
 - 客户端入口 `client-mod:client.action.ActionManager#compile`、`client-mod:client.action.ActionManager#registerHandlers`、`client-mod:client.effect.ClientEffects#register`。按类型读 `client-mod:client.action.impl`。字符串以第一个冒号加空格分隔，动作列表有停止结果和顺序。查 `client-mod:client.action.ActionResult#from`、`client-mod:client.action.ActionManager#evalAsyncSafe`、`client-mod:client.action.ActionScope`。延迟和异步完成时检查作用域仍有效。
 - 两版的 `client-sound` 和脚本 `client.playSound` 共享 `client-mod:client.gui.sound.ClientUiSound#playFromArgs`、`client-mod:client.action.ActionApi#playSound` 和 `client-mod:client.gui.sound.ClientUiSound#play`。检查资源事件 ID、客户端线程、冷却去重、断线清理及不存在的音效。仅验证播放提交时不要宣称验证听感。

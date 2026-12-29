@@ -11,7 +11,7 @@ dependencies {
     compileOnly fileTree(dir: libs, include: '**/*.jar', excludes: ['net/minecraft/**', 'net/minecraftforge/forge/**'])
 }
 processResources {
-    from(rootProject.file('client-mod/libs/relocated-nashorn-15.4.jar')) { into 'neigeengine-runtime' }
+    from(rootProject.tasks.named('relocateNashorn')) { into 'neigeengine-runtime' }
     from(rootProject.file('client-mod/src/main/resources')) { include 'assets/neigeengine/**', 'ClientJavaScriptLib/**' }
     dependsOn ':client-mod:decodeMediaFixtures'
     from(rootProject.file('client-mod/build/generated/media-fixtures')) { into 'assets/neigeengine/media' }

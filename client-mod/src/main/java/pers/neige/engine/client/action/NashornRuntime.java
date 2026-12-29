@@ -21,7 +21,7 @@ final class NashornRuntime {
         val jar = Files.createTempFile("neigeengine-relocated-nashorn-", ".jar");
         jar.toFile().deleteOnExit();
         try (InputStream input = NashornRuntime.class.getResourceAsStream(
-            "/neigeengine-runtime/relocated-nashorn-15.4.jar")) {
+            "/neigeengine-runtime/relocated-nashorn.jar")) {
             if (input == null) throw new IllegalStateException("Missing bundled relocated Nashorn JAR");
             Files.copy(input, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }

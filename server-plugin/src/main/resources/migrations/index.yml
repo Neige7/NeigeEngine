@@ -183,3 +183,12 @@ player-motion:
   summary: "新增玩家分层动作、动态骨骼、双手挂点、第一人称手臂、武器阶段和明文 YSM 玩家工程。无需手动迁移，使用新功能请同步更新客户端。"
   # 仅提示，不导出迁移目录。
   critical: false
+
+# 两版客户端统一使用改版 Nashorn。
+client-nashorn:
+  # 对应的发布版本。
+  version: "1.10.1"
+  # 脚本语法和权限设置保持不变。
+  summary: "两个客户端已更新至 Nashorn 15.11.10。无需手动迁移，请更新对应的客户端 Mod。"
+  # 仅提示，不导出迁移目录。
+  critical: false

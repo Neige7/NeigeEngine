@@ -1,4 +1,4 @@
-# NeigeEngine 1.10.0
+# NeigeEngine 1.10.1
 
 **简体中文** · [English](README.en.md)
 
@@ -15,6 +15,8 @@
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 
 用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。两种模型共用 [MoLang 动画表达式](docs/effects.md#model-molang)。自由模型可选用 [Iris 和 Oculus 的 LabPBR 光影](docs/effects.md#pbr-study)。
+
+1.10.1 将两个客户端的 Nashorn 更新到 15.11.10，与 NeigeItems 1.22.3 一致。更新对应的 Mod 后重启客户端，[无需手动迁移](server-plugin/src/main/resources/migrations/1.10.1.md)。
 
 1.10.0 为两个版本加入[玩家分层动作、控制器、动态骨骼、双手挂点和第一人称手臂](docs/living-models.md)，支持[挥击、蓄力、取消和松弦](docs/weapon-animations.md)。可试用明文 YSM spec 2 玩家工程，支持范围与限制见[双版本对照](docs/compatibility-1201.md#player-motion)。
 
@@ -67,7 +69,7 @@
 
 ## 开发
 
-- 用 JDK 25 和仓库内的 Gradle Wrapper 编译。按[构建说明](docs/getting-started.md#5-从源码构建)准备游戏库后，执行 `bash gradlew buildBoth`，Windows 使用 `gradlew.bat buildBoth`。客户端和服务端各自从模块的 `build/libs/` 取包。
+- 按[构建说明](docs/getting-started.md#5-从源码构建)准备游戏库，将改版 Nashorn 15.11.10 和 POM 安装到本地 Maven。用 JDK 25 执行 `bash gradlew buildBoth`，Windows 使用 `gradlew.bat buildBoth`。客户端和服务端各自从模块的 `build/libs/` 取包。
 - NeigeItems 通过 Maven 解析。MySQLSaferModified 完整插件随仓库提供，运行时单独安装。两者均为编译期引用，不会打进引擎。
 - 在 `docs/` 下执行 `npm ci` 后，用 `npm start` 预览中文，`npm start -- --locale en` 预览英文，`npm run build` 一次构建两种语言。阅读[源码索引](docs/source-guide.md)和[附属开发接口](docs/server-api.md)了解扩展方式。
 
