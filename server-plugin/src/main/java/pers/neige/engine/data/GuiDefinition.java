@@ -277,12 +277,28 @@ public final class GuiDefinition {
             for (val key : List.of("layout", "fill", "hover-fill", "checked-fill", "font", "font-scale", "align", "wrap", "clip")) {
                 if (componentSection.contains(key)) component.getStyle().put(key, value(componentSection, key, Map.of()));
             }
+            if ("item".equals(component.type)) {
+                var options = itemOptions(componentSection);
+                component.getStyle().putAll(options);
+                // Keep previews inert on older clients too, unless actions are explicitly declared.
+                if (!options.isEmpty() && !componentSection.contains("swallow")) component.setSwallow(true);
+            }
             target.put(id, component);
             val childrenKey = "scroll".equals(component.getType()) ? "scrollable-parts" : "relative-parts";
             val children = nestedSection(componentSection, childrenKey);
             if (children != null) loadComponents(children, id, target, actions, templates);
             templates.leave(instance);
         }
+    }
+
+    @NonNull
+    static Map<String, Object> itemOptions(@NonNull ConfigurationSection section) {
+        var options = new LinkedHashMap<String, Object>();
+        for (var key : List.of("item-stack", "inventory-slot", "show-tooltip", "badge", "lines",
+            "decorations", "draw", "when", "inset", "required", "mark")) {
+            if (section.contains(key)) options.put(key, value(section, key, ""));
+        }
+        return options;
     }
 
     @NonNull

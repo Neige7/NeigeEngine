@@ -230,6 +230,71 @@ Unused fields are ignored. Use kebab-case keys and hyphenated component IDs.
 
 Coordinates start at the top left of the centered panel. Nested IDs use `$`, as in `list$entry-1`. Positions are relative to parents and clipped by scroll viewports.
 
+### Read-only item previews
+
+Save this example as `gui/item-preview.yml` for a regular GUI. Update the session variable `preview` with standard Base64 of a gzip-compressed item NBT compound for the target Minecraft version. Send only public display components. The icon passes clicks to the button declared underneath it.
+
+```yaml
+id: item-preview
+width: 144
+height: 64
+variables:
+  preview: ''
+  amount: ''
+  selected: 'false'
+components:
+  details:
+    type: button
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    actions:
+      client:
+        click:
+          - "client-close: "
+  icon:
+    type: item
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    item-stack: '<preview>'
+    show-tooltip: true
+    swallow: false
+    item-size: 20
+    inset: 2
+    decorations: true
+    badge: '<amount>'
+    lines: ['Click to close']
+    mark: '<selected>'
+    checked-fill: '#60FFD060'
+    hover-fill: '#38FFFFFF'
+  owned:
+    type: item
+    x: 60
+    y: 20
+    width: 20
+    height: 20
+    inventory-slot: 0
+    show-tooltip: true
+  sample:
+    type: item
+    x: 108
+    y: 20
+    width: 20
+    height: 20
+    item: minecraft:book
+    show-tooltip: true
+```
+
+- Choose one source. Legacy `item` materials and `<tooltip-item>` templates still work. `inventory-slot` reads the local player's zero-based inventory index. `item-stack` accepts up to 16,384 encoded characters. Conflicting stack sources, invalid slots and malformed packets leave no previous icon. The session cache holds at most 128 entries and resets on a world change.
+- Preview fields accept literals and `<variable>` references, read once per substitution without executing the result as nodes or scripts. Flags accept true/false or 1/0. `when` defaults to true and controls the component and its children. `required: true` rejects empty previews and their clicks. Optional empty cells can still show `lines`.
+- `item-size` (alias `size`, default 16) fits inside the bounds after `inset` (default 0). Scroll clipping applies. `draw: false` leaves the fill and tooltip. `decorations: false` hides native decoration. `badge` draws independent bottom-right text. An empty badge suppresses the number. On stack and inventory sources `count` also overrides the badge without mutating the stack. On materials it sets the numeric count. `mark` selects `checked-fill` ahead of `hover-fill`.
+- `show-tooltip` defaults to false. When enabled, `lines` adds a string or list to the native tooltip. NE rules can still replace the entire tooltip. Carried items, hidden tooltips and tooltip templates suppress nested prompts.
+- When replacing a tooltip in `RenderTooltipEvent.Pre`, call `gui.previewTooltipLines(event.getItemStack())` on the active `GuiScreen`. Pass the exact event stack. A match returns the immutable `List<String>` resolved for this frame, possibly empty. An empty stack, a copy, a different cell, a stale preview or a suppressed tooltip returns `null`. Render these strings literally and only in the replacement tooltip.
+- `swallow: false` passes input through. Previews only send explicitly declared actions and never perform slot interactions. A change in source, inventory contents or clip blocks stale clicks until repaint. Extensions can query `GuiScreen.isItemPreviewCurrent(id)`. Always validate actions and ownership on the server. Older clients read the original version 1 fields only. Update the client to use the new sources.
+
 ### Slot mapping and interaction
 
 Set a nonempty `identifier` on a `slot` to load real items on open and update. The client shows a snapshot and requests clicks. The server decides quantities, permissions and writes.

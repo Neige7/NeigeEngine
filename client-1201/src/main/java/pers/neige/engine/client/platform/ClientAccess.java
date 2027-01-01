@@ -2,6 +2,8 @@ package pers.neige.engine.client.platform;
 
 import lombok.NonNull;
 import lombok.val;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -26,6 +28,24 @@ public final class ClientAccess {
         try (val input = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(bytes))) {
             return ItemStack.of(NbtIo.read(input, new NbtAccounter(524288L)));
         }
+    }
+
+    public static boolean hidesPreviewTooltip(ItemStack stack) {
+        // 1.20.1 HideFlags apply to individual sections, not the whole tooltip.
+        return false;
+    }
+
+    public static void previewTooltip(GuiGraphicsExtractor graphics, Font font, ItemStack stack,
+                                      List<String> lines, int x, int y) {
+        if (lines.isEmpty()) {
+            if (!stack.isEmpty()) graphics.setTooltipForNextFrame(font, stack, x, y);
+            return;
+        }
+        var text = new ArrayList<Component>();
+        if (!stack.isEmpty()) text.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
+        for (String line : lines) text.add(Component.literal(line));
+        if (stack.isEmpty()) graphics.getGraphics().renderComponentTooltip(font, text, x, y, stack);
+        else graphics.getGraphics().renderTooltip(font, text, stack.getTooltipImage(), stack, x, y);
     }
 
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {

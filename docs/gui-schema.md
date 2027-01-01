@@ -234,6 +234,71 @@ components:
 
 坐标以 GUI 居中后的左上角为原点。`canvas` 与 `scroll` 的子组件 ID 使用 `$` 分隔层级，例如 `list$entry-1`。子组件坐标相对于父容器，`scroll` 子组件会被视口裁剪。
 
+### 只读物品预览
+
+在普通 GUI 中，将以下示例保存为 `gui/item-preview.yml`。服务端把展示副本按对应 Minecraft 版本的物品格式写成压缩 NBT，使用标准 Base64 编码后更新会话变量 `preview`。只发送允许公开的组件。图标上方没有额外点击区，点击穿透到先声明的按钮。
+
+```yaml
+id: item-preview
+width: 144
+height: 64
+variables:
+  preview: ''
+  amount: ''
+  selected: 'false'
+components:
+  details:
+    type: button
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    actions:
+      client:
+        click:
+          - "client-close: "
+  icon:
+    type: item
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    item-stack: '<preview>'
+    show-tooltip: true
+    swallow: false
+    item-size: 20
+    inset: 2
+    decorations: true
+    badge: '<amount>'
+    lines: ['点击关闭']
+    mark: '<selected>'
+    checked-fill: '#60FFD060'
+    hover-fill: '#38FFFFFF'
+  owned:
+    type: item
+    x: 60
+    y: 20
+    width: 20
+    height: 20
+    inventory-slot: 0
+    show-tooltip: true
+  sample:
+    type: item
+    x: 108
+    y: 20
+    width: 20
+    height: 20
+    item: minecraft:book
+    show-tooltip: true
+```
+
+- 来源三选一。保留原有材质 `item` 和提示模板中的 `<tooltip-item>`。`inventory-slot` 是本人背包的十进制下标，从 0 开始。`item-stack` 为完整展示栈，最多 16,384 个编码字符。两种新来源同时出现、越界或解码失败时不显示旧物。会话最多缓存 128 项，切换世界后重新解码。
+- 新展示字段使用字面量或 `<变量名>`，每帧读取，替换结果不会再次作为节点或脚本执行。布尔值可用 true/false 或 1/0。`when` 默认开启，关闭时隐藏组件和子项。`required: true` 拒绝空栈的展示和点击。正常空格可用 `lines` 提示。
+- `item-size`（或 `size`）默认 16，`inset` 默认 0。图标在可用区域内居中，服从滚动裁剪。`draw: false` 只保留底色和提示。`decorations: false` 隐藏原生数量和耐久等装饰。`badge` 独立绘制右下角文字，空字符串隐藏原生数字。完整栈和背包物品用 `count` 也可覆盖角标，只影响显示。材质仍使用数字 `count`。选中时 `mark` 使用 `checked-fill`，优先于 `hover-fill`。
+- `show-tooltip` 默认关闭。开启后原版提示追加 `lines` 字符串或列表。已有 NE 匹配规则仍可替换整个提示。手持拖动物品、物品禁止提示或正在绘制提示模板时不再弹出提示。
+- 附属在 `RenderTooltipEvent.Pre` 接管提示时，可对当前屏幕调用 `gui.previewTooltipLines(event.getItemStack())`。请直接传入事件中的栈。命中时返回本帧已展开的只读 `List<String>`，没有附加行时返回空列表。栈为空、传入副本、换格、预览失效或提示被禁用时返回 `null`。把返回行作为文字绘制，避免重复解析或再次添加到原版提示。
+- `swallow: false` 让下层控件独立响应。预览只执行显式声明的动作，不发槽物品或背包操作。点击时若来源、背包内容或裁剪已变化，等新帧重绘。扩展可用 `GuiScreen.isItemPreviewCurrent(id)` 查询。服务端仍须核对权限和实际物品。旧客户端只理解版本 1 的原字段，使用新来源时请一并更新客户端。
+
 ### 槽位映射与交互
 
 `slot` 默认仍是纯客户端展示组件。为它设置非空的 `identifier` 后，服务端会在打开和更新 GUI 时读取对应的真实槽位，客户端只负责显示该快照并提交点击意图；物品数量、权限和最终写入结果始终由服务端决定。

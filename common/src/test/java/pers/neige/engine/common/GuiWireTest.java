@@ -24,6 +24,32 @@ import pers.neige.engine.common.resource.ResourcePackage;
 
 class GuiWireTest {
     @Test
+    void itemPreviewsUseOnlyOptionalVersionOneValues() throws Exception {
+        var old = new GuiComponentData("icon", "", "item", Map.of("item", "minecraft:book"), Map.of());
+        var preview = new GuiComponentData("preview", "", "item",
+            Map.of("item-stack", "<preview>", "show-tooltip", true, "swallow", false), List.of(), Map.of());
+        var inventory = new GuiComponentData("owned", "", "item", Map.of("inventory-slot", 0), Map.of());
+        var gui = new GuiData("test", "预览", 320, 180, 0xCC202020, Map.of(), Map.of(),
+            List.of(old, preview, inventory), null);
+        var tag = NbtCodec.decode(NbtCodec.encode(gui.toNbt()));
+        assertEquals("1", tag.getString("version", ""));
+        var components = GuiData.fromNbt(tag).components();
+        assertEquals(Map.of("item", "minecraft:book"), components.get(0).values());
+        assertNull(components.get(0).value("item-stack"));
+        assertNull(components.get(0).value("show-tooltip"));
+        assertEquals(preview.values(), components.get(1).values());
+        assertTrue(components.get(1).serverActionsDeclared());
+        assertTrue(components.get(1).serverActions().isEmpty());
+        assertEquals(0, components.get(2).value("inventory-slot"));
+        // A reader which only asks for the original material/count sees no forged slot.
+        for (var item : components.subList(1, 3)) {
+            assertEquals("minecraft:air", item.value("item"));
+            assertEquals(1, item.value("count"));
+            assertEquals("", item.value("identifier"));
+        }
+    }
+
+    @Test
     void titleFontIsOptionalAndIndependentOfTitleText() throws Exception {
         NbtCompound tag = new NbtCompound().putString("id", "terminal").putString("title", "A中A");
         GuiData original = GuiData.fromNbt(tag);

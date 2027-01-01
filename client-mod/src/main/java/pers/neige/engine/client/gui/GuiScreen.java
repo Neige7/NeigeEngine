@@ -50,6 +50,7 @@ import pers.neige.engine.client.gui.component.GuiComponentFactory;
 import pers.neige.engine.client.gui.component.UiSlotStyle;
 import pers.neige.engine.client.gui.component.WidgetFont;
 import pers.neige.engine.client.gui.component.impl.InputComponent;
+import pers.neige.engine.client.gui.component.impl.ItemComponent;
 import pers.neige.engine.client.gui.motion.UiMotionEngine;
 import pers.neige.engine.client.gui.render.UiRenderContext;
 import pers.neige.engine.client.gui.render.UiStageScaler;
@@ -127,6 +128,10 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     private @Nullable GuiSurface surface;
     private boolean checkedSurface;
     private final SurfaceItems surfaceItems = new SurfaceItems();
+    @Getter(lombok.AccessLevel.NONE)
+    private final Map<ItemComponent, PreviewArea> previews = new LinkedHashMap<>();
+    @Getter(lombok.AccessLevel.NONE)
+    private ItemComponent hoveredPreview;
 
     /** Read-only display item from a server-provided session variable (base64 gzip NBT). */
     public @NonNull ItemStack surfaceItem(@NonNull String key) {
@@ -241,6 +246,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
             }
             if (isType(component, "scroll")) scrollOffsets.put(component.id(), 0);
             if (component instanceof InputComponent input) inputs.add(input);
+            if (component instanceof ItemComponent item && item.preview()) previews.put(item, null);
         }
     }
 
@@ -497,6 +503,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     @Override
     protected void init() {
+        hoveredPreview = null;
         updateStage();
         if (surface() == null) {
             for (val input : inputs) layoutInput(input, bounds(input), true);
@@ -564,6 +571,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                    float partialTick) {
+        hoveredPreview = null;
         refresh.frame();
         motionEngine.tickFrame(System.nanoTime(), hoveredComponent, this::resolveClientValue);
         updateStage();
@@ -572,6 +580,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
             local.draw(graphics, mouseX, mouseY, partialTick);
             return;
         }
+        if (!previews.isEmpty()) beginPreviews(mouseX, mouseY);
         if (stage != null) {
             val scaler = stage;
             graphics.fill(0, 0, width, height, background());
@@ -607,7 +616,64 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if ("transparent".equalsIgnoreCase(resolveClientValue("ne-slot-frame"))) {
             renderCursorAndTooltip(graphics, mouseX, mouseY, mouseX, mouseY);
+        } else if (hoveredPreview != null) {
+            renderPreviewTooltip(graphics, mouseX, mouseY);
         }
+    }
+
+    private PreviewArea previewArea(ItemComponent item) {
+        if (!isComponentVisible(item.id())) return null;
+        var area = PreviewArea.of(bounds(item));
+        for (GuiComponent part = item; part != null; part = components.get(part.parent())) {
+            if (componentTransform(part.id()).alpha() <= 0.004F) return null;
+            if (isType(part, "scroll")) area = area.clip(bounds(part));
+        }
+        return area.left() < area.right() && area.top() < area.bottom() ? area : null;
+    }
+
+    private void beginPreviews(int x, int y) {
+        double lx = stage == null ? x : stage.toLocalX(x);
+        double ly = stage == null ? y : stage.toLocalY(y);
+        var hit = PreviewArea.hover(reverseComponents(), part -> isComponentVisibleAt(part, lx, ly)
+            && (!(part instanceof ItemComponent item) || !item.preview() || previewArea(item) != null),
+            previews::containsKey, part -> isInteractive(part) || readOnlySlot(part));
+        hoveredPreview = hit instanceof ItemComponent item ? item : null;
+        int index = 0;
+        for (var entry : previews.entrySet()) {
+            var item = entry.getKey();
+            entry.setValue(previewArea(item));
+            item.beginFrame(index++, item == hoveredPreview);
+        }
+    }
+
+    /** True only while the visible preview still corresponds to its last painted source and clip. */
+    public boolean isItemPreviewCurrent(@NonNull String id) {
+        if (!(components.get(id) instanceof ItemComponent item)) return false;
+        var area = previews.get(item);
+        return area != null && area.equals(previewArea(item)) && item.current(this);
+    }
+
+    private boolean stalePreview(double x, double y) {
+        if (previews.isEmpty()) return false;
+        for (var part : reverseComponents()) {
+            if (part instanceof ItemComponent item && item.preview()
+                && PreviewArea.stale(previews.get(item), previewArea(item), x, y, () -> item.current(this))) return true;
+            if (isComponentVisibleAt(part, x, y) && (isInteractive(part) || readOnlySlot(part))) break;
+        }
+        return false;
+    }
+
+    /**
+     * Literal extra lines for a tooltip replacement. Pass the event's exact stack on the active screen.
+     * An empty list is a match without extra lines. A null result means this preview does not own the tooltip.
+     */
+    public @Nullable List<String> previewTooltipLines(@Nullable ItemStack stack) {
+        if (hoveredPreview == null || stack == null || stack.isEmpty()) return null;
+        return hoveredPreview.tooltipLines(this, stack);
+    }
+
+    private void renderPreviewTooltip(GuiGraphicsExtractor graphics, int x, int y) {
+        if (hoveredPreview != null) hoveredPreview.tooltip(this, graphics, x, y);
     }
 
     private void renderCursorAndTooltip(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, int lx, int ly) {
@@ -617,6 +683,10 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         if (!carried.isEmpty()) {
             graphics.item(carried, mouseX - 8, mouseY - 8);
             graphics.itemDecorations(clientFont(), carried, mouseX - 8, mouseY - 8);
+            return;
+        }
+        if (hoveredPreview != null) {
+            renderPreviewTooltip(graphics, mouseX, mouseY);
             return;
         }
         if ("transparent".equalsIgnoreCase(resolveClientValue("ne-slot-frame"))) {
@@ -742,6 +812,9 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         disposed = true;
         if (dragButton >= 0) clearSlotGesture();
         surfaceItems.clear();
+        for (var item : previews.keySet()) item.beginFrame(0, false);
+        previews.clear();
+        hoveredPreview = null;
         if (surface != null) {
             GuiSurface old = surface;
             surface = null;
@@ -1006,6 +1079,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         GuiSurface local = surface();
         if (local != null) return local.pressed(event, doubleClick);
         event = localEvent(event);
+        if (stalePreview(event.x(), event.y())) return true;
         for (GuiComponent component : reverseComponents()) {
             if (!isComponentVisibleAt(component, event.x(), event.y())) continue;
             if (!isInteractive(component)) {
@@ -1042,6 +1116,10 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
             return true;
         }
         setFocused(null);
+        // A pass-through preview with no underlying target is still inside the GUI.
+        for (var area : previews.values()) {
+            if (area != null && area.contains(event.x(), event.y())) return false;
+        }
         if (slotStyle != null && slotStyle.isDropOnOutside() && dragButton < 0 && originalScreen == null
             && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
             val client = Minecraft.getInstance();
@@ -1516,6 +1594,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     public boolean isComponentVisible(@NonNull String componentId) {
         if (hiddenComponents.contains(componentId) || motionEngine.isHiddenByMotion(componentId)) return false;
         GuiComponent component = components.get(componentId);
+        if (component instanceof ItemComponent item && !item.shown(this)) return false;
         if (component == null || component.parent().isEmpty()) return true;
         return isComponentVisible(component.parent());
     }

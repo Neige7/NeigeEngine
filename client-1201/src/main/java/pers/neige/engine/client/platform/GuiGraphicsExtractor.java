@@ -89,6 +89,14 @@ public final class GuiGraphicsExtractor {
         graphics.renderItemDecorations(font, stack, x, y);
     }
 
+    public void itemDecorations(@NonNull Font font, @NonNull ItemStack stack, int x, int y, String label) {
+        graphics.renderItemDecorations(font, stack, x, y, label);
+    }
+
+    public void text(@NonNull Font font, @NonNull String text, int x, int y, int color, boolean shadow) {
+        graphics.drawString(font, text, x, y, color, shadow);
+    }
+
     public void setTooltipForNextFrame(@NonNull Font font, @NonNull ItemStack stack, int x, int y) {
         graphics.renderTooltip(font, stack, x, y);
     }

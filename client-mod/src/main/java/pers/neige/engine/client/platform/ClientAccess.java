@@ -1,7 +1,12 @@
 package pers.neige.engine.client.platform;
 
 import lombok.NonNull;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -27,6 +32,25 @@ public final class ClientAccess {
         var nbt = NbtIo.readCompressed(bytes, NbtAccounter.create(524288L));
         var context = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         return ItemStack.CODEC.parse(context, nbt).result().orElse(ItemStack.EMPTY);
+    }
+
+    public static boolean hidesPreviewTooltip(ItemStack stack) {
+        return !stack.isEmpty() && stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT).hideTooltip();
+    }
+
+    public static void previewTooltip(GuiGraphicsExtractor graphics, Font font, ItemStack stack,
+                                      List<String> lines, int x, int y) {
+        if (hidesPreviewTooltip(stack)) return;
+        if (lines.isEmpty()) {
+            if (!stack.isEmpty()) graphics.setTooltipForNextFrame(font, stack, x, y);
+            return;
+        }
+        var text = new ArrayList<Component>();
+        if (!stack.isEmpty()) text.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
+        for (String line : lines) text.add(Component.literal(line));
+        if (stack.isEmpty()) graphics.setComponentTooltipForNextFrame(font, text, x, y);
+        else graphics.setTooltipForNextFrame(font, text, stack.getTooltipImage(), stack, x, y,
+            stack.get(DataComponents.TOOLTIP_STYLE), true);
     }
 
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
