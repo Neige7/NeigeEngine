@@ -112,7 +112,9 @@ public final class GuiDefinition {
                           @Nullable GuiOverlayData overlay, @Nullable Map<String, GuiSlotData> slotStates) {
         val values = new ArrayList<GuiComponentData>();
         for (val component : components.values()) {
-            values.add(component.toData(requiresGuiInputs && GuiInputData.isInput(component.type)));
+            // Enter posts only the selected fields. Do not enable legacy per-keystroke uploads.
+            values.add(component.toData(GuiInputData.isInput(component.type)
+                && (requiresGuiInputs || component.getStyle().containsKey("submit-on-enter"))));
         }
         return new GuiData(outputId, title, width, height, backgroundColor, currentVariables, sections, values, overlay,
             slotStates, target, refresh, "", clientActions, titleFont);
@@ -270,9 +272,8 @@ public final class GuiDefinition {
                 loadComponentRefresh(componentSection),
                 componentActions, clientActions);
             if (componentSection.contains("swallow")) component.setSwallow(value(componentSection, "swallow", false));
-            if (GuiInputData.isInput(component.type) && componentSection.contains("max-length")) {
-                val input = GuiInputData.read(component.type, componentSection.get("max-length"));
-                component.getStyle().put("max-length", input.maxLength());
+            if (GuiInputData.isInput(component.type)) {
+                component.getStyle().putAll(inputValues(component.type, componentSection));
             }
             for (val key : List.of("layout", "fill", "hover-fill", "checked-fill", "font", "font-scale", "align", "wrap", "clip")) {
                 if (componentSection.contains(key)) component.getStyle().put(key, value(componentSection, key, Map.of()));
@@ -283,6 +284,11 @@ public final class GuiDefinition {
             if (children != null) loadComponents(children, id, target, actions, templates);
             templates.leave(instance);
         }
+    }
+
+    @NonNull
+    static Map<String, Object> inputValues(@NonNull String type, @NonNull ConfigurationSection section) {
+        return GuiInputData.readOptions(type, key -> value(section, key, null)).values(section.contains("max-length"));
     }
 
     @NonNull

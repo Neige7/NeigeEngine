@@ -1,6 +1,10 @@
 package pers.neige.engine.client.platform;
 
 import lombok.NonNull;
+import lombok.val;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.PreeditEvent;
+import pers.neige.engine.common.gui.GuiInputData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -50,6 +54,39 @@ public final class ClientAccess {
 
     public static @NonNull MultiLineEditBox multiline(@NonNull Font font, int width, int height, @NonNull Component label) {
         return MultiLineEditBox.builder().setShowDecorations(false).build(font, width, height, label);
+    }
+
+    public static @NonNull MultiLineEditBox multiline(@NonNull Font font, int width, int height,
+                                                       @NonNull Component label, @NonNull GuiInputData options) {
+        if (options.bordered() && options.textColor() == null) return multiline(font, width, height, label);
+        val builder = MultiLineEditBox.builder().setShowDecorations(false);
+        if (!options.bordered()) builder.setShowBackground(false).setTextShadow(false);
+        if (options.textColor() != null) builder.setTextColor(options.textColor()).setCursorColor(options.textColor());
+        return builder.build(font, width, height, label);
+    }
+
+    /** canConsumeInput() also requires focus. Track editability and composition independently. */
+    public static final class Editor extends EditBox {
+        private boolean editable = true;
+        private boolean composing;
+
+        public Editor(@NonNull Font font, int width, int height, @NonNull Component label) {
+            super(font, width, height, label);
+        }
+
+        @Override public void setEditable(boolean value) {
+            super.setEditable(value);
+            editable = value;
+        }
+
+        @Override public boolean preeditUpdated(@Nullable PreeditEvent event) {
+            composing = event != null;
+            return super.preeditUpdated(event);
+        }
+
+        public boolean composing() { return composing; }
+        public boolean editable() { return editable; }
+        public void borderless() { setBordered(false); setTextShadow(false); }
     }
 
     public static @Nullable Screen screen() { return Minecraft.getInstance().gui.screen(); }

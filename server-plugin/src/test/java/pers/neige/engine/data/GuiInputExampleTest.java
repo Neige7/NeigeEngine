@@ -50,6 +50,43 @@ class GuiInputExampleTest {
     }
 
     @Test
+    void editorStylesKeepExistingYamlSparseAndUnwrapNestedActions() throws Exception {
+        val yaml = new YamlConfiguration();
+        yaml.loadFromString("""
+            title: {type: input}
+            body: {type: textarea, max-length: 1024}
+            draft:
+              type: textbox
+              bordered: false
+              text-color: '#334455'
+              placeholder: 输入标题
+              placeholder-offset: [2, 3]
+              placeholder-color: 8421504
+              trim-nonblank: true
+              clear-on-submit: true
+              submit-on-enter:
+                unfocused: true
+                condition: 'value.length > 0'
+                actions:
+                  type: post
+                  channel: preview
+                  input: {subject: '<gui::input_draft>'}
+            """);
+        assertTrue(GuiDefinition.inputValues("input", yaml.getConfigurationSection("title")).isEmpty());
+        assertEquals(Map.of("max-length", 1024), GuiDefinition.inputValues("textarea", yaml.getConfigurationSection("body")));
+        val fields = GuiDefinition.inputValues("textbox", yaml.getConfigurationSection("draft"));
+        val draft = GuiInputData.readOptions("textbox", fields::get);
+        assertFalse(draft.bordered());
+        assertEquals("输入标题", draft.placeholder());
+        assertEquals(0xFF808080, draft.placeholderColor());
+        assertEquals(2, draft.offsetX());
+        assertEquals(3, draft.offsetY());
+        assertTrue(draft.trimNonblank() && draft.clearOnSubmit() && draft.submitOnEnter().unfocused());
+        assertEquals(List.of(Map.of("type", "post", "channel", "preview", "input",
+            Map.of("subject", "<gui::input_draft>"))), draft.submitOnEnter().actions());
+    }
+
+    @Test
     void bundledFormSubmitsDistinctEditorsAndChecksThemOnTheServer() throws Exception {
         val yaml = new YamlConfiguration();
         try (val stream = getClass().getResourceAsStream("/gui/input-form.yml")) {

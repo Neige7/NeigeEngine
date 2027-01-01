@@ -4,6 +4,8 @@ import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import pers.neige.engine.common.gui.GuiInputData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -67,17 +69,39 @@ public final class ClientAccess {
 
     public static net.minecraft.client.gui.components.@NonNull EditBox singleLine(
             @NonNull Font font, int width, int height, @NonNull Component label) {
-        var box = new net.minecraft.client.gui.components.EditBox(font, 0, 0, width, height, label);
-        box.setFilter(text -> {
-            for (int i = 0; i < text.length(); i++) {
-                char c = text.charAt(i);
-                if (Character.isHighSurrogate(c)) {
-                    if (++i == text.length() || !Character.isLowSurrogate(text.charAt(i))) return false;
-                } else if (Character.isLowSurrogate(c)) return false;
-            }
-            return true;
-        });
-        return box;
+        return new Editor(font, width, height, label);
+    }
+
+    public static final class Editor extends EditBox {
+        private boolean editable = true;
+
+        public Editor(@NonNull Font font, int width, int height, @NonNull Component label) {
+            super(font, 0, 0, width, height, label);
+            setFilter(text -> {
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    if (Character.isHighSurrogate(c)) {
+                        if (++i == text.length() || !Character.isLowSurrogate(text.charAt(i))) return false;
+                    } else if (Character.isLowSurrogate(c)) return false;
+                }
+                return true;
+            });
+        }
+
+        @Override public void setEditable(boolean value) {
+            super.setEditable(value);
+            editable = value;
+        }
+
+        public boolean composing() { return false; }
+        public boolean editable() { return editable; }
+        public void borderless() { setBordered(false); }
+    }
+
+    // The 1.20.1 multiline widget has no style builder.
+    public static @NonNull Multiline multiline(@NonNull Font font, int width, int height,
+                                               @NonNull Component label, @NonNull GuiInputData options) {
+        return multiline(font, width, height, label);
     }
 
     public static @NonNull Multiline multiline(@NonNull Font font, int width, int height, @NonNull Component label) {

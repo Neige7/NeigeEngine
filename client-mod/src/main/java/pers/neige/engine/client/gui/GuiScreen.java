@@ -106,6 +106,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     private final @Nullable UiSlotStyle slotStyle;
     private @Nullable OriginalScreenInfo originalScreen;
     private final @NonNull List<InputComponent> inputs = new ArrayList<>();
+    @Getter(lombok.AccessLevel.NONE)
+    private final EnterKeys enterKeys = new EnterKeys();
     private @NonNull String hoveredComponent = "";
     private long ticks;
     private final long startedAt = System.nanoTime();
@@ -360,6 +362,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
             case "screen-y", "absolute-y" -> Integer.toString(bounds(component).y());
             case "text", "value" -> component instanceof InputComponent input && input.getWidget() != null
                 ? input.getValue() : component.text(this);
+            case "length" -> component instanceof InputComponent input ? Integer.toString(input.length()) : null;
+            case "remaining" -> component instanceof InputComponent input ? Integer.toString(input.remaining()) : null;
             case "color" -> Integer.toString(component.color(this));
             case "end-color", "endcolor" -> Integer.toString(component.endColor(this));
             case "hover-color", "hovercolor" -> Integer.toString(component.hoverColor(this));
@@ -499,6 +503,7 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     protected void init() {
         updateStage();
         if (surface() == null) {
+            if (!inputs.isEmpty()) syncEnterKeys();
             for (val input : inputs) layoutInput(input, bounds(input), true);
         }
         openOnce();
@@ -511,6 +516,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     public void tick() {
         ticks++;
         refresh.tick();
+        // A release can go to another screen, an overlay or the OS.
+        if (!inputs.isEmpty()) syncEnterKeys();
         super.tick();
     }
 
@@ -1136,10 +1143,43 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         return local != null ? local.typed(event) : super.charTyped(event);
     }
 
+    private boolean canSubmit(@NonNull InputComponent input) {
+        if (!isComponentVisible(input.id()) || !isInteractive(input) || !inputInView(input, bounds(input))) return false;
+        for (GuiComponent part = input; part != null; part = components.get(part.parent())) {
+            if (componentTransform(part.id()).alpha() <= 0.004F) return false;
+        }
+        return true;
+    }
+
+    private void syncEnterKeys() {
+        enterKeys.sync(InputConstants.isKeyDown(InputConstants.KEY_RETURN),
+            InputConstants.isKeyDown(InputConstants.KEY_NUMPADENTER));
+    }
+
+    @Override
+    public boolean keyReleased(@NonNull KeyEvent event) {
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
+            enterKeys.release(event.key() == InputConstants.KEY_NUMPADENTER);
+        }
+        return super.keyReleased(event);
+    }
+
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
         GuiSurface local = surface();
         if (local != null) return local.key(event) || super.keyPressed(event);
+        if (!inputs.isEmpty() && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            val first = enterKeys.press(event.key() == InputConstants.KEY_NUMPADENTER);
+            val client = Minecraft.getInstance();
+            if (!disposed && client.gui.screen() == this && client.isWindowActive() && client.gui.overlay() == null) {
+                val input = defaultInput();
+                if (input != null) {
+                    val soleUnfocused = inputs.size() == 1 && getFocused() == null;
+                    if ((soleUnfocused || getFocused() == input.getWidget()) && canSubmit(input)
+                        && input.enter(this, soleUnfocused, first)) return true;
+                }
+            }
+        }
         if (event.key() == InputConstants.KEY_TAB && !inputs.isEmpty()) {
             val step = event.hasShiftDown() ? -1 : 1;
             int index = inputs.indexOf(activeInput());
