@@ -26,6 +26,8 @@ import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 import lombok.Getter;
@@ -44,7 +46,9 @@ import pers.neige.engine.common.resource.ResourceManifest;
 @Getter
 public final class ClientResourceManager {
     static final @NonNull String PACK_ID = "neigeengine-local-resources";
-    private static final long MAX_FILE_BYTES = 64L * 1024L * 1024L;
+    static final String PACK_METADATA = "{\"pack\":{\"description\":\"NeigeEngine resources\",\"min_format\":[97,1],\"max_format\":97}}";
+    @Getter(lombok.AccessLevel.NONE)
+    private final ResourceOverlay overlay = new ResourceOverlay();
     private final @NonNull Map<String, ResourceDescriptor> manifest = new ConcurrentHashMap<>();
     private final @NonNull Map<String, String> packageHashes = new ConcurrentHashMap<>();
     private final @NonNull Map<String, ChunkSet> chunks = new ConcurrentHashMap<>();
@@ -63,22 +67,37 @@ public final class ClientResourceManager {
     private volatile boolean reloadInProgress;
     private volatile long packRevision;
     private boolean reloadQueued;
-    private boolean sessionSelection;
-    private boolean locallyRemoved;
+    private volatile boolean localPackLoaded;
+
+    public boolean isSessionSelection() {
+        return overlay.temporary();
+    }
+
+    public boolean isLocallyRemoved() {
+        return overlay.removed();
+    }
 
     public void registerPackFinder(@NonNull AddPackFindersEvent event) {
         if (event.getPackType() != PackType.CLIENT_RESOURCES) return;
         event.addRepositorySource(consumer -> {
+            try {
+                var files = LocalPackFiles.find(Minecraft.getInstance().gameDirectory.toPath());
+                if (files == null) return;
+                var pack = PackFactory.local(files);
+                if (pack != null) consumer.accept(pack);
+            } catch (IOException | RuntimeException error) {
+                // A bad installation must not disable the independent server cache.
+                addHistory("local-pack:" + error.getClass().getSimpleName());
+            }
+        });
+        event.addRepositorySource(consumer -> {
             val root = resourceRoot();
             try {
                 ensurePackMetadata(root);
-                val pack = PackFactory.create(root, sessionSelection, () -> {
-                    if (!sessionSelection || Minecraft.getInstance().options.resourcePacks.contains(PACK_ID)) return null;
+                val pack = PackFactory.create(root, overlay.temporary(), () -> {
+                    if (!overlay.temporary() || Minecraft.getInstance().options.resourcePacks.contains(PACK_ID)) return null;
                     // Keep a stable snapshot for background loaders that outlive this connection.
-                    val visible = new HashSet<>(manifest.keySet());
-                    visible.removeAll(missing);
-                    visible.addAll(developmentAssets);
-                    return visible;
+                    return ResourceOverlay.snapshot(manifest, missing, developmentAssets, this::matchesCache);
                 });
                 if (pack != null) {
                     consumer.accept(pack);
@@ -102,15 +121,14 @@ public final class ClientResourceManager {
 
     public void disconnect() {
         resetManifest();
-        locallyRemoved = false;
+        overlay.disconnect();
     }
 
     /** Removing only a temporary pack leaves the saved list unchanged, so vanilla skips its reload. */
     public void onPackScreenClosed(@NonNull ScreenEvent.Closing event) {
-        if (!sessionSelection || !(event.getScreen() instanceof PackSelectionScreen)) return;
+        if (!overlay.temporary() || !(event.getScreen() instanceof PackSelectionScreen)) return;
         if (Minecraft.getInstance().getResourcePackRepository().getSelectedIds().contains(PACK_ID)) return;
-        sessionSelection = false;
-        locallyRemoved = true;
+        overlay.uncheck();
         if (packLoaded()) reloadPack();
     }
 
@@ -122,6 +140,7 @@ public final class ClientResourceManager {
         pending.clear();
         chunks.clear();
         manifest.clear();
+        overlay.replaceBaseHits(Set.of());
         packageHashes.clear();
         manifestFingerprint = "";
         lastError = "";
@@ -131,27 +150,22 @@ public final class ClientResourceManager {
 
     // Only change the in-memory selection for this pack. Never save options or override a user's own selection.
     private boolean releasePack(@NonNull Minecraft minecraft) {
-        if (!sessionSelection) return false;
-        sessionSelection = false;
-        if (minecraft.options.resourcePacks.contains(PACK_ID)) return false;
-        if (minecraft.getResourcePackRepository().removePack(PACK_ID)) return true;
-        locallyRemoved = true;
-        return packLoaded();
+        return overlay.release(minecraft.options.resourcePacks.contains(PACK_ID),
+            () -> minecraft.getResourcePackRepository().removePack(PACK_ID), ClientResourceManager::packLoaded);
+    }
+
+    private boolean sessionEnabled(@NonNull Minecraft minecraft) {
+        val server = minecraft.getCurrentServer();
+        return !manifestFingerprint.isEmpty() && server != null
+            && server.getResourcePackStatus() == ServerData.ServerPackStatus.ENABLED;
     }
 
     private void selectPack(@NonNull Minecraft minecraft) {
         val repository = minecraft.getResourcePackRepository();
         boolean selected = repository.getSelectedIds().contains(PACK_ID);
-        if (sessionSelection && !selected) {
-            locallyRemoved = true;
-            sessionSelection = false;
-        }
-        val server = minecraft.getCurrentServer();
-        if (manifestFingerprint.isEmpty() || server == null || server.getResourcePackStatus() != ServerData.ServerPackStatus.ENABLED) {
-            releasePack(minecraft);
-        } else if (!selected && !locallyRemoved) {
-            sessionSelection = repository.addPack(PACK_ID);
-        }
+        boolean enabled = sessionEnabled(minecraft);
+        overlay.select(enabled, selected, () -> repository.addPack(PACK_ID));
+        if (!enabled) releasePack(minecraft);
     }
 
     public int getPendingRequests() {
@@ -178,12 +192,22 @@ public final class ClientResourceManager {
             return resource == null || !entry.getValue().equals(resource.hash());
         });
         chunks.entrySet().removeIf(entry -> !entry.getValue().hash.equals(pending.get(entry.getKey())));
+        var baseHits = new HashSet<String>();
         for (val resource : value.resources()) {
-            if (matchesLocal(resource)) pending.remove(resource.path());
-            else {
+            boolean cached = matchesCache(resource);
+            if (cached || matchesLocal(resource)) {
+                if (!cached) baseHits.add(resource.path());
+                pending.remove(resource.path());
+                chunks.remove(resource.path());
+            } else {
                 missing.add(resource.path());
                 if (!pending.containsKey(resource.path())) request(resource);
             }
+        }
+        boolean switched = overlay.replaceBaseHits(baseHits);
+        if (switched && !changed) {
+            generation++;
+            applied = false;
         }
         manifestsReceived++;
         addHistory("manifest:" + value.resources().size() + ":packages=" + value.packages().size()
@@ -191,6 +215,8 @@ public final class ClientResourceManager {
         if (!missing.isEmpty()) {
             generation++;
             applied = false;
+            // Withdraw stale session entries even if another request is delayed or refused.
+            if (overlay.temporary() && (changed || switched)) reloadPack();
         } else if (!applied) reloadPack();
     }
 
@@ -212,7 +238,7 @@ public final class ClientResourceManager {
             set.parts.putIfAbsent(index, content);
             if (set.parts.size() != count) return;
             val size = set.parts.values().stream().mapToInt(bytes -> bytes.length).sum();
-            if (size > MAX_FILE_BYTES) {
+            if (size > ResourceOverlay.MAX_FILE_BYTES) {
                 reject(path, hash, "resource-too-large");
                 return;
             }
@@ -278,8 +304,22 @@ public final class ClientResourceManager {
     }
 
     public boolean has(@NonNull String path) {
-        ResourceDescriptor resource = manifest.get(normalize(path));
-        return resource != null && matchesLocal(resource);
+        String key = normalize(path);
+        ResourceDescriptor resource = manifest.get(key);
+        if (resource == null && (!manifestFingerprint.isEmpty() || !localPackLoaded)) return false;
+        if (resource != null && !key.startsWith("assets/neigeengine/") && !overlay.fromBase(key)) {
+            return matchesCache(resource);
+        }
+        var id = assetId(key);
+        var visible = id == null ? null : Minecraft.getInstance().getResourceManager().getResource(id).orElse(null);
+        if (visible == null) return false;
+        if (resource != null) return matches(visible, resource);
+        if (!(visible.source() instanceof LocalPackResources)) return false;
+        try (var ignored = visible.open()) {
+            return true;
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
     }
 
     public @NonNull Path file(@NonNull String path) {
@@ -292,7 +332,8 @@ public final class ClientResourceManager {
             + ",\"manifests-received\":" + manifestsReceived + ",\"requests-sent\":" + requestsSent
             + ",\"files-stored\":" + filesStored
             + ",\"packages\":" + packageHashes.size() + ",\"pack-registered\":" + packRegistered
-            + ",\"pack-loaded\":" + packLoaded() + ",\"session-selection\":" + sessionSelection
+            + ",\"pack-loaded\":" + packLoaded() + ",\"session-selection\":" + overlay.temporary()
+            + ",\"local-pack-loaded\":" + localPackLoaded
             + ",\"reload-in-progress\":" + reloadInProgress + ",\"pack-revision\":" + packRevision
             + ",\"root\":\"neige-engine/resources\",\"dev-root\":\"neige-engine/dev-resources\",\"last-error\":\""
             + escape(lastError) + "\",\"history\":" + historyJson() + "}";
@@ -309,13 +350,63 @@ public final class ClientResourceManager {
             NbtCodec.encode(new NbtCompound().putString("path", resource.path()).putString("hash", resource.hash()))));
     }
 
-    private boolean matchesLocal(@NonNull ResourceDescriptor resource) {
+    private boolean matchesCache(@NonNull ResourceDescriptor resource) {
         try {
-            val target = targetPath(resource.path());
-            if (!Files.isRegularFile(target) || Files.size(target) != resource.size()) return false;
-            return resource.hash().equals(ResourceHash.sha256(Files.readAllBytes(target)));
-        } catch (IOException error) {
+            return ResourceOverlay.matches(targetPath(resource.path()), resource);
+        } catch (IllegalArgumentException error) {
             return false;
+        }
+    }
+
+    private static @Nullable Identifier assetId(String key) {
+        if (!key.startsWith("assets/") || key.contains(":") || key.contains("//")
+            || key.contains("/../") || key.contains("/./") || key.endsWith("/..") || key.endsWith("/.")) return null;
+        int slash = key.indexOf('/', 7);
+        if (slash <= 7 || slash == key.length() - 1) return null;
+        return Identifier.tryParse(key.substring(7, slash) + ":" + key.substring(slash + 1));
+    }
+
+    private boolean matchesLocal(@NonNull ResourceDescriptor resource) {
+        if (!localPackLoaded) return false;
+        var id = assetId(resource.path());
+        if (id == null) return false;
+        var minecraft = Minecraft.getInstance();
+        boolean saved = minecraft.options.resourcePacks.contains(PACK_ID);
+        // A deliberate override will remain above the base on reload, unlike a stale download.
+        if (overlay.developmentCovers(sessionEnabled(minecraft), saved, developmentAssets.contains(resource.path()))) {
+            return false;
+        }
+        var stack = minecraft.getResourceManager().getResourceStack(id);
+        var top = ResourceOverlay.top(stack, entry -> entry.source() instanceof SessionPack && !saved);
+        return top != null && top.source() instanceof LocalPackResources && matches(top, resource);
+    }
+
+    private static boolean matches(Resource visible, ResourceDescriptor expected) {
+        try (var input = visible.open()) {
+            return ResourceOverlay.matches(input, expected);
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** Also runs on startup, vanilla reload and disconnect. Local readiness never populates the server manifest. */
+    public void onResourcesReloaded(@NonNull ResourceManager manager) {
+        localPackLoaded = manager.listPacks().anyMatch(pack -> pack instanceof LocalPackResources);
+        packRevision++;
+        if (reloadQueued || !missing.isEmpty() || !lastError.isEmpty()) return;
+        for (var descriptor : manifest.values()) {
+            // A cache file can be valid without being mounted (PROMPT, DISABLED or a pack switch).
+            // Only files whose download we skipped depend on the base remaining visible.
+            if (!overlay.fromBase(descriptor.path())) continue;
+            var id = assetId(descriptor.path());
+            var visible = id == null ? null : manager.getResource(id).orElse(null);
+            // Session entries are checked downloads or deliberate development overrides.
+            // Only the former count as a cache hit when reconciling the manifest.
+            if (visible != null && visible.source() instanceof SessionPack) continue;
+            if (visible == null || !matches(visible, descriptor)) {
+                fail("pack-mismatch:" + descriptor.path());
+                return;
+            }
         }
     }
 
@@ -335,10 +426,9 @@ public final class ClientResourceManager {
             minecraft.reloadResourcePacks().whenComplete((ignored, error) -> minecraft.execute(() -> {
                 if (requested == generation) {
                     if (error != null) fail("pack-reload:" + error.getClass().getSimpleName());
-                    else if (sessionSelection && !packLoaded()) fail("pack-inactive");
+                    else if (overlay.temporary() && !packLoaded()) fail("pack-inactive");
                     else {
-                        applied = missing.isEmpty() && lastError.isEmpty();
-                        packRevision++;
+                        applied = !manifestFingerprint.isEmpty() && missing.isEmpty() && lastError.isEmpty();
                         addHistory("pack-reloaded");
                     }
                 }
@@ -369,7 +459,9 @@ public final class ClientResourceManager {
 
     private @NonNull Path targetPath(@NonNull String path) {
         String value = normalize(path);
-        if (value.isEmpty() || value.contains("..") || value.startsWith("/")) throw new IllegalArgumentException("Invalid resource path");
+        if (value.isEmpty() || value.contains("..") || value.startsWith("/") || value.contains(":")) {
+            throw new IllegalArgumentException("Invalid resource path");
+        }
         if (value.startsWith("assets/neigeengine/")) return resourceRoot().resolve(value).normalize();
         return resourceRoot().resolve("files").resolve(value).normalize();
     }
@@ -378,7 +470,7 @@ public final class ClientResourceManager {
         Files.createDirectories(root.resolve("assets").resolve("neigeengine"));
         Path metadata = root.resolve("pack.mcmeta");
         if (!Files.isRegularFile(metadata)) {
-            Files.writeString(metadata, "{\"pack\":{\"description\":\"NeigeEngine resources\",\"min_format\":[97,1],\"max_format\":97}}", StandardCharsets.UTF_8);
+            Files.writeString(metadata, PACK_METADATA, StandardCharsets.UTF_8);
         }
     }
 

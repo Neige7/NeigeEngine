@@ -14,7 +14,9 @@ public final class InheritParser extends NodeParser {
 
     @Override public @Nullable String parse(@NonNull EvaluationContext context,
                                             @NonNull Map<String, Object> params) {
-        return handle(context, getParsedValue(context, params, "template"));
+        int before = context.itemTextReads();
+        val template = getParsedValue(context, params, "template");
+        return before == context.itemTextReads() ? handle(context, template) : "";
     }
 
     @Override public @Nullable String parse(@NonNull EvaluationContext context, @Nullable String params) {

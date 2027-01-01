@@ -1,4 +1,4 @@
-# NeigeEngine 1.10.1
+# NeigeEngine 1.11.0
 
 [简体中文](README.md) · **English**
 
@@ -15,6 +15,8 @@ Merge the sample files on a test server, reload, reconnect and run `/neigeengine
 Both clients load [Blockbench Generic Models](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#blockbench) and Bedrock geometry. The bundled `prism.bbmodel` demonstrates mesh faces, rotated UVs, multiple textures and skeletal animation.
 
 Try [aurora.bbmodel](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-animation) for global and quaternion rotations, weighted skinning, animated textures and a separate emission pass. Both formats share [MoLang animation expressions](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#model-molang). Generic Models support optional [LabPBR shaders with Iris and Oculus](docs/i18n/en/docusaurus-plugin-content-docs/current/effects.md#pbr-study).
+
+1.11.0 adds a [persistent local resource pack](docs/i18n/en/docusaurus-plugin-content-docs/current/resources.md), [tooltip nodes](docs/i18n/en/docusaurus-plugin-content-docs/current/tooltips.md), [item previews, text fitting and mouse actions](docs/i18n/en/docusaurus-plugin-content-docs/current/gui-schema.md), and [editor styles and conditional Enter submission](docs/i18n/en/docusaurus-plugin-content-docs/current/gui-inputs.md) for both game versions. [No manual migration is required](docs/i18n/en/migrations/1.11.0.md). Update both the client and backend before enabling the new options.
 
 In 1.10.1 both client mods bundle Nashorn 15.11.10, matching NeigeItems 1.22.3. Update the mod for your game version and restart the client. [No manual migration is required](docs/i18n/en/migrations/1.10.1.md).
 

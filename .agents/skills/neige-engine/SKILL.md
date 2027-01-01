@@ -7,6 +7,8 @@ description: 在 NeigeEngine 源码仓库中配置、排查、开发和验证 Mi
 
 ## English
 
+For 1.11.0, verify [local resource reuse](references/runtime.md) and [item previews, tooltip fields, text fitting, mouse actions and input submission](references/gui.md) on both clients. Encode item stacks for the target version. Keep a submit button for older clients.
+
 For 1.10.1, check [client scripts](references/actions.md) on Forge and NeoForge with Nashorn 15.11.10. Verify button actions, post callbacks and blocked Java access. Use the full NeigeItems 1.22.3 plugin on the backend.
 
 For 1.10.0, check [player models and weapon phases](../../../docs/i18n/en/docusaurus-plugin-content-docs/current/compatibility-1201.md#player-motion) on both clients. Test hand rendering, emotes, bow cancellation and confirmed shots. Only distribute shareable plaintext YSM projects.
@@ -30,6 +32,8 @@ Source references such as `server-plugin:manager.GuiManager#open` identify a mod
 When updating the manual, keep Chinese and English pages under the same document ID. Follow the [bilingual site guide](../../../docs/README.en.md) and run `python -B .agents/skills/neige-engine/scripts/check_sources.py` from the repository root.
 
 ## 中文
+
+1.11.0 在两版分别检查[底包免下载和覆盖](references/runtime.md)及[物品预览、提示节点、标签适宽、鼠标与表单](references/gui.md)。展示栈按目标游戏版本编码。旧客户端保留提交按钮。
 
 1.10.1 的 Forge 和 NeoForge 均内置 Nashorn 15.11.10。后端使用 NeigeItems 1.22.3 完整插件，按[脚本指引](references/actions.md)核对按钮、post 回调和客户端 Java 访问限制。
 

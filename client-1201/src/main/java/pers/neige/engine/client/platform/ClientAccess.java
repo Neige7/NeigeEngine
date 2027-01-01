@@ -2,8 +2,12 @@ package pers.neige.engine.client.platform;
 
 import lombok.NonNull;
 import lombok.val;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import pers.neige.engine.common.gui.GuiInputData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,6 +21,8 @@ import net.minecraftforge.client.event.RenderTooltipEvent;
 import pers.neige.engine.client.gui.GuiScreen;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
+import pers.neige.engine.client.gui.tooltip.ClientItemCondition;
+import pers.neige.engine.item.ItemComponentView;
 
 public final class ClientAccess {
     private ClientAccess() {}
@@ -28,14 +34,37 @@ public final class ClientAccess {
         }
     }
 
+    public static boolean hidesPreviewTooltip(ItemStack stack) {
+        // 1.20.1 HideFlags apply to individual sections, not the whole tooltip.
+        return false;
+    }
+
+    public static void previewTooltip(GuiGraphicsExtractor graphics, Font font, ItemStack stack,
+                                      List<String> lines, int x, int y) {
+        if (lines.isEmpty()) {
+            if (!stack.isEmpty()) graphics.setTooltipForNextFrame(font, stack, x, y);
+            return;
+        }
+        var text = new ArrayList<Component>();
+        if (!stack.isEmpty()) text.addAll(Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
+        for (String line : lines) text.add(Component.literal(line));
+        if (stack.isEmpty()) graphics.getGraphics().renderComponentTooltip(font, text, x, y, stack);
+        else graphics.getGraphics().renderTooltip(font, text, stack.getTooltipImage(), stack, x, y);
+    }
+
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
+        tooltip(event, gui, ClientItemCondition.view(event.getItemStack()));
+    }
+
+    public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui,
+                               @NonNull ItemComponentView view) {
         // Forge fires Pre before vanilla moves the tooltip above inventory items and their counts.
         val graphics = event.getGraphics();
         val pose = graphics.pose();
         pose.pushPose();
         try {
             pose.translate(0, 0, 400);
-            gui.renderTooltip(new GuiGraphicsExtractor(graphics), event.getItemStack(), event.getX(), event.getY(),
+            gui.renderTooltip(new GuiGraphicsExtractor(graphics), view, event.getX(), event.getY(),
                 event.getScreenWidth(), event.getScreenHeight());
         } finally {
             pose.popPose();
@@ -67,17 +96,38 @@ public final class ClientAccess {
 
     public static net.minecraft.client.gui.components.@NonNull EditBox singleLine(
             @NonNull Font font, int width, int height, @NonNull Component label) {
-        var box = new net.minecraft.client.gui.components.EditBox(font, 0, 0, width, height, label);
-        box.setFilter(text -> {
-            for (int i = 0; i < text.length(); i++) {
-                char c = text.charAt(i);
-                if (Character.isHighSurrogate(c)) {
-                    if (++i == text.length() || !Character.isLowSurrogate(text.charAt(i))) return false;
-                } else if (Character.isLowSurrogate(c)) return false;
-            }
-            return true;
-        });
-        return box;
+        return new Editor(font, width, height, label);
+    }
+
+    public static final class Editor extends EditBox {
+        private boolean editable = true;
+
+        public Editor(@NonNull Font font, int width, int height, @NonNull Component label) {
+            super(font, 0, 0, width, height, label);
+            setFilter(text -> {
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
+                    if (Character.isHighSurrogate(c)) {
+                        if (++i == text.length() || !Character.isLowSurrogate(text.charAt(i))) return false;
+                    } else if (Character.isLowSurrogate(c)) return false;
+                }
+                return true;
+            });
+        }
+
+        @Override public void setEditable(boolean value) {
+            super.setEditable(value);
+            editable = value;
+        }
+
+        public boolean composing() { return false; }
+        public boolean editable() { return editable; }
+        public void borderless() { setBordered(false); }
+    }
+
+    public static @NonNull Multiline multiline(@NonNull Font font, int width, int height,
+                                               @NonNull Component label, @NonNull GuiInputData options) {
+        return new Multiline(font, width, height, label, options.bordered(), options.textColor());
     }
 
     public static @NonNull Multiline multiline(@NonNull Font font, int width, int height, @NonNull Component label) {

@@ -23,6 +23,25 @@ final class PackFactory {
 
     private PackFactory() {}
 
+    static @Nullable Pack local(@NonNull LocalPackFiles files) {
+        var info = new PackLocationInfo(LocalPackResources.ID, Component.literal("NeigeEngine local base"),
+            PackSource.BUILT_IN, java.util.Optional.empty());
+        var supplier = new Pack.ResourcesSupplier() {
+            @Override
+            public PackResources openMetadata(PackLocationInfo location) {
+                return new LocalPackResources(location, files);
+            }
+
+            @Override
+            public java.util.stream.Stream<PackResources> openResources(PackLocationInfo location, Pack.Metadata metadata) {
+                return java.util.stream.Stream.of(new LocalPackResources(location, files));
+            }
+        };
+        var pack = Pack.readMetaAndCreate(info, supplier, PackType.CLIENT_RESOURCES,
+            new PackSelectionConfig(true, Pack.Position.BOTTOM, true));
+        return pack == null ? null : pack.hidden();
+    }
+
     static @Nullable Pack create(@NonNull Path root, boolean sessionSelection, @NonNull Supplier<Set<String>> visible) {
         Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
             @Override

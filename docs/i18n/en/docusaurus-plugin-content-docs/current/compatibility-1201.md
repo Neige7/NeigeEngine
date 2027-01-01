@@ -8,14 +8,20 @@ Choose one backend plugin and one mod for the same Minecraft version from [GitHu
 
 | Platform | Release asset | Directory |
 | --- | --- | --- |
-| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.10.1.jar` | Backend `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.10.1.jar` | Client `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.10.1.jar` | Backend `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.10.1.jar` | Client `mods/` |
-| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.10.1.jar` | Proxy `plugins/` |
+| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.11.0.jar` | Backend `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.11.0.jar` | Client `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.11.0.jar` | Backend `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.11.0.jar` | Client `mods/` |
+| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.11.0.jar` | Proxy `plugins/` |
 | Both versions · Backend dependency | `MySQLSaferModified-1.2.7.jar` | One copy in each backend's `plugins/` |
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
+
+## GUI and resources on both clients in 1.11.0 {#gui-previews}
+
+Forge 1.20.1 and NeoForge 26.3 support [local asset reuse and server overrides](resources.md), [tooltip NBT, component and list queries](tooltips.md), [stack and inventory previews, backdrops, text fitting, middle clicks, Shift and close keys](gui-schema.md), and [editor styling, live counts and single-line Enter submission](gui-inputs.md). Enter inserts a line break in multiline editors.
+
+Encode `item-stack` separately for each game version. On 1.20.1 only components with a known mapping to legacy tags are available. The 26.3 editor reports IME preedit events. The 1.20.1 input API exposes committed characters and key events only. Keep a submit button for players who use an IME.
 
 ## Player models on both clients in 1.10.0 {#player-motion}
 

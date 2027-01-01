@@ -24,7 +24,10 @@ public class CalculationParser extends NodeParser {
 
     @Override public @Nullable String parse(@NonNull EvaluationContext context,
                                             @NonNull Map<String, Object> params) {
-        return calculate(context, getParsedValue(context, params, "formula"),
+        int before = context.itemTextReads();
+        val formula = getParsedValue(context, params, "formula");
+        if (before != context.itemTextReads()) return "";
+        return calculate(context, formula,
             getParsedValue(context, params, "fixed"), getParsedValue(context, params, "min"),
             getParsedValue(context, params, "max"), getParsedValue(context, params, "mode"));
     }

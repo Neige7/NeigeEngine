@@ -107,6 +107,8 @@ Hover supplies `tooltip-item`, `tooltip-count`, `tooltip-name`, `tooltip-x`, `to
 | `width` | Integer Evaluator | `320` | Panel width |
 | `height` | Integer Evaluator | `180` | Panel height |
 | `background-color` | Integer Evaluator | `0xCC202020` | Background ARGB integer |
+| `backdrop` | Boolean | `true` | Set to `false` to skip the vanilla backdrop. A Java surface can still veto it. Panel fill has its own `background-color` |
+| `close-key` | Keyboard key | Empty | Additional close key such as `key.keyboard.e` for ordinary GUIs. Focus, drags and built-in key handling take precedence |
 | `variables` | String Map | Empty Map | Initial session values |
 | `actions.open` | Action or list | None | Run after opening |
 | `actions.close` | Action or list | None | Run on close. Alias `close-actions` |
@@ -178,6 +180,9 @@ The component key becomes `component` in client callbacks.
 | `text` | String Evaluator | `""` | Label, button or input content |
 | `font` | String Evaluator | `minecraft:default` | [Resource font](resource-fonts.md) for labels, buttons, checkboxes and inputs with per-glyph fallback |
 | `font-scale` | Float | `1.0` | Font scale for labels, buttons and checkboxes (0.25–4.0). Also configurable through `sections.ui-text`. |
+| `fit-width` | Boolean | `false` | Measure a label with the current font and shrink it uniformly to its visible width |
+| `max-width` | Integer | Unlimited | Optional extra limit with `fit-width`. Preserves the alignment box and hit area |
+| `shadow` | Boolean | Client default | Label shadow. Overrides `ui-text.default-shadow` and yields to the per-component style |
 | `align` | String | Center for buttons, left otherwise | Horizontal alignment. Choose left, center or right |
 | `wrap` | Boolean | `false` | Wrap by glyph width |
 | `clip` | Boolean | `false` | Clip text to bounds |
@@ -215,8 +220,8 @@ Unused fields are ignored. Use kebab-case keys and hyphenated component IDs.
 | --- | --- | --- |
 | `texture` | Texture or color fallback without `path` | None |
 | `color` | Solid or horizontal gradient | None |
-| `label` | Text after substitution | `click`, `right`, `hover`, `leave` |
-| `button` | Button and hover style | Left sends `click`, other buttons send `right` |
+| `label` | Text after substitution | `click`, `right`, `middle`, `hover`, `leave` |
+| `button` | Button and hover style | Left `click`, right `right`, optional `middle` |
 | `slot` | Background, icon and count. Mapped items use server snapshots | Mapped slots allow left, right and Shift-click. Static slots are display-only |
 | `item` | Independent icon and count | Optional clicks |
 | `checkbox` | Checkbox or exclusive group | Left toggles and sends `checked` or `cancelled` |
@@ -229,6 +234,71 @@ Unused fields are ignored. Use kebab-case keys and hyphenated component IDs.
 | `entity` | Client player or entity preview | None. No entity upload |
 
 Coordinates start at the top left of the centered panel. Nested IDs use `$`, as in `list$entry-1`. Positions are relative to parents and clipped by scroll viewports.
+
+### Read-only item previews
+
+Save this example as `gui/item-preview.yml` for a regular GUI. Update the session variable `preview` with standard Base64 of a gzip-compressed item NBT compound for the target Minecraft version. Send only public display components. The icon passes clicks to the button declared underneath it.
+
+```yaml
+id: item-preview
+width: 144
+height: 64
+variables:
+  preview: ''
+  amount: ''
+  selected: 'false'
+components:
+  details:
+    type: button
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    actions:
+      client:
+        click:
+          - "client-close: "
+  icon:
+    type: item
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    item-stack: '<preview>'
+    show-tooltip: true
+    swallow: false
+    item-size: 20
+    inset: 2
+    decorations: true
+    badge: '<amount>'
+    lines: ['Click to close']
+    mark: '<selected>'
+    checked-fill: '#60FFD060'
+    hover-fill: '#38FFFFFF'
+  owned:
+    type: item
+    x: 60
+    y: 20
+    width: 20
+    height: 20
+    inventory-slot: 0
+    show-tooltip: true
+  sample:
+    type: item
+    x: 108
+    y: 20
+    width: 20
+    height: 20
+    item: minecraft:book
+    show-tooltip: true
+```
+
+- Choose one source. Legacy `item` materials and `<tooltip-item>` templates still work. `inventory-slot` reads the local player's zero-based inventory index. `item-stack` accepts up to 16,384 encoded characters. Conflicting stack sources, invalid slots and malformed packets leave no previous icon. The session cache holds at most 128 entries and resets on a world change.
+- Preview fields accept literals and `<variable>` references, read once per substitution without executing the result as nodes or scripts. Flags accept true/false or 1/0. `when` defaults to true and controls the component and its children. `required: true` rejects empty previews and their clicks. Optional empty cells can still show `lines`.
+- `item-size` (alias `size`, default 16) fits inside the bounds after `inset` (default 0). Scroll clipping applies. `draw: false` leaves the fill and tooltip. `decorations: false` hides native decoration. `badge` draws independent bottom-right text. An empty badge suppresses the number. On stack and inventory sources `count` also overrides the badge without mutating the stack. On materials it sets the numeric count. `mark` selects `checked-fill` ahead of `hover-fill`.
+- `show-tooltip` defaults to false. When enabled, `lines` adds a string or list to the native tooltip. NE rules can still replace the entire tooltip. Carried items, hidden tooltips and tooltip templates suppress nested prompts.
+- When replacing a tooltip in `RenderTooltipEvent.Pre`, call `gui.previewTooltipLines(event.getItemStack())` on the active `GuiScreen`. Pass the exact event stack. A match returns the immutable `List<String>` resolved for this frame, possibly empty. An empty stack, a copy, a different cell, a stale preview or a suppressed tooltip returns `null`. Render these strings literally and only in the replacement tooltip.
+- `swallow: false` passes input through. Previews only send explicitly declared actions and never perform slot interactions. A change in source, inventory contents or clip blocks stale clicks until repaint. Extensions can query `GuiScreen.isItemPreviewCurrent(id)`. Always validate actions and ownership on the server. Older clients read the original version 1 fields only. Update the client to use the new sources.
 
 ### Slot mapping and interaction
 
@@ -560,6 +630,111 @@ actions:
 ```
 
 Each edit runs local `change` before submitting `value`. Validate the session and server data before accepting it.
+
+### Fitted labels and three mouse buttons
+
+GUI and HUD labels use the current resource pack and fallback glyphs. The widest measured line sets a uniform scale capped at `font-scale`. Wrapping runs first when enabled. Lines with inline images use explicit line breaks and include image widths. The current pose already applies stage and animation scale. Horizontal labels use the width inside the screen and scroll clip. Rotated labels keep their own axis. Zero available width skips drawing.
+
+Ordinary controls already support left (`click`) and right (`right`). Keep existing bindings if these suffice. To add middle clicks, bind `middle` explicitly under `components.<id>.actions.client` or `actions.server`. Side buttons are ignored. Shift is sampled on press and never fires a second action. Each press selects one action name and runs each configured layer once. If a client `post` already requests a server operation, avoid repeating it in the matching server action.
+
+Save the following as `plugins/NeigeEngine/gui/bookmark.yml`. Check for duplicate file names and IDs first. Keep a copy of any definition you edit. The example displays results in a regular GUI without scripts or add-ons. For just the left-click branch, keep `sections` and `click` and remove `right`, `middle` and the root `post`.
+
+```yaml
+# 界面 ID / Screen ID
+id: bookmark
+# 关闭原版暗幕 / Skip the vanilla backdrop
+backdrop: false
+# 让面板透明 / Make the panel transparent
+background-color: 0
+# 额外关闭键 / Additional close key
+close-key: key.keyboard.e
+# 会话初值 / Initial session values
+variables:
+  # 点击前的长文本 / Long text before the first press
+  status: "书签 · Mountain trail"
+# 本界面的私有节点 / Private nodes for this screen
+sections:
+  # 先求内层 Shift 值，再查对应键 / Resolve Shift first, then look up the key
+  gesture-left: "<gesture-left-<gui::shift>>"
+  # Shift 加左键 / Shift + left
+  gesture-left-true: "2"
+  # 普通左键 / Plain left
+  gesture-left-false: "0"
+# 本界面的服务端通道 / Server channels for this screen
+post:
+  # 仅做应答 / Acknowledgement only
+  preview:
+    # 返回固定文本 / Return a constant string
+    actions: ["set-output: result ok"]
+# 界面组件 / Screen components
+components:
+  # 可点击的标签 / Clickable label
+  caption:
+    # 文字组件 / Text component
+    type: label
+    # 左边距 / Left offset
+    x: 12
+    # 上边距 / Top offset
+    y: 16
+    # 对齐和点击区域宽度 / Alignment and hit width
+    width: 110
+    # 点击区域高度 / Hit height
+    height: 16
+    # 显示当前结果 / Show the current result
+    text: "<status>"
+    # 初始字号倍率 / Requested font scale
+    font-scale: 1.25
+    # 保持单行 / Keep one line
+    wrap: false
+    # 超宽时缩小 / Shrink on overflow
+    fit-width: true
+    # 限制文字宽度 / Limit text width
+    max-width: 100
+    # 在标签内居中 / Center within the label
+    align: center
+    # 关闭文字阴影 / Disable the text shadow
+    shadow: false
+    # 组件动作 / Component actions
+    actions:
+      # 在客户端选择动作 / Select the action on the client
+      client:
+        # 左键按 Shift 分支 / Branch on Shift for left clicks
+        click: "client-set-variable: status <gui::button>/<gui::shift>/<gesture-left>"
+        # 右键只更新本地文本 / Right clicks update local text only
+        right: "client-set-variable: status <gui::button>/<gui::shift>"
+        # 显式启用中键 / Bind middle explicitly
+        middle:
+          # 发起一次请求 / Send one request
+          - type: post
+            # 对应上方的处理器 / Match the handler above
+            channel: preview
+            # 明确传入本次状态 / Pass this press explicitly
+            input:
+              # 按钮名称 / Button name
+              button: "<gui::button>"
+              # 布尔文本 / Boolean string
+              shift: "<gui::shift>"
+            # 应答后显示原按键和结果 / Show the original press and the reply
+            handler: "client-set-variable: status <gui::button>/<gui::shift>/<output::result>"
+```
+
+**How the branch works.** The client resolves `<gui::shift>` to the string `true` or `false`, then looks up `gesture-left-true` or `gesture-left-false`. The value of `<gui::button>` is `left`, `right` or `middle`. Both nodes keep the original press in callbacks and are empty outside a press context. Avoid evaluating this branch during open or rendering. Never build node names from external input.
+
+**Server input.** Ordinary `actions.server` bindings do not automatically receive Shift. Server-side NeigeItems actions can read the strings explicitly passed in `post.input` via `<input::button>` and `<input::shift>`. This example returns a constant `ok`. The server matches the player, active GUI, session and channel. Validate input, permissions and server state before performing privileged operations. Players can inspect client nodes and actions.
+
+**Try it and undo it.** Run `/neigeengine reload`, close any old window and run `/neigeengine open bookmark` as a player. Check the transparent background and single line of text, then click the label.
+
+| Button | Click | Shift + click |
+| --- | --- | --- |
+| Left | `left/false/0` | `left/true/2` |
+| Right | `right/false` | `right/true` |
+| Middle after the reply | `middle/false/ok` | `middle/true/ok` |
+
+Side buttons should leave the text unchanged. With the middle binding removed, a middle click should never trigger right. Press E to close. Focused editors, dragging and existing key handlers take priority. If loading fails, check the server log. Previously loaded valid GUI definitions stay active. To undo, close the window, move the new file out of the directory or restore the original, then run `/neigeengine reload`. Reopen the restored definition or verify that the removed ID no longer opens.
+
+**Layout and compatibility.** Set `align`, `wrap` and `clip` directly on the component. You can also set `font-scale` under `sections.ui-text.<id>` and use `valign` there for vertical alignment. Label shadow priority is per-ID `ui-text`, component `shadow`, then `ui-text.default-shadow`. Labels with nonempty `image-replacements` preserve legacy drawing defaults for shadows when `fit-width` is off and a per-ID `ui-text` style or inherited default shadow applies. To scale inline images with text and control the shadow explicitly, enable `fit-width` and set `shadow`.
+
+Slots, editors, scrolling and checkboxes keep their dedicated interactions. HUDs share the label layout and do not capture mouse events automatically. Java surfaces retain control of input and the backdrop. The new fields are optional on wire version 1. Older clients ignore the new style and close options and may still send middle or side clicks as `right`. Upgrade clients before relying on the distinction.
 
 ### Other interactions
 

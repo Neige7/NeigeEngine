@@ -2,12 +2,14 @@ package pers.neige.engine.client.gui;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.val;
 import pers.neige.engine.client.node.NodeResolver;
 import pers.neige.engine.common.gui.GuiRefreshData;
+import pers.neige.engine.common.nbt.ItemNodeQuery;
 import org.jetbrains.annotations.Nullable;
 
 /** Small per-session cache that separates evaluator refreshes from drawing. */
@@ -25,6 +27,30 @@ public final class GuiRefreshController {
     private long lastFrame = Long.MIN_VALUE;
     private long ticks;
     private long frames;
+    @Getter(lombok.AccessLevel.NONE) private @Nullable Function<ItemNodeQuery, String> tooltip;
+    @Getter(lombok.AccessLevel.NONE) private boolean itemRead;
+
+    void renderTooltip(@NonNull Function<ItemNodeQuery, String> lookup, @NonNull Runnable draw) {
+        tooltip = lookup;
+        try {
+            draw.run();
+        } finally {
+            tooltip = null;
+            // The same screen may render two identical-looking stacks with different tags.
+            // Leave the refresh policy of tooltips that never read an item unchanged.
+            if (itemRead) {
+                itemRead = false;
+                invalidate();
+                sections.clear();
+            }
+        }
+    }
+
+    @Nullable String tooltipValue(@NonNull ItemNodeQuery query) {
+        if (tooltip == null) return null;
+        itemRead = true;
+        return tooltip.apply(query);
+    }
 
     public GuiRefreshController(@Nullable GuiRefreshData policy) {
         this.policy = policy == null ? GuiRefreshData.DEFAULT : policy;

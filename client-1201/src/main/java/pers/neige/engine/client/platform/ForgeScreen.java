@@ -45,7 +45,10 @@ public abstract class ForgeScreen extends Screen {
     protected ForgeScreen(@NonNull Component title) { super(title); }
 
     @Override public final void render(@NonNull GuiGraphics graphics, int x, int y, float partial) {
-        extractRenderState(new GuiGraphicsExtractor(graphics), x, y, partial);
+        var frame = new GuiGraphicsExtractor(graphics);
+        // Forge 1.20.1 has no separate vanilla pass for the screen background.
+        if (this instanceof pers.neige.engine.client.gui.GuiScreen) extractBackground(frame, x, y, partial);
+        extractRenderState(frame, x, y, partial);
     }
 
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int x, int y, float partial) {

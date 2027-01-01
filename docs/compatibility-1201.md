@@ -4,14 +4,20 @@
 
 | 运行环境 | 发布文件名 | 安装目录 |
 | --- | --- | --- |
-| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.10.1.jar` | 后端 `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.10.1.jar` | 客户端 `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.10.1.jar` | 后端 `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.10.1.jar` | 客户端 `mods/` |
-| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.10.1.jar` | 代理 `plugins/` |
+| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.11.0.jar` | 后端 `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.11.0.jar` | 客户端 `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.11.0.jar` | 后端 `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.11.0.jar` | 客户端 `mods/` |
+| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.11.0.jar` | 代理 `plugins/` |
 | 两个版本共用 · 后端前置 | `MySQLSaferModified-1.2.7.jar` | 每个后端的 `plugins/`，只放一份 |
 
 26.3 的后端和客户端使用 Java 25，1.20.1 使用 Java 17。Velocity 统一使用 Java 25。两个版本共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
+
+## 1.11.0 双版本界面和资源 {#gui-previews}
+
+Forge 1.20.1 和 NeoForge 26.3 均支持[底包复用与远端覆盖](resources.md)、[提示框的 NBT、组件和列表节点](tooltips.md)、[完整展示栈和背包预览、暗幕、适宽标签、中键、Shift 与关闭键](gui-schema.md)，以及[单行和多行样式、实时计数和单行回车提交](gui-inputs.md)。多行回车仍然换行。
+
+两版的 `item-stack` 必须分别编码。1.20.1 从原始标签读取已映射的组件字段，无法读取游戏中不存在的组件。26.3 可以识别输入法预编辑阶段，1.20.1 的原版输入接口只提供提交后的字符和按键。建议保留按钮，尤其是依赖输入法选词的表单。
 
 ## 1.10.0 双版本玩家模型 {#player-motion}
 

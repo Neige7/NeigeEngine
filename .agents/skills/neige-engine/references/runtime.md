@@ -12,6 +12,8 @@
 
 ## 握手、连接与资源
 
+- 1.11.0 的[本地底包](../../../../docs/resources.md)由 `client-mod:client.resource.LocalPackFiles` 索引，`client-mod:client.resource.ResourceOverlay` 区分本地命中与临时缓存。核对底包同名文件、请求计数、实际画面、重载及禁用临时包后的还原。客户端配置只使用游戏目录下的相对路径。
+
 - [客户端协议](../../../../docs/client-protocol.md)和[连接事件](../../../../docs/lifecycle.md)。查 `common:common.network.GuiPacket`、`common:common.nbt.NbtCodec`、`common:common.network.ClientCapabilities`。下行 `neigeengine:main`，上行 `neigeengine:action`，代理 `proxy-plugin:proxy.NeigeEngineProxyPlugin#onPluginMessage`。基础能力集合在 `common:common.network.ClientCapabilities#SUPPORTED`，扩展集合在 `common:common.network.ClientCapabilities#SUPPORTED_EXTRA`，协议号在 `common:common.network.ClientCapabilities#PROTOCOL`。位值只在各自字段内有意义。先查当前连接的协商结果。
 - 从 `server-plugin:NeigeEnginePlugin#onRegisterChannel`、`server-plugin:NeigeEnginePlugin#onPluginMessageReceived` 到 `server-plugin:effect.EffectManager#report`、`server-plugin:event.ClientLinkEvent`。查 `client-mod:client.effect.ClientNegotiation#tick`。对 1.20.1 超过插件消息上限的下行，查 `legacy-shared:legacy.PluginFrames#send`、`legacy-shared:legacy.PluginFrames#accept` 和 `client-1201:client.ClientBootstrap#receive`。按同连接、同序号、连续偏移核对重组与退出重置。
 - 转服时，区分玩家真正断线和在同一 Velocity 连接上更换后端。检查 `client-1201:client.mixin.ConnectionFilterMixin` 与 Forge 的 `NetworkHooks.sendMCRegistryPackets`。确认同一通道不会重复安装过滤器，正常的频道注册仍会执行。用 `client-nodes` 往返两端，检查 `client.duplicate-filters`、双方在线状态及节点结果。

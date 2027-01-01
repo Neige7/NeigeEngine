@@ -246,7 +246,7 @@ final class NativeSurface {
                 return true;
             }
         }
-        if (gui.clickNative(x, y, event.button())) {
+        if (!movingStack && gui.clickNative(x, y, event.button(), event.hasShiftDown())) {
             clicks++;
             return true;
         }

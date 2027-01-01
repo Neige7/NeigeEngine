@@ -17,6 +17,7 @@ import pers.neige.engine.client.evaluator.EvaluationContext;
 import pers.neige.engine.client.evaluator.Evaluator;
 import pers.neige.engine.client.evaluator.EvaluatorFactory;
 import pers.neige.engine.common.gui.GuiRefreshData;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import lombok.Getter;
 import lombok.NonNull;
@@ -86,7 +87,8 @@ public abstract class GuiComponent {
         parent = stringValue(object, "parent", "");
         type = stringValue(object, "type", "label");
         resourceText = (object.has("font") || object.has("align") || object.has("wrap") || object.has("clip")
-            || object.has("font-scale") || object.has("ui-text"))
+            || object.has("font-scale") || object.has("ui-text")
+            || "label".equals(type) && (ResourceText.enabled(object, "fit-width") || object.has("shadow")))
             && ("label".equals(type) || "button".equals(type) || "checkbox".equals(type))
             ? new ResourceText(object, runtime, "button".equals(type)) : null;
         widgetFont = object.has("font") && ("input".equals(type) || "textbox".equals(type) || "textarea".equals(type)
@@ -176,6 +178,13 @@ public abstract class GuiComponent {
         if (resourceText == null) return false;
         resourceText.draw(context, this, graphics, bounds, value, color);
         return true;
+    }
+
+    /** The line renderer draws premeasured image and text runs at local (0, 0). */
+    protected final void drawInlineLines(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds bounds,
+                                         @NonNull Font font, int[] widths,
+                                         @NonNull java.util.function.BiConsumer<Integer, Boolean> draw) {
+        if (resourceText != null) resourceText.drawInline(graphics, bounds, font, widths, draw);
     }
 
     public void appendTextState(@NonNull StringBuilder result) {
@@ -364,7 +373,8 @@ public abstract class GuiComponent {
 
     /** Returns whether this component may send the action to the server. */
     public boolean serverActionEnabled(@NonNull String action) {
-        return (!serverActionsDeclared && swallow == null) || serverActions.contains(action);
+        // Legacy components can omit server-actions. A new gesture must always be explicitly bound.
+        return (!serverActionsDeclared && swallow == null && !"middle".equals(action)) || serverActions.contains(action);
     }
 
     public boolean acceptsPointer(@NonNull GuiComponentContext context) {

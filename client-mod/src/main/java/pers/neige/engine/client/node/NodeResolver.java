@@ -218,31 +218,36 @@ public final class NodeResolver {
         return parseNodes(input, context, depth);
     }
 
+    private record Pending(StringBuilder text, int itemReads) {}
+
     @NonNull
     private String parseNodes(@NonNull String input, @NonNull EvaluationContext context, int depth) {
-        val nodes = new ArrayDeque<StringBuilder>();
+        val nodes = new ArrayDeque<Pending>();
         val result = new StringBuilder();
         boolean escaped = false;
         for (char current : input.toCharArray()) {
             if (current == '<' && !escaped) {
-                nodes.addLast(new StringBuilder());
+                nodes.addLast(new Pending(new StringBuilder(), context.itemTextReads()));
             } else if (current == '>' && !escaped) {
                 if (nodes.isEmpty()) result.append(current);
                 else {
-                    val raw = nodes.removeLast().toString();
-                    var parsed = parseNodeSpec(raw, context, depth + 1);
+                    val node = nodes.removeLast();
+                    val raw = node.text().toString();
+                    // Output from an item is text, never a parser name, template or script argument.
+                    var parsed = node.itemReads() == context.itemTextReads()
+                        ? parseNodeSpec(raw, context, depth + 1) : "";
                     if (parsed == null) parsed = "<" + raw + ">";
-                    StringBuilder parent = nodes.peekLast();
-                    if (parent == null) result.append(parsed); else parent.append(parsed);
+                    val parent = nodes.peekLast();
+                    if (parent == null) result.append(parsed); else parent.text().append(parsed);
                 }
             } else {
-                StringBuilder target = nodes.isEmpty() ? result : nodes.peekLast();
+                StringBuilder target = nodes.isEmpty() ? result : nodes.peekLast().text();
                 if (escaped && current != '<' && current != '>' && current != '\\') target.append('\\');
                 if (current != '\\' || escaped) target.append(current);
             }
             escaped = current == '\\' && !escaped;
         }
-        while (!nodes.isEmpty()) result.append('<').append(nodes.removeFirst());
+        while (!nodes.isEmpty()) result.append('<').append(nodes.removeFirst().text());
         return result.toString();
     }
 
@@ -275,8 +280,18 @@ public final class NodeResolver {
             return cached == null ? null : String.valueOf(cached);
         }
         var value = context.section(key);
-        if (value == null) value = context.variable(key);
-        if (value == null) return null;
+        if (value == null) {
+            val literal = context.tooltipText(key);
+            if (literal != null) return literal;
+            value = context.variable(key);
+        }
+        if (value == null) {
+            // A single colon belongs to private keys first. Do not split namespaced IDs or underscores.
+            if (key.regionMatches(true, 0, "nbt:", 0, 4)) return parseNodeSpec("nbt::" + key.substring(4), context, depth);
+            if (key.regionMatches(true, 0, "data:", 0, 5)) return parseNodeSpec("data::" + key.substring(5), context, depth);
+            return null;
+        }
+        int before = context.itemTextReads();
         String result;
         if (value instanceof Map<?, ?> raw) {
             val config = new LinkedHashMap<String, Object>();
@@ -287,7 +302,7 @@ public final class NodeResolver {
         } else {
             result = parseValue(String.valueOf(value), context, depth);
         }
-        if (result != null) cache.put(key, result);
+        if (result != null && before == context.itemTextReads()) cache.put(key, result);
         return result;
     }
 }

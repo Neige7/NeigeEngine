@@ -17,11 +17,15 @@ import pers.neige.engine.client.action.ScriptRuntime;
 import pers.neige.engine.client.gui.component.GuiBounds;
 import pers.neige.engine.client.gui.component.GuiComponent;
 import pers.neige.engine.client.gui.component.GuiComponentContext;
+import pers.neige.engine.client.node.NodeResolver;
+import pers.neige.engine.client.platform.ClientAccess;
 import pers.neige.engine.common.gui.GuiInputData;
 
 /** Each screen owns its own component instances. Keep the native selection and IME on the widget. */
 public final class InputComponent extends GuiComponent {
     private final @NonNull GuiInputData options;
+    private final @NonNull InputSubmission submission;
+    private boolean drawn;
     @Getter private @Nullable AbstractWidget widget;
     @Getter private @NonNull String value = "";
     @Getter private int fontRevision;
@@ -29,7 +33,8 @@ public final class InputComponent extends GuiComponent {
 
     public InputComponent(@NonNull JsonObject object, @NonNull ScriptRuntime runtime, @NonNull ActionManager actions) {
         super(object, runtime, actions);
-        options = GuiInputData.read(type(), jsonValue(object, "max-length", null));
+        options = GuiInputData.readOptions(type(), key -> jsonValue(object, key, null));
+        submission = new InputSubmission(options, actions);
     }
 
     public @NonNull AbstractWidget layout(@NonNull GuiComponentContext context, @NonNull Font fallback,
@@ -46,7 +51,7 @@ public final class InputComponent extends GuiComponent {
         val reflow = widget == null || width != widget.getWidth() || revision != fontRevision;
         if (options.multiline() && reflow) {
             // MultilineTextField fixes its wrap width at construction.
-            val box = pers.neige.engine.client.platform.ClientAccess.multiline(font, width, height, Component.literal(id()));
+            val box = ClientAccess.multiline(font, width, height, Component.literal(id()), options);
             // The text widget counts the selected text against the insertion budget before replacing it.
             // Leave room for a full replacement, then enforce the limit on the resulting value.
             box.setCharacterLimit(2 * options.maxLength());
@@ -55,7 +60,12 @@ public final class InputComponent extends GuiComponent {
             box.setValueListener(ignored -> edit(box.getValue(), changed));
             widget = box;
         } else if (widget == null) {
-            val box = new EditBox(font, width, height, Component.literal(id()));
+            val box = new ClientAccess.Editor(font, width, height, Component.literal(id()));
+            if (!options.bordered()) box.borderless();
+            if (options.textColor() != null) {
+                box.setTextColor(options.textColor());
+                box.setTextColorUneditable(options.textColor());
+            }
             box.setMaxLength(options.maxLength());
             box.setValue(value);
             box.setResponder(ignored -> edit(box.getValue(), changed));
@@ -92,13 +102,25 @@ public final class InputComponent extends GuiComponent {
     }
 
     public void refreshSource(@NonNull GuiComponentContext context) {
+        // Do not act on a new server state until the player has seen its frame.
+        drawn = false;
         val next = text(context);
         if (source.equals(next)) return;
         source = next;
         setValue(next);
     }
 
+    public int length() { return value.length(); }
+    public int remaining() { return options.maxLength() - length(); }
+
     public boolean focused() { return widget != null && widget.isFocused(); }
+
+    public boolean enter(@NonNull GuiComponentContext context, boolean soleUnfocused, boolean first) {
+        if (!(widget instanceof ClientAccess.Editor box) || !submission.accepts(focused(), soleUnfocused,
+            drawn && box.active && box.visible && box.editable(), box.composing())) return false;
+        if (first) submission.submit(context, id(), value);
+        return true;
+    }
 
     @Override
     public boolean isInteractive() {
@@ -109,6 +131,23 @@ public final class InputComponent extends GuiComponent {
     public void render(@NonNull GuiComponentContext context, @NonNull GuiGraphicsExtractor graphics,
                        @NonNull GuiBounds bounds,
                        int mouseX, int mouseY) {
-        if (widget != null) widget.extractRenderState(graphics, mouseX, mouseY, 0);
+        if (widget == null || !widget.visible) return;
+        widget.extractRenderState(graphics, mouseX, mouseY, 0);
+        drawn = true;
+        if (!value.isEmpty() || options.placeholder().isEmpty() || options.multiline() && focused()
+            || widget instanceof ClientAccess.Editor box && box.composing()) return;
+        val hint = NodeResolver.parse(options.placeholder(), context.evaluationContext(this));
+        if (hint == null || hint.isEmpty()) return;
+        val font = getWidgetFont() == null ? context.fontRenderer() : getWidgetFont().resolve(context, this);
+        graphics.enableScissor(bounds.x(), bounds.y(), bounds.x() + bounds.width(), bounds.y() + bounds.height());
+        try {
+            // Match the native edit origin, including the text area's padding without a background.
+            int x = options.multiline() || options.bordered() ? 4 : 0;
+            int y = options.multiline() ? 4 : options.bordered() ? (bounds.height() - 8) / 2 : 0;
+            graphics.text(font, hint, bounds.x() + x + options.offsetX(), bounds.y() + y + options.offsetY(),
+                context.applyAlpha(this, options.placeholderColor()));
+        } finally {
+            graphics.disableScissor();
+        }
     }
 }

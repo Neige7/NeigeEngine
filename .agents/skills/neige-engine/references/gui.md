@@ -20,6 +20,9 @@
 
 ## 输入、提交与同步
 
+- 1.11.0 的 [预览与交互](../../../../docs/gui-schema.md) 查 `client-mod:client.gui.component.impl.ItemDisplay`、`client-mod:client.gui.GuiScreen#isItemPreviewCurrent`、`client-mod:client.gui.GuiControls` 和 `client-mod:client.gui.component.ResourceText`。测试完整展示栈、背包只读、更新后重绘、鼠标三键和 Shift 的异步回调。提示中的列表长度与连接查 `common:common.nbt.ItemNodeQuery`，用同名物品切换非空和空列表。
+- 回车由 `client-mod:client.gui.EnterKeys` 和 `client-mod:client.gui.component.impl.InputSubmission` 处理。将条件和动作放在同一层。检查空白、条件拒绝、清空时序、多行换行、输入焦点和关闭键。Forge 多行样式查 `client-1201:client.platform.Multiline`。使用套件的 `tooltip`、`inputs` 和 `pack` 场景。
+
 - [表单](../../../../docs/gui-inputs.md)看 `common:common.gui.GuiInputData`、`client-mod:client.gui.component.impl.InputComponent`、`client-mod:client.gui.GuiScreen#setInput`。分清当前焦点、唯一输入框与指定组件。核对多行、长度、中文输入、失焦、更新变量后保留草稿和重开复位。
 - 请求路径为 `client-mod:client.action.impl.PostAction` → `client-mod:client.gui.PendingPosts` → `server-plugin:manager.PostManager#handle` → `server-plugin:data.GuiPostHandler` → `server-plugin:manager.PostManager#reply`。将玩家文本作为数据处理。请求、通道、会话、输入大小和权限都要检查。普通点击另看 `server-plugin:manager.GuiManager#handleClientAction`。
 - [变量更新](../../../../docs/gui-sync.md)看 `server-plugin:manager.GuiManager#setSessionVariable`、`server-plugin:manager.GuiSessionWrites#submit`、`server-plugin:user.GuiVariableBatch` 和 `client-mod:client.gui.GuiRefreshController`。验证同刻多写、改回原值、旧会话异步完成和投影独立性。刷新策略或槽位等有副作用时不能随意省包。

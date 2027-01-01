@@ -2,7 +2,10 @@ package pers.neige.engine.client;
 
 import lombok.NonNull;
 import lombok.val;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.fml.ModLoadingContext;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -22,6 +25,9 @@ final class ClientBootstrap {
         val bus = ModLoadingContext.get().getActiveContainer().getEventBus();
         bus.addListener(ClientBootstrap::registerPayloads);
         bus.addListener(resources::registerPackFinder);
+        bus.addListener((AddClientReloadListenersEvent event) -> event.addListener(
+            Identifier.fromNamespaceAndPath("neigeengine", "resources"),
+            (ResourceManagerReloadListener) resources::onResourcesReloaded));
         bus.addListener(overlays::registerLayer);
         bus.addListener(interfaces::registerLayer);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> tick.accept(event));

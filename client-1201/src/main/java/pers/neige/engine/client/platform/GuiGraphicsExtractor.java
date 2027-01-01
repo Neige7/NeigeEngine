@@ -46,6 +46,15 @@ public final class GuiGraphicsExtractor {
     public void translate(double x, double y) { graphics.pose().translate(x, y, 0); }
     public void rotate(float radians) { graphics.pose().mulPose(Axis.ZP.rotation(radians)); }
     public void scale(float x, float y) { graphics.pose().scale(x, y, 1); }
+    public float m00() { return graphics.pose().last().pose().m00(); }
+    public float m10() { return graphics.pose().last().pose().m10(); }
+    public float m20() { return graphics.pose().last().pose().m30(); }
+
+    // This adapter owns the nested GUI and HUD scroll clips on Forge.
+    public record HorizontalClip(int left, int right) {}
+    private final java.util.Deque<HorizontalClip> clips = new java.util.ArrayDeque<>();
+    public HorizontalClip peekScissorStack() { return clips.peek(); }
+
     public void enableScissor(int l, int t, int r, int b) {
         val m = graphics.pose().last().pose();
         float cx = (l + r) * .5F, cy = (t + b) * .5F;
@@ -53,9 +62,16 @@ public final class GuiGraphicsExtractor {
         float y = cx * m.m01() + cy * m.m11() + m.m31();
         float dx = (Math.abs((r - l) * m.m00()) + Math.abs((b - t) * m.m10())) * .5F;
         float dy = (Math.abs((r - l) * m.m01()) + Math.abs((b - t) * m.m11())) * .5F;
-        graphics.enableScissor(Math.round(x - dx), Math.round(y - dy), Math.round(x + dx), Math.round(y + dy));
+        int left = Math.round(x - dx), right = Math.round(x + dx);
+        graphics.enableScissor(left, Math.round(y - dy), right, Math.round(y + dy));
+        val outer = clips.peek();
+        clips.push(outer == null ? new HorizontalClip(left, right)
+            : new HorizontalClip(Math.max(left, outer.left()), Math.min(right, outer.right())));
     }
-    public void disableScissor() { graphics.disableScissor(); }
+    public void disableScissor() {
+        graphics.disableScissor();
+        if (!clips.isEmpty()) clips.pop();
+    }
     public void fill(int x, int y, int r, int b, int color) { graphics.fill(x, y, r, b, color); }
     public void outline(int x, int y, int w, int h, int color) { graphics.renderOutline(x, y, w, h, color); }
 
@@ -65,6 +81,10 @@ public final class GuiGraphicsExtractor {
 
     public void text(@NonNull Font font, @NonNull String text, int x, int y, int color) {
         graphics.drawString(font, text, x, y, color, false);
+    }
+
+    public void text(@NonNull Font font, @NonNull String text, int x, int y, int color, boolean shadow) {
+        graphics.drawString(font, text, x, y, color, shadow);
     }
 
     public void text(@NonNull Font font, @NonNull Component text, int x, int y, int color) {
@@ -87,6 +107,10 @@ public final class GuiGraphicsExtractor {
     public void item(@NonNull ItemStack stack, int x, int y, int seed) { graphics.renderItem(stack, x, y, seed); }
     public void itemDecorations(@NonNull Font font, @NonNull ItemStack stack, int x, int y) {
         graphics.renderItemDecorations(font, stack, x, y);
+    }
+
+    public void itemDecorations(@NonNull Font font, @NonNull ItemStack stack, int x, int y, String label) {
+        graphics.renderItemDecorations(font, stack, x, y, label);
     }
 
     public void setTooltipForNextFrame(@NonNull Font font, @NonNull ItemStack stack, int x, int y) {

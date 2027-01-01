@@ -5,6 +5,28 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResourceTextTest {
+    @Test void sameTextUsesTheCurrentRendererAndOneScaleAcrossLines() {
+        val lines = java.util.List.of("窄 i", "AB");
+        val first = TextLayout.measure(lines, line -> line.equals("AB") ? 12 : 16);
+        val changed = TextLayout.measure(lines, line -> line.equals("AB") ? 12 : 48);
+        assertEquals(1.25F, TextLayout.fit(1.25F, 24, first));
+        assertEquals(0.5F, TextLayout.fit(1.25F, 24, changed));
+        assertEquals(0.125F, TextLayout.fit(1, 6, changed));
+        assertEquals(0F, TextLayout.fit(1, 0, changed));
+        assertEquals(1F, TextLayout.fit(1, 24, new int[]{0}));
+    }
+
+    @Test void movingAndScalingInsideAScrollUsesOnlyTheVisibleInterval() {
+        val full = new GuiBounds(10, 5, 100, 12);
+        val clip = TextLayout.visible(full, 2, 10, 70, 150);
+        assertEquals(new GuiBounds(30, 5, 40, 12), clip);
+        assertEquals(0.5F, TextLayout.fit(1, clip.width(), new int[]{80}));
+        assertEquals(30F, new TextLayout("left", false, false, false).origin(clip, 15.5F));
+        assertEquals(42.25F, new TextLayout("center", false, false, false).origin(clip, 15.5F));
+        assertEquals(54.5F, new TextLayout("right", false, false, false).origin(clip, 15.5F));
+        assertEquals(0, TextLayout.visible(full, 2, 155, 70, 150).width());
+    }
+
     @Test
     void clippedRowsKeepPartialGlyphsAndRejectEmptyBoxes() {
         val layout = new TextLayout("left", true, true, false);

@@ -36,6 +36,7 @@ public final class GuiDefinition {
     @NonNull public final Object width;
     @NonNull public final Object height;
     @NonNull public final Object backgroundColor;
+    @Getter(AccessLevel.NONE) private final @NonNull Controls controls;
     @NonNull public final Map<String, String> variables;
     @NonNull public final Map<String, Object> sections;
     @NonNull public final Map<String, GuiComponent> components;
@@ -51,6 +52,20 @@ public final class GuiDefinition {
     private final @NonNull byte[] template = NbtCodec.encode(toData(Map.of(), id, null).toNbt());
     @Getter(lazy = true)
     private final @NonNull String templateHash = ResourceHash.sha256(getTemplate());
+
+    record Controls(boolean backdrop, @NonNull String closeKey) {
+        static @NonNull Controls read(@NonNull ConfigurationSection yaml) {
+            return new Controls(yaml.getBoolean("backdrop", true), yaml.getString("close-key", ""));
+        }
+    }
+
+    static void labelStyle(@NonNull ConfigurationSection section, @NonNull Map<String, Object> style) {
+        if (section.getBoolean("fit-width", false)) {
+            style.put("fit-width", true);
+            if (section.isInt("max-width")) style.put("max-width", section.getInt("max-width"));
+        }
+        if (section.isBoolean("shadow")) style.put("shadow", section.getBoolean("shadow"));
+    }
 
     @NonNull
     public static GuiDefinition load(@NonNull String fallbackId, @NonNull YamlConfiguration yaml,
@@ -96,7 +111,8 @@ public final class GuiDefinition {
         val closeActions = yaml.get("actions.server.close", yaml.get("actions.close", yaml.get("close-actions")));
         return new GuiDefinition(id, value(yaml, "title", id), yaml.contains("title-font") ? value(yaml, "title-font", "") : null,
             value(yaml, "width", 320),
-            value(yaml, "height", 180), value(yaml, "background-color", 0xCC202020), variables,
+            value(yaml, "height", 180), value(yaml, "background-color", 0xCC202020),
+            Controls.read(yaml), variables,
             sections, components, requiresGuiInputs, target, refresh, actions.compile(actionValue(openActions)),
             actions.compile(actionValue(closeActions)), postHandlers, clientActions);
     }
@@ -112,10 +128,12 @@ public final class GuiDefinition {
                           @Nullable GuiOverlayData overlay, @Nullable Map<String, GuiSlotData> slotStates) {
         val values = new ArrayList<GuiComponentData>();
         for (val component : components.values()) {
-            values.add(component.toData(requiresGuiInputs && GuiInputData.isInput(component.type)));
+            // Enter posts only the selected fields. Do not enable legacy per-keystroke uploads.
+            values.add(component.toData(GuiInputData.isInput(component.type)
+                && (requiresGuiInputs || component.getStyle().containsKey("submit-on-enter"))));
         }
         return new GuiData(outputId, title, width, height, backgroundColor, currentVariables, sections, values, overlay,
-            slotStates, target, refresh, "", clientActions, titleFont);
+            slotStates, target, refresh, "", clientActions, titleFont, controls.backdrop(), controls.closeKey());
     }
 
     @NonNull
@@ -270,19 +288,40 @@ public final class GuiDefinition {
                 loadComponentRefresh(componentSection),
                 componentActions, clientActions);
             if (componentSection.contains("swallow")) component.setSwallow(value(componentSection, "swallow", false));
-            if (GuiInputData.isInput(component.type) && componentSection.contains("max-length")) {
-                val input = GuiInputData.read(component.type, componentSection.get("max-length"));
-                component.getStyle().put("max-length", input.maxLength());
+            if (GuiInputData.isInput(component.type)) {
+                component.getStyle().putAll(inputValues(component.type, componentSection));
             }
             for (val key : List.of("layout", "fill", "hover-fill", "checked-fill", "font", "font-scale", "align", "wrap", "clip")) {
                 if (componentSection.contains(key)) component.getStyle().put(key, value(componentSection, key, Map.of()));
             }
+            if ("item".equals(component.type)) {
+                var options = itemOptions(componentSection);
+                component.getStyle().putAll(options);
+                // Keep previews inert on older clients too, unless actions are explicitly declared.
+                if (!options.isEmpty() && !componentSection.contains("swallow")) component.setSwallow(true);
+            }
+            if ("label".equals(component.type)) labelStyle(componentSection, component.getStyle());
             target.put(id, component);
             val childrenKey = "scroll".equals(component.getType()) ? "scrollable-parts" : "relative-parts";
             val children = nestedSection(componentSection, childrenKey);
             if (children != null) loadComponents(children, id, target, actions, templates);
             templates.leave(instance);
         }
+    }
+
+    @NonNull
+    static Map<String, Object> itemOptions(@NonNull ConfigurationSection section) {
+        var options = new LinkedHashMap<String, Object>();
+        for (var key : List.of("item-stack", "inventory-slot", "show-tooltip", "badge", "lines",
+            "decorations", "draw", "when", "inset", "required", "mark")) {
+            if (section.contains(key)) options.put(key, value(section, key, ""));
+        }
+        return options;
+    }
+
+    @NonNull
+    static Map<String, Object> inputValues(@NonNull String type, @NonNull ConfigurationSection section) {
+        return GuiInputData.readOptions(type, key -> value(section, key, null)).values(section.contains("max-length"));
     }
 
     @NonNull

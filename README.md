@@ -1,4 +1,4 @@
-# NeigeEngine 1.10.1
+# NeigeEngine 1.11.0
 
 **简体中文** · [English](README.en.md)
 
@@ -15,6 +15,8 @@
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 
 用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。两种模型共用 [MoLang 动画表达式](docs/effects.md#model-molang)。自由模型可选用 [Iris 和 Oculus 的 LabPBR 光影](docs/effects.md#pbr-study)。
+
+1.11.0 为两个版本加入[常驻本地底包](docs/resources.md)、[物品提示节点](docs/tooltips.md)、[物品预览、适宽文字和鼠标交互](docs/gui-schema.md)，以及[输入样式和条件回车提交](docs/gui-inputs.md)。[无需手动迁移](server-plugin/src/main/resources/migrations/1.11.0.md)，启用前请更新对应版本的客户端和服务端。
 
 1.10.1 将两个客户端的 Nashorn 更新到 15.11.10，与 NeigeItems 1.22.3 一致。更新对应的 Mod 后重启客户端，[无需手动迁移](server-plugin/src/main/resources/migrations/1.10.1.md)。
 

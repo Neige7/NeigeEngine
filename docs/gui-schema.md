@@ -111,6 +111,8 @@ Tooltip 复用同一套顶层字段和组件树，不需要另写一套组件语
 | `width` | 整数 Evaluator | `320` | GUI 宽度 |
 | `height` | 整数 Evaluator | `180` | GUI 高度 |
 | `background-color` | 整数 Evaluator | `0xCC202020` | GUI 背景 ARGB 整数 |
+| `backdrop` | 布尔值 | `true` | 设为 `false` 省略原版暗幕。Java Surface 仍可否决暗幕。面板填色由 `background-color` 单独控制 |
+| `close-key` | 键盘键名 | 空 | 额外关闭键，如 `key.keyboard.e`。仅在普通 GUI 中生效，输入焦点、拖拽和已有按键操作优先 |
 | `variables` | 字符串 Map | 空 Map | 会话初始变量 |
 | `actions.open` | 动作或动作列表 | 空动作 | 打开后执行 |
 | `actions.close` | 动作或动作列表 | 空动作 | 关闭后执行，也可写作 `close-actions` |
@@ -182,6 +184,9 @@ components:
 | `text` | 字符串 Evaluator | `""` | 标签、按钮或文本框内容 |
 | `font` | 字符串 Evaluator | `minecraft:default` | 标签、按钮、复选框和输入框的[资源字体](resource-fonts.md)，缺字逐字符回退 |
 | `font-scale` | 浮点数 | `1.0` | 标签、按钮、复选框的字号倍率（0.25～4.0），也可在 `sections.ui-text` 中统一配置 |
+| `fit-width` | 布尔值 | `false` | 标签按当前字体测量，超出可见宽度时等比缩小 |
+| `max-width` | 整数 | 不限 | 仅用于 `fit-width`。进一步限制文字宽度，不改对齐区域和点击区域 |
+| `shadow` | 布尔值 | 客户端默认值 | 标签文字阴影，优先于 `ui-text.default-shadow`，可由逐组件样式覆盖 |
 | `align` | 字符串 | 按钮居中，其余靠左 | 水平对齐，可选 left、center、right |
 | `wrap` | 布尔 | `false` | 依照字形实际宽度折行 |
 | `clip` | 布尔 | `false` | 将文字裁剪在有效宽高内 |
@@ -219,8 +224,8 @@ components:
 | --- | --- | --- |
 | `texture` | 绘制客户端资源贴图；无 `path` 时回退为颜色块 | 无 |
 | `color` | 绘制纯色或水平渐变颜色块 | 无 |
-| `label` | 绘制文本，先做变量替换 | 可配置 `click`/`right`/`hover`/`leave` 动作 |
-| `button` | 绘制按钮和悬停效果 | 左键发送 `click`，其他鼠标键发送 `right` |
+| `label` | 绘制文本，先做变量替换 | 可配置 `click`/`right`/`middle`/`hover`/`leave` 动作 |
+| `button` | 绘制按钮和悬停效果 | 左键 `click`，右键 `right`，可选中键 `middle` |
 | `slot` | 绘制物品背景、物品图标和数量；配置 `identifier` 后显示服务端权威物品 | 无映射时仅展示；有映射时支持左键、右键和 Shift 点击 |
 | `item` | 独立渲染物品图标和数量 | 可配置点击动作 |
 | `checkbox` | 复选框/单选组，支持同组互斥 | 左键切换，发送 `checked`/`cancelled` |
@@ -233,6 +238,71 @@ components:
 | `entity` | 创建玩家/原版实体客户端预览 | 无；实体本身不上传服务端 |
 
 坐标以 GUI 居中后的左上角为原点。`canvas` 与 `scroll` 的子组件 ID 使用 `$` 分隔层级，例如 `list$entry-1`。子组件坐标相对于父容器，`scroll` 子组件会被视口裁剪。
+
+### 只读物品预览
+
+在普通 GUI 中，将以下示例保存为 `gui/item-preview.yml`。服务端把展示副本按对应 Minecraft 版本的物品格式写成压缩 NBT，使用标准 Base64 编码后更新会话变量 `preview`。只发送允许公开的组件。图标上方没有额外点击区，点击穿透到先声明的按钮。
+
+```yaml
+id: item-preview
+width: 144
+height: 64
+variables:
+  preview: ''
+  amount: ''
+  selected: 'false'
+components:
+  details:
+    type: button
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    actions:
+      client:
+        click:
+          - "client-close: "
+  icon:
+    type: item
+    x: 12
+    y: 20
+    width: 24
+    height: 24
+    item-stack: '<preview>'
+    show-tooltip: true
+    swallow: false
+    item-size: 20
+    inset: 2
+    decorations: true
+    badge: '<amount>'
+    lines: ['点击关闭']
+    mark: '<selected>'
+    checked-fill: '#60FFD060'
+    hover-fill: '#38FFFFFF'
+  owned:
+    type: item
+    x: 60
+    y: 20
+    width: 20
+    height: 20
+    inventory-slot: 0
+    show-tooltip: true
+  sample:
+    type: item
+    x: 108
+    y: 20
+    width: 20
+    height: 20
+    item: minecraft:book
+    show-tooltip: true
+```
+
+- 来源三选一。保留原有材质 `item` 和提示模板中的 `<tooltip-item>`。`inventory-slot` 是本人背包的十进制下标，从 0 开始。`item-stack` 为完整展示栈，最多 16,384 个编码字符。两种新来源同时出现、越界或解码失败时不显示旧物。会话最多缓存 128 项，切换世界后重新解码。
+- 新展示字段使用字面量或 `<变量名>`，每帧读取，替换结果不会再次作为节点或脚本执行。布尔值可用 true/false 或 1/0。`when` 默认开启，关闭时隐藏组件和子项。`required: true` 拒绝空栈的展示和点击。正常空格可用 `lines` 提示。
+- `item-size`（或 `size`）默认 16，`inset` 默认 0。图标在可用区域内居中，服从滚动裁剪。`draw: false` 只保留底色和提示。`decorations: false` 隐藏原生数量和耐久等装饰。`badge` 独立绘制右下角文字，空字符串隐藏原生数字。完整栈和背包物品用 `count` 也可覆盖角标，只影响显示。材质仍使用数字 `count`。选中时 `mark` 使用 `checked-fill`，优先于 `hover-fill`。
+- `show-tooltip` 默认关闭。开启后原版提示追加 `lines` 字符串或列表。已有 NE 匹配规则仍可替换整个提示。手持拖动物品、物品禁止提示或正在绘制提示模板时不再弹出提示。
+- 附属在 `RenderTooltipEvent.Pre` 接管提示时，可对当前屏幕调用 `gui.previewTooltipLines(event.getItemStack())`。请直接传入事件中的栈。命中时返回本帧已展开的只读 `List<String>`，没有附加行时返回空列表。栈为空、传入副本、换格、预览失效或提示被禁用时返回 `null`。把返回行作为文字绘制，避免重复解析或再次添加到原版提示。
+- `swallow: false` 让下层控件独立响应。预览只执行显式声明的动作，不发槽物品或背包操作。点击时若来源、背包内容或裁剪已变化，等新帧重绘。扩展可用 `GuiScreen.isItemPreviewCurrent(id)` 查询。服务端仍须核对权限和实际物品。旧客户端只理解版本 1 的原字段，使用新来源时请一并更新客户端。
 
 ### 槽位映射与交互
 
@@ -572,6 +642,111 @@ actions:
 ```
 
 文本框每次内容变化都会先运行该组件的客户端 `change` 动作，再提交 `value`。服务端仍应根据当前会话和服务端数据决定是否接受或使用该值。
+
+### 自适应标签与三键
+
+普通 GUI 和 HUD 共用标签布局。使用当前资源包的字形和回退字体测量每一行，按最长行统一缩小，最多放大到指定的 `font-scale`。启用 `wrap` 时先换行。含行内图片的标签按显式换行计算图片和文字的合计宽度。舞台或动画缩放已包含在绘制矩阵里。水平标签只使用屏幕与滚动裁剪区内的宽度，旋转时沿标签本身的轴布局。可用宽度为零时跳过绘制。
+
+普通组件已有左键 `click` 和右键 `right`。只需这两键时沿用原配置。要区分中键，在 `components.<id>.actions.client` 或 `actions.server` 显式声明 `middle`。侧键忽略。Shift 是按下时的状态，不会多触发一次。每次只选一个动作名，客户端和服务端各运行一次已配置的同名动作。若客户端已用 `post` 请求服务端处理，避免在同名服务端动作里重复处理。
+
+将下例保存为 `plugins/NeigeEngine/gui/bookmark.yml`。先确认没有同名文件或重复 ID，修改已有定义前保留原件。示例在普通 GUI 内显示结果，无需脚本或附属插件。仅需左键分支时，保留 `sections` 和 `click`，可去掉 `right`、`middle` 和根级 `post`。
+
+```yaml
+# 界面 ID / Screen ID
+id: bookmark
+# 关闭原版暗幕 / Skip the vanilla backdrop
+backdrop: false
+# 让面板透明 / Make the panel transparent
+background-color: 0
+# 额外关闭键 / Additional close key
+close-key: key.keyboard.e
+# 会话初值 / Initial session values
+variables:
+  # 点击前的长文本 / Long text before the first press
+  status: "书签 · Mountain trail"
+# 本界面的私有节点 / Private nodes for this screen
+sections:
+  # 先求内层 Shift 值，再查对应键 / Resolve Shift first, then look up the key
+  gesture-left: "<gesture-left-<gui::shift>>"
+  # Shift 加左键 / Shift + left
+  gesture-left-true: "2"
+  # 普通左键 / Plain left
+  gesture-left-false: "0"
+# 本界面的服务端通道 / Server channels for this screen
+post:
+  # 仅做应答 / Acknowledgement only
+  preview:
+    # 返回固定文本 / Return a constant string
+    actions: ["set-output: result ok"]
+# 界面组件 / Screen components
+components:
+  # 可点击的标签 / Clickable label
+  caption:
+    # 文字组件 / Text component
+    type: label
+    # 左边距 / Left offset
+    x: 12
+    # 上边距 / Top offset
+    y: 16
+    # 对齐和点击区域宽度 / Alignment and hit width
+    width: 110
+    # 点击区域高度 / Hit height
+    height: 16
+    # 显示当前结果 / Show the current result
+    text: "<status>"
+    # 初始字号倍率 / Requested font scale
+    font-scale: 1.25
+    # 保持单行 / Keep one line
+    wrap: false
+    # 超宽时缩小 / Shrink on overflow
+    fit-width: true
+    # 限制文字宽度 / Limit text width
+    max-width: 100
+    # 在标签内居中 / Center within the label
+    align: center
+    # 关闭文字阴影 / Disable the text shadow
+    shadow: false
+    # 组件动作 / Component actions
+    actions:
+      # 在客户端选择动作 / Select the action on the client
+      client:
+        # 左键按 Shift 分支 / Branch on Shift for left clicks
+        click: "client-set-variable: status <gui::button>/<gui::shift>/<gesture-left>"
+        # 右键只更新本地文本 / Right clicks update local text only
+        right: "client-set-variable: status <gui::button>/<gui::shift>"
+        # 显式启用中键 / Bind middle explicitly
+        middle:
+          # 发起一次请求 / Send one request
+          - type: post
+            # 对应上方的处理器 / Match the handler above
+            channel: preview
+            # 明确传入本次状态 / Pass this press explicitly
+            input:
+              # 按钮名称 / Button name
+              button: "<gui::button>"
+              # 布尔文本 / Boolean string
+              shift: "<gui::shift>"
+            # 应答后显示原按键和结果 / Show the original press and the reply
+            handler: "client-set-variable: status <gui::button>/<gui::shift>/<output::result>"
+```
+
+**如何求值。** 客户端先把 `<gui::shift>` 解析为字符串 `true` 或 `false`，再查找 `gesture-left-true` 或 `gesture-left-false`。`<gui::button>` 为 `left`、`right` 或 `middle`。这两个节点随本次按下传给回调，在按下上下文之外为空。不要在打开或绘制阶段求这个分支，也不要把外部输入拼成节点名。
+
+**服务端输入。** 普通 `actions.server` 不会自动得到 Shift。客户端 `post.input` 显式传入的字符串可在服务端 NeigeItems 动作中用 `<input::button>`、`<input::shift>` 读取。示例只返回固定的 `ok`。服务端按玩家、活动界面、会话和通道匹配请求。执行有权限要求的操作前，还须验证输入和服务端状态。客户端节点与动作对玩家可见。
+
+**试用与撤销。** 执行 `/neigeengine reload`，关闭旧窗口后由玩家执行 `/neigeengine open bookmark`。先检查透明背景和单行文字，再点击标签。
+
+| 按键 | 单击 | 按住 Shift 单击 |
+| --- | --- | --- |
+| 左键 | `left/false/0` | `left/true/2` |
+| 右键 | `right/false` | `right/true` |
+| 中键收到应答后 | `middle/false/ok` | `middle/true/ok` |
+
+侧键应保持文本不变。删除中键绑定后，中键也不应触发右键。按 E 关闭界面，编辑焦点、拖拽和已有按键操作优先。若定义加载失败，检查服务端日志，已加载的有效定义会保留。撤销时关闭窗口，移走新增文件或恢复原件，再执行 `/neigeengine reload`。恢复原件后重新打开核对，移走文件后确认该 ID 无法再打开。
+
+**布局与兼容。** `align`、`wrap`、`clip` 写在组件上。`font-scale` 也可写在 `sections.ui-text.<id>`，垂直对齐用该处的 `valign`。标签阴影按逐组件 `ui-text`、组件 `shadow`、`ui-text.default-shadow` 的优先顺序取值。含非空 `image-replacements` 的标签为兼容旧布局，未启用 `fit-width` 且使用逐组件 `ui-text` 或继承默认阴影时沿用原版绘制默认阴影。需要图文一起缩放并明确控制阴影时，启用 `fit-width` 并指定 `shadow`。
+
+原生槽、编辑框、滚动和复选框保留专用交互。HUD 共用标签测宽，不自动捕获鼠标。Java Surface 继续自行处理输入和暗幕。新字段在协议版本 1 中均可省略。旧客户端忽略新增样式和关闭键，仍可能把中键和侧键发送为 `right`。区分这些操作前请先升级客户端。
 
 ### 其他交互
 
