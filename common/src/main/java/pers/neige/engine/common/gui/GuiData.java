@@ -28,6 +28,8 @@ public final class GuiData {
     private final Object height;
     @NonNull
     private final Object background;
+    private final boolean backdrop;
+    private final @NonNull String closeKey;
     @NonNull
     private final Map<String, String> variables;
     @NonNull
@@ -87,6 +89,19 @@ public final class GuiData {
                    @Nullable GuiOverlayData overlay, @Nullable Map<String, GuiSlotData> slotStates,
                    @Nullable GuiTargetData target, @Nullable GuiRefreshData refresh,
                    @Nullable String sessionId, @Nullable Map<String, List<Object>> clientActions, @Nullable Object titleFont) {
+        this(id, title, width, height, background, variables, sections, components, overlay, slotStates,
+            target, refresh, sessionId, clientActions, titleFont, true, "");
+    }
+
+    public GuiData(@Nullable String id, @Nullable Object title, @Nullable Object width, @Nullable Object height,
+                   @Nullable Object background, @Nullable Map<String, String> variables,
+                   @Nullable Map<String, Object> sections, @Nullable List<GuiComponentData> components,
+                   @Nullable GuiOverlayData overlay, @Nullable Map<String, GuiSlotData> slotStates,
+                   @Nullable GuiTargetData target, @Nullable GuiRefreshData refresh,
+                   @Nullable String sessionId, @Nullable Map<String, List<Object>> clientActions,
+                   @Nullable Object titleFont, boolean backdrop, @Nullable String closeKey) {
+        this.backdrop = backdrop;
+        this.closeKey = closeKey == null ? "" : closeKey.trim();
         this.id = id == null ? "" : id;
         this.title = title == null ? this.id : title;
         this.titleFont = titleFont;
@@ -144,7 +159,8 @@ public final class GuiData {
             tag.get("background") == null ? 0xCC202020 : tag.get("background").toJava(),
             variables, sections, components, overlayTag == null ? null : GuiOverlayData.fromNbt(overlayTag), slotStates,
             GuiTargetData.fromNbt(targetTag), GuiRefreshData.fromNbt(refreshTag), tag.getString("session", ""),
-            GuiComponentData.readActions(tag), tag.get("title-font") == null ? null : tag.get("title-font").toJava());
+            GuiComponentData.readActions(tag), tag.get("title-font") == null ? null : tag.get("title-font").toJava(),
+            tag.getBoolean("backdrop", true), tag.getString("close-key", ""));
     }
 
     @NonNull
@@ -157,6 +173,8 @@ public final class GuiData {
         if (!NbtTag.equivalent(width, 320)) tag.put("width", width);
         if (!NbtTag.equivalent(height, 180)) tag.put("height", height);
         if (!NbtTag.equivalent(background, 0xCC202020)) tag.put("background", background);
+        if (!backdrop) tag.putBoolean("backdrop", false);
+        if (!closeKey.isEmpty()) tag.putString("close-key", closeKey);
         if (!variables.isEmpty()) {
             val variableTag = new NbtCompound();
             for (Map.Entry<String, String> entry : variables.entrySet()) variableTag.putString(entry.getKey(), entry.getValue());

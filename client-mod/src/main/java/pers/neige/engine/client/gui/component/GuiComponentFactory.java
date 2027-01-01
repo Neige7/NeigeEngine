@@ -74,14 +74,17 @@ public final class GuiComponentFactory {
         if (text != null && ("label".equals(data.type()) || "button".equals(data.type()) || "checkbox".equals(data.type()))) {
             if (!object.has("font") && text.get("default-font") != null) object.add("font", jsonValue(text.get("default-font")));
             if (!object.has("font-scale") && text.get("default-scale") != null) object.add("font-scale", jsonValue(text.get("default-scale")));
-            if (text.get("default-shadow") != null) object.add("shadow", jsonValue(text.get("default-shadow")));
+            if (!object.has("shadow") && text.get("default-shadow") != null) {
+                object.add("shadow", jsonValue(text.get("default-shadow")));
+                object.addProperty("ui-text", true);
+            }
             if (text.get(data.id()) instanceof Map<?, ?> spec) {
                 if (spec.get("scale") != null) object.add("font-scale", jsonValue(spec.get("scale")));
                 for (String key : java.util.List.of("font", "font-scale", "shadow", "valign", "dx", "dy")) {
                     if (spec.get(key) != null) object.add(key, jsonValue(spec.get(key)));
                 }
                 object.addProperty("ui-text", true);
-            } else if (object.has("shadow")) object.addProperty("ui-text", true);
+            }
         }
         if (!data.clientActions().isEmpty()) {
             val clientActions = new JsonObject();

@@ -1,8 +1,10 @@
 package pers.neige.engine.client.gui.component.impl;
 
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import pers.neige.engine.client.action.ActionManager;
 import pers.neige.engine.client.action.ScriptRuntime;
@@ -15,8 +17,13 @@ import lombok.val;
 import org.jetbrains.annotations.Nullable;
 
 public class LabelComponent extends GuiComponent {
+    private final boolean styleImages;
+
     public LabelComponent(@NonNull JsonObject object, @NonNull ScriptRuntime runtime, @NonNull ActionManager actions) {
         super(object, runtime, actions);
+        // Old ui-text defaults never altered inline image positioning.
+        styleImages = Boolean.parseBoolean(stringValue(object, "fit-width", "false"))
+            || object.has("shadow") && !object.has("ui-text");
     }
 
     @Override
@@ -36,25 +43,49 @@ public class LabelComponent extends GuiComponent {
         val builder = StringSearcher.builder().ignoreOverlaps();
         replacements.keySet().forEach(builder::addSearchString);
         val searcher = builder.build();
-        var y = bounds.y();
+        int tint = context.applyAlpha(this, opaque(color(context)));
+        val rows = new ArrayList<List<Run>>();
         for (String line : value.split("\\n", -1)) {
-            var x = bounds.x();
-            val tokens = searcher.tokenize(line);
-            for (StringSearcher.Token token : tokens) {
-                if (!token.match()) {
-                    graphics.text(font, token.fragment(), x, y,
-                        context.applyAlpha(this, opaque(color(context))));
-                    x += font.width(token.fragment());
-                    continue;
-                }
-                val replacement = imageReplacement(replacements.get(token.fragment()),
-                    context.fontRenderer().lineHeight);
-                int imageY = y + Math.max(0, context.fontRenderer().lineHeight - replacement.height()) / 2;
-                context.drawTexture(graphics, this,
-                    new GuiBounds(x, imageY, replacement.width(), replacement.height()), replacement.path());
-                x += replacement.width();
+            val row = new ArrayList<Run>();
+            for (val token : searcher.tokenize(line)) {
+                val image = token.match() ? imageReplacement(replacements.get(token.fragment()), font.lineHeight) : null;
+                row.add(new Run(token.fragment(), image, image == null ? font.width(token.fragment()) : image.width()));
             }
-            y += context.fontRenderer().lineHeight;
+            rows.add(row);
+        }
+        if (styleImages) {
+            int[] widths = new int[rows.size()];
+            for (int i = 0; i < rows.size(); i++) {
+                long width = 0;
+                for (val run : rows.get(i)) width += run.width();
+                widths[i] = (int) Math.min(Integer.MAX_VALUE, width);
+            }
+            drawInlineLines(graphics, bounds, font, widths, (i, shadow) ->
+                drawRow(context, graphics, font, rows.get(i), 0, 0, tint, shadow));
+        } else {
+            int y = bounds.y();
+            for (val row : rows) {
+                drawRow(context, graphics, font, row, bounds.x(), y, tint, null);
+                y += font.lineHeight;
+            }
+        }
+    }
+
+    private record Run(String text, @Nullable ImageReplacement image, int width) {}
+
+    private void drawRow(@NonNull GuiComponentContext context, @NonNull GuiGraphicsExtractor graphics,
+                         @NonNull Font font, @NonNull List<Run> row, int x, int y, int tint, @Nullable Boolean shadow) {
+        for (val run : row) {
+            val image = run.image();
+            if (image == null) {
+                if (shadow == null) graphics.text(font, run.text(), x, y, tint);
+                else graphics.text(font, run.text(), x, y, tint, shadow);
+            } else {
+                int imageY = y + Math.max(0, font.lineHeight - image.height()) / 2;
+                context.drawTexture(graphics, this,
+                    new GuiBounds(x, imageY, image.width(), image.height()), image.path());
+            }
+            x += run.width();
         }
     }
 

@@ -209,7 +209,7 @@ public final class ActionManager {
 
     @NonNull
     public EvaluationContext evaluation(@NonNull ActionContext context) {
-        return new EvaluationContext(context.screen(), context.componentId(), context.actionId(), context.value());
+        return new EvaluationContext(context);
     }
 
     @Nullable

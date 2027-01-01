@@ -140,6 +140,7 @@ public final class GuiComponentData {
         result.put("width", 0);
         result.put("height", 0);
         result.put("text", "");
+        result.put("fit-width", false);
         result.put("color", 0xFFFFFF);
         result.put("hover-color", 0xFF6B6B6B);
         result.put("checked-color", 0xFF4A7A4A);

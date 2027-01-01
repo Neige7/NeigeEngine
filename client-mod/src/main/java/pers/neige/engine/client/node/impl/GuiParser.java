@@ -24,13 +24,20 @@ public final class GuiParser extends NodeParser {
     public @Nullable String parse(@NonNull EvaluationContext context, @NonNull Map<String, Object> params) {
         val key = first(context, params, "key", "property", "field");
         val argument = first(context, params, "value", "argument", "id", "component");
-        return context.screen().guiValue(key, argument);
+        return value(context, key, argument);
     }
 
     @Override
     public @Nullable String parse(@NonNull EvaluationContext context, @NonNull List<String> params) {
         val key = params.isEmpty() ? null : params.get(0);
         val argument = params.size() < 2 ? null : String.join("_", params.subList(1, params.size()));
+        return value(context, key, argument);
+    }
+
+    private @Nullable String value(@NonNull EvaluationContext context, @Nullable String key, @Nullable String argument) {
+        val pointer = context.getPointer();
+        if ("button".equals(key)) return pointer == null ? "" : pointer.getButton();
+        if ("shift".equals(key)) return pointer == null ? "" : Boolean.toString(pointer.isShift());
         return context.screen().guiValue(key, argument);
     }
 

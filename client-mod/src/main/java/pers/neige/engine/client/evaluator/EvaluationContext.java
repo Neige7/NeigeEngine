@@ -6,6 +6,7 @@ import javax.script.Bindings;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.val;
+import pers.neige.engine.client.action.ActionContext;
 import pers.neige.engine.client.action.ClientScriptContext;
 import pers.neige.engine.client.gui.ClientGuiSession;
 import pers.neige.engine.client.node.impl.PlayerParser;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 /** Runtime values visible to client-side Evaluators and Nodes. */
 @Getter
 public final class EvaluationContext {
+    private final ActionContext.@Nullable Pointer pointer;
     private final @NonNull ClientGuiSession screen;
     private final @NonNull String componentId;
     private final @NonNull String actionId;
@@ -23,12 +25,20 @@ public final class EvaluationContext {
 
     public EvaluationContext(@NonNull ClientGuiSession screen, @Nullable String componentId,
                              @Nullable String actionId, @Nullable String value) {
-        this(screen, componentId, actionId, value, screen.evaluatorSectionCache(), null);
+        this(screen, componentId, actionId, value, screen.evaluatorSectionCache(), null, null);
+    }
+
+    public EvaluationContext(@NonNull ActionContext context) {
+        this(context.screen(), context.componentId(), context.actionId(), context.value(),
+            context.getPointer() == null ? context.screen().evaluatorSectionCache() : context.getPointer().getSectionCache(),
+            null, context.getPointer());
     }
 
     private EvaluationContext(@NonNull ClientGuiSession screen, @Nullable String componentId,
                               @Nullable String actionId, @Nullable String value,
-                              @NonNull Map<String, Object> sectionCache, @Nullable Map<String, Object> localGlobal) {
+                              @NonNull Map<String, Object> sectionCache, @Nullable Map<String, Object> localGlobal,
+                              ActionContext.@Nullable Pointer pointer) {
+        this.pointer = pointer;
         this.screen = screen;
         this.componentId = componentId == null ? "" : componentId;
         this.actionId = actionId == null ? "" : actionId;
@@ -85,13 +95,13 @@ public final class EvaluationContext {
     @NonNull
     public EvaluationContext withSectionCache(@Nullable Map<String, Object> cache) {
         return new EvaluationContext(screen, componentId, actionId, value,
-            cache == null ? new LinkedHashMap<>() : cache, localGlobal);
+            cache == null ? new LinkedHashMap<>() : cache, localGlobal, pointer);
     }
 
     /** Arguments take precedence over same-named private sections and never enter the GUI cache. */
     public @NonNull EvaluationContext withArguments(@NonNull Map<String, Object> args) {
         return new EvaluationContext(screen, componentId, actionId, value,
-            new LinkedHashMap<>(args), new LinkedHashMap<>(args));
+            new LinkedHashMap<>(args), new LinkedHashMap<>(args), pointer);
     }
 
     @Nullable

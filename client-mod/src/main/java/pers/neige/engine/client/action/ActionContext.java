@@ -14,6 +14,21 @@ import org.jetbrains.annotations.Nullable;
 /** Runtime context shared by client Actions, Evaluators, and Node parsing. */
 @Getter
 public final class ActionContext {
+    /** Press state, also retained by delayed actions and post handlers. */
+    @Getter
+    public static final class Pointer {
+        private final @NonNull String button;
+        private final boolean shift;
+        // Private sections can reference the press. Do not cache their answers in the session.
+        private final @NonNull Map<String, Object> sectionCache = new LinkedHashMap<>();
+
+        private Pointer(@NonNull String button, boolean shift) {
+            this.button = button;
+            this.shift = shift;
+        }
+    }
+
+    private final @Nullable Pointer pointer;
     private final @NonNull ClientGuiSession screen;
     private final @NonNull String componentId;
     private final @NonNull String actionId;
@@ -31,12 +46,19 @@ public final class ActionContext {
 
     public ActionContext(@NonNull ClientGuiSession screen, @Nullable String componentId,
                          @Nullable String actionId, @Nullable String value, @Nullable ActionScope scope) {
-        this(screen, componentId, actionId, value, scope, screen.evaluatorGlobal());
+        this(screen, componentId, actionId, value, scope, screen.evaluatorGlobal(), null);
+    }
+
+    public static @NonNull ActionContext press(@NonNull ClientGuiSession screen, @NonNull String componentId,
+                                               @NonNull String actionId, boolean shift) {
+        val pointer = new Pointer("click".equals(actionId) ? "left" : actionId, shift);
+        return new ActionContext(screen, componentId, actionId, "", null, screen.evaluatorGlobal(), pointer);
     }
 
     private ActionContext(@NonNull ClientGuiSession screen, @Nullable String componentId,
                           @Nullable String actionId, @Nullable String value, @Nullable ActionScope scope,
-                          @NonNull Map<String, Object> global) {
+                          @NonNull Map<String, Object> global, @Nullable Pointer pointer) {
+        this.pointer = pointer;
         this.screen = screen;
         this.componentId = componentId == null ? "" : componentId;
         this.actionId = actionId == null ? "" : actionId;
@@ -50,14 +72,14 @@ public final class ActionContext {
 
     @NonNull
     public ActionContext withValue(@Nullable String nextValue) {
-        val result = new ActionContext(screen, componentId, actionId, nextValue, scope, global);
+        val result = new ActionContext(screen, componentId, actionId, nextValue, scope, global, pointer);
         result.sync = sync;
         return result;
     }
 
     @NonNull
     public ActionContext withSync(boolean nextSync) {
-        val result = new ActionContext(screen, componentId, actionId, value, scope, global);
+        val result = new ActionContext(screen, componentId, actionId, value, scope, global, pointer);
         result.sync = nextSync;
         return result;
     }

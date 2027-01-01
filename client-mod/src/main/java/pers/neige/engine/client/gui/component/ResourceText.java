@@ -32,7 +32,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 final class ResourceText {
     private final @NonNull Evaluator<String> fontId;
     private final @NonNull TextLayout layout;
-    private final float scale, dx, dy;
+    private final float requestedScale, dx, dy;
+    private final boolean fitWidth;
+    private final int maxWidth;
+    private float scale;
     private final boolean shadow;
     private final @NonNull String valign;
     private @Nullable String requested, text;
@@ -48,14 +51,17 @@ final class ResourceText {
         fontId = EvaluatorFactory.create(runtime, String.class, GuiComponent.jsonValue(object, "font", "minecraft:default"));
         val align = GuiComponent.stringValue(object, "align", button ? "center" : "left").toLowerCase(Locale.ROOT);
         layout = new TextLayout(align, enabled(object, "wrap"), enabled(object, "clip"), button);
-        scale = Math.max(0.25F, Math.min(4.0F, parseFloat(GuiComponent.stringValue(object, "font-scale", "1"), 1)));
+        fitWidth = "label".equals(GuiComponent.stringValue(object, "type", "label")) && enabled(object, "fit-width");
+        maxWidth = GuiComponent.jsonValue(object, "max-width", null) instanceof Number number
+            ? number.intValue() : Integer.MAX_VALUE;
+        requestedScale = Math.max(0.25F, Math.min(4.0F, parseFloat(GuiComponent.stringValue(object, "font-scale", "1"), 1)));
         shadow = object.has("shadow") ? enabled(object, "shadow") : UiDraw.DEFAULT_SHADOW;
         valign = GuiComponent.stringValue(object, "valign", "").trim().toLowerCase(Locale.ROOT);
         dx = parseFloat(GuiComponent.stringValue(object, "dx", "0"), 0);
         dy = parseFloat(GuiComponent.stringValue(object, "dy", "0"), 0);
     }
 
-    private static boolean enabled(@NonNull JsonObject object, @NonNull String key) {
+    static boolean enabled(@NonNull JsonObject object, @NonNull String key) {
         val value = GuiComponent.stringValue(object, key, "false");
         return "true".equalsIgnoreCase(value) || "1".equals(value);
     }
@@ -75,30 +81,46 @@ final class ResourceText {
         val access = (FontAccess) font;
         val current = access.neigeengine$source(description);
         val defaultSource = access.neigeengine$source(FontDescription.DEFAULT);
-        int wrapBoxWidth = Math.max(1, Math.round(box.width() / scale));
+        if (fitWidth) box = visibleBox(graphics, box);
+        int available = fitWidth ? Math.min(box.width(), maxWidth) : box.width();
+        int wrapBoxWidth = Math.max(1, Math.round(available / requestedScale));
         if (current != source || defaultSource != base || !value.equals(text)
             || bounds == null
             || (layout.wrap() && bounds.width() != box.width())) {
             rebuild(font, current, defaultSource, value, wrapBoxWidth);
         }
+        drawRows(graphics, box, font, color, context instanceof UiRenderContext ui && ui.stage() != null, null);
+    }
+
+    void drawInline(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds box, @NonNull Font font, int[] measured,
+                    @NonNull java.util.function.BiConsumer<Integer, Boolean> draw) {
+        text = null; // Rebuild glyph runs if the next frame has no image replacements.
+        widths = measured;
+        drawRows(graphics, fitWidth ? visibleBox(graphics, box) : box, font, 0, false, draw);
+    }
+
+    private void drawRows(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds box, @NonNull Font font,
+                          int color, boolean staged, @Nullable java.util.function.BiConsumer<Integer, Boolean> inline) {
         bounds = box;
+        scale = fitWidth ? TextLayout.fit(requestedScale, Math.min(box.width(), maxWidth), widths) : requestedScale;
+        drawn = 0;
+        if (scale <= 0) return;
         float lineStep = font.lineHeight * scale;
-        float totalHeight = lines.size() * lineStep;
+        float totalHeight = widths.length * lineStep;
         float topF = resolveTop(box, totalHeight, valign) + dy;
         top = Math.round(topF);
-        boolean clip = layout.clip();
-        drawn = 0;
+        boolean clip = layout.clip() || fitWidth && box.height() > 0;
         if (clip && (box.width() <= 0 || box.height() <= 0)) return;
         if (clip) graphics.enableScissor(box.x(), box.y(), box.x() + box.width(), box.y() + box.height());
         // Keep the exact vanilla glyph coverage for existing, unscaled text and fallback fonts.
-        boolean useLinear = custom > 0 && (scale != 1 || context instanceof UiRenderContext ui && ui.stage() != null);
+        boolean useLinear = custom > 0 && (scale != 1 || staged);
         try {
-            for (int i = 0; i < lines.size(); i++) {
+            for (int i = 0; i < widths.length; i++) {
                 float y = topF + i * lineStep;
                 if (clip && y >= box.y() + box.height()) break;
                 if (clip && y + lineStep <= box.y()) continue;
                 float x = resolveOrigin(box, widths[i] * scale) + dx;
-                if (!useLinear && scale == 1 && dx == 0 && dy == 0 && valign.isEmpty()
+                if (inline == null && !useLinear && scale == 1 && dx == 0 && dy == 0 && valign.isEmpty()
                     && shadow == UiDraw.DEFAULT_SHADOW) {
                     graphics.text(font, lines.get(i), (int) x, (int) y, color);
                     drawn++;
@@ -108,7 +130,8 @@ final class ResourceText {
                 try {
                     graphics.pose().translate(x, y);
                     graphics.pose().scale(scale, scale);
-                    UiDraw.text(graphics, font, lines.get(i), color, shadow, useLinear);
+                    if (inline == null) UiDraw.text(graphics, font, lines.get(i), color, shadow, useLinear);
+                    else inline.accept(i, shadow);
                 } finally {
                     graphics.pose().popMatrix();
                 }
@@ -120,14 +143,19 @@ final class ResourceText {
         }
     }
 
+    private static @NonNull GuiBounds visibleBox(@NonNull GuiGraphicsExtractor graphics, @NonNull GuiBounds box) {
+        val pose = graphics.pose();
+        // A rotated label retains its own axis. The renderer still applies all parent scissors.
+        if (pose.m10() != 0) return box;
+        val clip = graphics.peekScissorStack();
+        int left = clip == null ? 0 : Math.max(0, clip.left());
+        int right = clip == null ? graphics.guiWidth() : Math.min(graphics.guiWidth(), clip.right());
+        return TextLayout.visible(box, pose.m00(), pose.m20(), left, right);
+    }
+
     private float resolveOrigin(@NonNull GuiBounds box, float scaledWidth) {
         if (scale == 1) return layout.origin(box, (int) scaledWidth);
-        if (box.width() <= 0) return box.x();
-        return box.x() + switch (layout.align()) {
-            case "center" -> (box.width() - scaledWidth) * 0.5F;
-            case "right" -> box.width() - scaledWidth;
-            default -> 0.0F;
-        };
+        return layout.origin(box, scaledWidth);
     }
 
     private float resolveTop(@NonNull GuiBounds box, float totalHeight, @NonNull String valign) {
@@ -145,8 +173,7 @@ final class ResourceText {
         val styled = style(value, description, cp -> !invalid && (description.equals(FontDescription.DEFAULT)
             || current.getGlyph(cp).info() != SpecialGlyphs.MISSING));
         lines = font.split(styled.component, layout.limit(width));
-        widths = new int[lines.size()];
-        for (int i = 0; i < widths.length; i++) widths[i] = font.width(lines.get(i));
+        widths = TextLayout.measure(lines, font::width);
         source = current;
         base = defaultSource;
         text = value;

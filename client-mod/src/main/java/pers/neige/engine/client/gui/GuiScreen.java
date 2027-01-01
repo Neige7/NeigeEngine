@@ -83,6 +83,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     private final @NonNull Evaluator<Integer> guiWidth;
     private final @NonNull Evaluator<Integer> guiHeight;
     private final @NonNull Evaluator<Integer> background;
+    private final boolean backdrop;
+    private final @NonNull String closeKey;
     private final @NonNull Map<String, GuiComponent> components = new LinkedHashMap<>();
     private final @NonNull Map<String, List<GuiComponent>> children = new LinkedHashMap<>();
     private final @NonNull Map<String, Integer> cellIndices = new LinkedHashMap<>();
@@ -220,6 +222,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         guiWidth = EvaluatorFactory.create(runtime, Integer.class, data.width());
         guiHeight = EvaluatorFactory.create(runtime, Integer.class, data.height());
         background = EvaluatorFactory.create(runtime, Integer.class, data.background());
+        backdrop = data.isBackdrop();
+        closeKey = data.getCloseKey();
         refresh = new GuiRefreshController(data.refresh());
         this.originalScreen = originalScreen;
         media = new MediaManager(Minecraft.getInstance().getResourceManager(),
@@ -558,7 +562,9 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     @Override
     public void extractBackground(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
         GuiSurface local = surface();
-        if (local == null || local.drawDefaultBackground()) super.extractBackground(graphics, mouseX, mouseY, tick);
+        if (backdrop && (local == null || local.drawDefaultBackground())) {
+            super.extractBackground(graphics, mouseX, mouseY, tick);
+        }
     }
 
     @Override
@@ -659,13 +665,20 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
 
     /** Native screens own their own transactions and have no plugin GUI action session. */
     public boolean clickNative(double x, double y, int button) {
+        return clickNative(x, y, button, shiftDown());
+    }
+
+    public boolean clickNative(double x, double y, int button, boolean shift) {
+        val action = GuiControls.action(button);
+        if (action == null) return false;
         val component = componentAt(x, y);
-        if (component == null || isMappedSlot(component)) return false;
+        if (component == null || isMappedSlot(component) || component instanceof InputComponent
+            || ("middle".equals(action) && !allowsMiddle(component, false))) return false;
         if (isType(component, "checkbox") && button == InputConstants.MOUSE_BUTTON_LEFT) {
             val checked = !isChecked(component.id());
             setChecked(component.id(), checked);
             runActions(component, checked ? "checked" : "cancelled", Boolean.toString(checked));
-        } else runActions(component, button == InputConstants.MOUSE_BUTTON_LEFT ? "click" : "right", "");
+        } else runPress(component, action, shift);
         return true;
     }
 
@@ -1005,6 +1018,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
         GuiSurface local = surface();
         if (local != null) return local.pressed(event, doubleClick);
+        val action = GuiControls.action(event.button());
+        if (action == null || dragButton >= 0 || isDragging()) return false;
         event = localEvent(event);
         for (GuiComponent component : reverseComponents()) {
             if (!isComponentVisibleAt(component, event.x(), event.y())) continue;
@@ -1019,16 +1034,17 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
                 setDragging(event.button() == InputConstants.MOUSE_BUTTON_LEFT);
                 return true;
             }
+            if ("middle".equals(action) && !allowsMiddle(component, true)) return false;
             setFocused(null);
             if (isType(component, "checkbox") && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 toggleCheckbox(component);
                 return true;
             }
-            String action = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? "click" : "right";
+            boolean shift = event.hasShiftDown();
             if (isMappedSlot(component) && slotStyle != null && !slotStyle.getClickSound().isEmpty()) {
                 ClientUiSound.play(slotStyle.getClickSound(), 1.0F, 1.0F, slotStyle.getClickSoundCooldownMs());
             }
-            if (isMappedSlot(component) && !shiftDown()
+            if (isMappedSlot(component) && !shift
                 && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
                 // Wait until release to distinguish a click from a multi-slot drag.
                 dragButton = event.button();
@@ -1037,10 +1053,12 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
                 setDragging(true);
                 return true;
             }
-            trigger(component, action, "");
+            runPress(component, action, shift);
+            sendAction(component, action, "", shift);
             if (component.id().equals("close-button")) closeLocally();
             return true;
         }
+        if ("middle".equals(action)) return false;
         setFocused(null);
         if (slotStyle != null && slotStyle.isDropOnOutside() && dragButton < 0 && originalScreen == null
             && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
@@ -1159,6 +1177,13 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
                 sendSlotNumber(component, event.key() - InputConstants.KEY_1);
                 return true;
             }
+        }
+        if (!closeKey.isEmpty() && originalScreen == null && !disposed && minecraft.gui.screen() == this
+            && minecraft.gui.overlay() == null && minecraft.isWindowActive()
+            && GuiControls.closes(closeKey, InputConstants.getKey(event).getName(),
+                getFocused() != null || activeInput() != null, dragButton >= 0 || isDragging())) {
+            onClose();
+            return true;
         }
         return super.keyPressed(event);
     }
@@ -1626,6 +1651,15 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         if (!sessionId.isBlank()) data.putString("session", sessionId);
         NeigeEngineMod.queueClientAction(new GuiActionPayload("action", guiId, NbtCodec.encode(data)),
             guiId, component == null ? "" : component, action, sessionId);
+    }
+
+    private static boolean allowsMiddle(@NonNull GuiComponent component, boolean server) {
+        return GuiControls.acceptsMiddle(component.type(), component.clientActions().containsKey("middle")
+            || server && component.serverActionEnabled("middle"));
+    }
+
+    private void runPress(@NonNull GuiComponent component, @NonNull String action, boolean shift) {
+        GuiControls.runPress(NeigeEngineMod.actions(), this, component.id(), component.clientActions(), action, shift);
     }
 
     private void runActions(@Nullable GuiComponent component, @NonNull String action, @NonNull String value) {
