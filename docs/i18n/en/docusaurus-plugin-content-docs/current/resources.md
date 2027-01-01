@@ -27,6 +27,58 @@ badge:
 
 Run `/neigeengine resources reload` for a replacement image at the same path. Use `/neigeengine reload` if YAML changed too. Model geometry, animation and particle JSON also use namespaces. Verify texture references and locators separately. See [fonts](resource-fonts.md).
 
+## Persistent local base pack
+
+Start in the active game directory. Put a PNG at the `badge.png` path below. The optional animation illustrates using multiple valid namespaces in one base pack.
+
+```text
+neige-engine/
+  local-pack/
+    pack.mcmeta
+    assets/example/textures/ui/badge.png
+    assets/neigeengine/animations/wave.json
+```
+
+Provide a `pack.mcmeta` for the current game version or omit it for in-memory defaults. To change directories, first place the same files under `packs/local-art/assets/`. Then save the following as UTF-8 in `neige-engine/local-pack.properties` under the game directory.
+
+```properties
+# Existing pack directory relative to the game directory, with forward slashes.
+path=packs/local-art
+```
+
+Absolute paths, parent traversal, links and overlap with the download cache are rejected. An invalid override does not fall back to the default. The server cannot choose this path.
+
+### Use and verification
+
+In the backend file `plugins/NeigeEngine/gui/welcome-demo.yml`, add the following entry under `components` alongside `message`. If you used the download example above, replace the existing `badge` to avoid duplicate IDs.
+
+```yaml
+  # Component ID for the local badge.
+  badge:
+    # Draw an image by resource ID.
+    type: texture
+    # GUI pixels from the left edge of the panel.
+    x: 182
+    # GUI pixels from the top edge of the panel.
+    y: 20
+    # Display width in GUI pixels.
+    width: 20
+    # Display height in GUI pixels.
+    height: 20
+    # Namespace and path, omitting assets/ and the namespace directory.
+    path: "example:textures/ui/badge.png"
+```
+
+1. Have an administrator run `/neigeengine reload` after editing menu YAML. For local directory, configuration or asset changes alone, press **F3+T** on the client. Open `/neigeengine open welcome-demo` and look for the badge at the top right.
+2. Disable server packs and reconnect. The badge should still appear. Enable a user pack containing the same texture and reload to see the user version. Remove the test pack to restore the base version.
+3. The read-only base loads on startup, stays hidden from the pack list and remains mounted across disconnects and server changes. The temporary session pack can override it. A visible base file replaces a download only when its size and SHA-256 match the server manifest. Stale downloads stay out of the temporary pack. Explicit development imports remain visible until a successful download for that path clears the import marker. Manual selections keep their priority.
+
+Without a server manifest, use `isLocalPackLoaded()` and `has("assets/example/textures/ui/badge.png")` to check the base and its visible assets. The status field `local-pack-loaded` is separate from the session pack's `pack-loaded`. Reloads advance `getPackRevision()` for texture and animation caches. The server manifest and its fingerprint stay empty.
+
+### Roll back the base pack
+
+Restore the original `neige-engine/local-pack.properties`. If there was no file before, move it aside to return to the default directory. To disable the base entirely, move the override aside and temporarily rename the default `neige-engine/local-pack/` directory. Press **F3+T** and confirm that `local-pack-loaded` is `false`. Restore the previous `badge` or remove the new entry, then run `/neigeengine reload`. Keep the download cache and player pack settings intact.
+
 ## How downloads work
 
 Startup and reload scan relative paths, byte counts and SHA-256 digests. Clients request only missing or changed entries. Put a package ID on line one of `.neigeengine-package` or `neigeengine.package` to group files under a package digest. The nearest marker wins in nested directories. Markers are never transferred as assets.

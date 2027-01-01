@@ -4,6 +4,8 @@ import java.io.IOException;
 import lombok.NonNull;
 import lombok.val;
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -27,6 +29,8 @@ final class ClientBootstrap {
                          @NonNull InterfaceManager interfaces, java.util.function.@NonNull Consumer<TickEvent.ClientTickEvent> tick) {
         val bus = FMLJavaModLoadingContext.get().getModEventBus();
         bus.addListener(resources::registerPackFinder);
+        bus.addListener((RegisterClientReloadListenersEvent event) -> event.registerReloadListener(
+            (ResourceManagerReloadListener) resources::onResourcesReloaded));
         bus.addListener(overlays::registerLayer);
         bus.addListener(interfaces::registerLayer);
         val channel = NetworkRegistry.ChannelBuilder.named(ResourceLocations.fromNamespaceAndPath("neigeengine", "main"))

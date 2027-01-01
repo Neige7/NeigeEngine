@@ -16,6 +16,13 @@ import static pers.neige.engine.client.resource.ClientResourceManager.PACK_ID;
 final class PackFactory {
     private PackFactory() {}
 
+    static @Nullable Pack local(@NonNull LocalPackFiles files) {
+        Pack.ResourcesSupplier supplier = id -> new LocalPackResources(id, files);
+        val info = Pack.readPackInfo(LocalPackResources.ID, supplier);
+        return info == null ? null : Pack.create(LocalPackResources.ID, Component.literal("NeigeEngine local base"),
+            true, supplier, info, PackType.CLIENT_RESOURCES, Pack.Position.BOTTOM, true, PackSource.BUILT_IN);
+    }
+
     static @Nullable Pack create(@NonNull Path root, boolean sessionSelection, @NonNull Supplier<Set<String>> visible) {
         Pack.ResourcesSupplier supplier = id -> {
             val files = visible.get();
