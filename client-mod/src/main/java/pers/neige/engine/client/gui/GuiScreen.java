@@ -43,6 +43,9 @@ import pers.neige.engine.common.gui.GuiRefreshData;
 import pers.neige.engine.common.nbt.NbtCodec;
 import pers.neige.engine.common.nbt.NbtCompound;
 import pers.neige.engine.common.nbt.NbtList;
+import pers.neige.engine.common.nbt.ItemNodeQuery;
+import pers.neige.engine.item.ItemComponentView;
+import pers.neige.engine.client.gui.tooltip.ClientItemCondition;
 import pers.neige.engine.client.gui.component.GuiBounds;
 import pers.neige.engine.client.gui.component.GuiComponent;
 import pers.neige.engine.client.gui.component.GuiComponentContext;
@@ -681,6 +684,29 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
     public void renderTooltip(@NonNull GuiGraphicsExtractor graphics, @NonNull ItemStack stack,
                               int anchorX, int anchorY,
                               int screenWidth, int screenHeight) {
+        renderTooltip(graphics, ClientItemCondition.view(stack), anchorX, anchorY, screenWidth, screenHeight);
+    }
+
+    /** Share the rule matcher's encoded components for exactly one draw, including layout. */
+    public void renderTooltip(@NonNull GuiGraphicsExtractor graphics, @NonNull ItemComponentView view,
+                              int anchorX, int anchorY, int screenWidth, int screenHeight) {
+        tooltipStack = view.getStack();
+        try {
+            refresh.renderTooltip(view::nodeValue, () -> drawTooltip(graphics, anchorX, anchorY, screenWidth, screenHeight));
+        } finally {
+            tooltipStack = ItemStack.EMPTY;
+        }
+    }
+
+    @Override public @Nullable String tooltipValue(@NonNull ItemNodeQuery query) {
+        return getTooltipStack().isEmpty() ? null : refresh.tooltipValue(query);
+    }
+
+    @Override public boolean hasTooltipVariables() { return tooltipInput != null; }
+
+    private void drawTooltip(@NonNull GuiGraphicsExtractor graphics, int anchorX, int anchorY,
+                             int screenWidth, int screenHeight) {
+        val stack = getTooltipStack();
         refresh.frame();
         val input = new TooltipInput(itemId(stack), stack.getHoverName().getString(), stack.getCount(),
             anchorX, anchorY, screenWidth, screenHeight);
@@ -713,13 +739,8 @@ public final class GuiScreen extends Screen implements GuiComponentContext, UiRe
         ticks++;
         graphics.fill(x, y, x + width, y + height, background());
         drawTitle(graphics, x, y);
-        tooltipStack = stack;
-        try {
-            for (GuiComponent component : components.values()) {
-                if (component.parent().isEmpty()) renderComponent(graphics, component, anchorX, anchorY);
-            }
-        } finally {
-            tooltipStack = ItemStack.EMPTY;
+        for (GuiComponent component : components.values()) {
+            if (component.parent().isEmpty()) renderComponent(graphics, component, anchorX, anchorY);
         }
     }
 

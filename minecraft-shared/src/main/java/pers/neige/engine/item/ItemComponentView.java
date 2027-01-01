@@ -25,6 +25,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import org.jetbrains.annotations.Nullable;
 import pers.neige.engine.common.nbt.ItemNbtPath;
+import pers.neige.engine.common.nbt.ItemNodeQuery;
 
 /** A short-lived view. Never retain across inventory updates, reloads or registry changes. */
 @RequiredArgsConstructor
@@ -103,6 +104,14 @@ public final class ItemComponentView {
         return field(path).text();
     }
 
+    public @Nullable String nodeValue(@NonNull ItemNodeQuery query) {
+        val path = query.path();
+        if (!query.listOperation()) return query.component() ? component(path) : nbt(path);
+        val value = query.component() ? field(path).tag()
+            : descend(source(DataComponents.CUSTOM_DATA).encoded(), ItemNbtPath.keys(path), 0);
+        return value instanceof CollectionTag list ? query.format(list.size(), i -> string(list.get(i))) : null;
+    }
+
     private @NonNull Field field(@NonNull String path) {
         if (firstField == null) firstField = new Field(path);
         if (firstField.path.equals(path)) return firstField;
@@ -137,8 +146,12 @@ public final class ItemComponentView {
             }
         }
 
+        private @Nullable Tag tag() {
+            return root == null ? nested : root.encoded();
+        }
+
         private @Nullable String text() {
-            if (text == null && Boolean.TRUE.equals(present)) text = string(root == null ? nested : root.encoded());
+            if (text == null && Boolean.TRUE.equals(present)) text = string(tag());
             return text;
         }
     }

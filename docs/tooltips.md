@@ -108,3 +108,79 @@ icon:
 保持鼠标不动，替换同一格的物品。名称或数量变化时，提示框会在下一次布局前更新求值缓存。只改颜色时，图标也会使用新物品。两个游戏版本都需要更新客户端 Mod。
 
 Forge 1.20.1 的提示框绘制在背包物品和数量之上。检查层级时，给提示框设置不透明背景，再让它盖住相邻格的物品。底下的图标和数字应被完全遮住。
+
+## 没有 Lore 的物品
+
+在 26.3 上用支持物品节点的客户端测试。先确认 `field-map` 和 `map-tip` 未被占用。保留已有文件和规则，记录修改前的内容。规则按顺序匹配，先命中的规则可能接管测试物品。
+
+在后端 `plugins/NeigeEngine/tooltips/map.yml` 的顶层添加以下规则。
+
+```yaml
+# 本目录树内唯一的规则 ID。
+field-map:
+  # 引用下方的界面。
+  gui: map-tip
+  # 在这条规则内筛选物品。
+  item-condition:
+    # 从物品的自定义数据根节点匹配。
+    nbt:
+      # 用反引号分层，要求 kind 等于 map。
+      'item`ui`kind': 'equals: map'
+```
+
+在后端新建 `plugins/NeigeEngine/gui/map-tip.yml`。若该文件已用于其他界面，另选空闲文件名，保留下方的 `id`。
+
+```yaml
+# 与规则的 gui 字段一致。
+id: map-tip
+# 提示框宽度。
+width: 170
+# 标题和留白共 28，每个列表项增加 10。
+height: '<calc::28+10*<nbt::item.ui.lines|size>>'
+# 从自定义数据组件读取标题。
+title: '<data::minecraft:custom_data.item.ui.title>'
+# 使用不透明底色。
+background-color: -15392729
+# 提示框中的显示组件。
+components:
+  # 用一个标签展示整个列表。
+  lines:
+    # 使用文本标签。
+    type: label
+    # 距左边缘 8。
+    x: 8
+    # 在标题下方开始绘制。
+    y: 18
+    # 两侧各留 8。
+    width: 154
+    # 左对齐并启用多行布局。
+    align: left
+    # 单引号保留 \n，节点用换行符连接列表项。
+    text: '<nbt:item.ui.lines|join=\n>'
+```
+
+### 重载与验证
+
+保存两份配置后，执行 `/neigeengine reload`，确认返回 `NeigeEngine reloaded`。若提示配置错误，先检查后端日志。`/neigeengine resources reload` 只刷新资源，不会重读这两份定义。
+
+在 26.3 的测试客户端以有权限的玩家执行以下命令。
+
+```text
+/give @s minecraft:paper[minecraft:custom_data={item:{ui:{kind:"map",title:"雪原",lines:["北门","North gate"],stats:[{label:"风速"}]}}}]
+```
+
+1. 在背包悬停这张纸，预期标题为“雪原”，下面分两行显示“北门”和“North gate”。提示框高度为 `28 + 10 × 2 = 48`。
+2. 将命令中的 `lines` 改成 `[]`，重新生成一张纸。两张纸交替悬停，空列表应只显示标题，高度为 `28`，切回原物品应恢复两行。
+3. 悬停没有自定义数据的普通纸。它不会命中 `field-map`，其他规则、物品 ID 或 `*` 映射仍可能接管提示。
+
+### 节点用法与兼容范围
+
+- `<nbt::item.ui.stats[0].label>` 读出“风速”。`<nbt:item.ui.note|暂无>` 在字段缺失时显示“暂无”。空字符串和空列表是已有值。`|size` 返回列表长度，`|join=, ` 用逗号和空格拼接。
+- `<data:minecraft:custom_name>` 读组件的持久化值。点号或斜杠可分隔路径，完整组件 ID 优先。显式分隔可写 `` <data::minecraft:custom_data`item`ui`title> ``，此时点号属于键名。反斜杠转义下一字符，例如 `<nbt::item.ui.a\.b>`。
+- 推荐双冒号。单冒号简写先查同名私有节点和变量。物品值只作文字输出，公式中仅使用本地计算的 `|size`。数据只在本次提示绘制中可读，普通 GUI、无效路径和未同步的字段使用缺省值，未指定时为空。
+- 使用支持这些节点的客户端。旧版协议和物品匹配语法不变。1.20.1 仅能读取原始标签和[已有组件映射](compatibility-1201.md)，上面的物品命令用于 26.3。
+- `<nbt::>` 和 `<data::>` 缺少路径时返回空串。屏幕和提示框中的 `<gui::width>` 只需属性名，无需附加参数。缺少属性名的 `<gui::>` 和缺少变量名的 `<gui::variable>` 按未解析节点保留原文。键盘动作会话没有 GUI，不能依赖这些无参查询。
+
+### 撤销示例
+
+从 `plugins/NeigeEngine/tooltips/map.yml` 移除本次添加的 `field-map`，再移除本次新建的界面文件（默认路径为 `plugins/NeigeEngine/gui/map-tip.yml`，另选文件名时以实际路径为准）。仅为示例新建的空规则文件也可移除。已有文件恢复原内容，保留其他规则。再次执行 `/neigeengine reload`，确认重载成功，两张测试纸都恢复到修改前的提示行为。

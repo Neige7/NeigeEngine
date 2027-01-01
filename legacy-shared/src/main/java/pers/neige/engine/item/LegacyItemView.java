@@ -6,6 +6,7 @@ import lombok.NonNull;
 import lombok.val;
 import org.jetbrains.annotations.Nullable;
 import pers.neige.engine.common.nbt.ItemNbtPath;
+import pers.neige.engine.common.nbt.ItemNodeQuery;
 
 /** One short-lived view per match. Read the original display strings without serializing the stack. */
 public abstract class LegacyItemView<T> {
@@ -61,6 +62,15 @@ public abstract class LegacyItemView<T> {
     public @Nullable String nbt(@NonNull String path) {
         val tag = descend(root, ItemNbtPath.keys(path), 0);
         return tag == null ? null : value(tag);
+    }
+
+    @SuppressWarnings("unchecked")
+    public @Nullable String nodeValue(@NonNull ItemNodeQuery query) {
+        val path = query.path();
+        if (!query.listOperation()) return query.component() ? component(path) : nbt(path);
+        val keys = query.component() ? componentKeys(path) : ItemNbtPath.keys(path);
+        val tag = keys == null ? null : descend(root, keys, 0);
+        return tag instanceof List<?> list ? query.format(list.size(), i -> value((T) list.get(i))) : null;
     }
 
     private @Nullable T descend(@Nullable T tag, @NonNull List<String> keys, int start) {

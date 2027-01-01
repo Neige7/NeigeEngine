@@ -22,6 +22,8 @@ public final class VarParser extends NodeParser {
     @Override
     public @Nullable String parse(@NonNull EvaluationContext context, @NonNull List<String> params) {
         if (params == null || params.isEmpty()) return null;
+        val literal = context.tooltipText(params.get(0));
+        if (literal != null) return literal;
         val value = context.variable(params.get(0));
         return value == null ? null : resolver.parseNested(String.valueOf(value), context);
     }

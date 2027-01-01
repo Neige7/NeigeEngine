@@ -17,6 +17,7 @@ import pers.neige.engine.client.platform.ClientAccess;
 import pers.neige.engine.common.gui.GuiData;
 import pers.neige.engine.common.nbt.NbtCompound;
 import pers.neige.engine.common.nbt.NbtTag;
+import pers.neige.engine.item.ItemComponentView;
 
 /** Replaces selected vanilla item tooltips with the shared GUI renderer. */
 @Getter
@@ -87,8 +88,9 @@ public final class TooltipManager {
         lastError = "";
         lastRule = "";
         TooltipMapping mapping = null;
+        ItemComponentView view = null;
         if (!rules.isEmpty() || definitions.containsKey(itemId) || definitions.containsKey("*")) {
-            val view = ClientItemCondition.view(stack);
+            view = ClientItemCondition.view(stack);
             for (val entry : rules.entrySet()) {
                 if (entry.getValue().matches(view, catalog)) {
                     mapping = entry.getValue();
@@ -117,7 +119,7 @@ public final class TooltipManager {
                 active = GuiScreen.tooltip(data);
                 activeItem = itemId;
             }
-            ClientAccess.tooltip(event, active);
+            ClientAccess.tooltip(event, active, view);
             renderedSinceTick = true;
             lastRenderNanos = System.nanoTime();
             event.setCanceled(true);

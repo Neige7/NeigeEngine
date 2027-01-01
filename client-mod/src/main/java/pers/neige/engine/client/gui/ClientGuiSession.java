@@ -3,6 +3,7 @@ package pers.neige.engine.client.gui;
 import java.util.Map;
 import lombok.NonNull;
 import pers.neige.engine.client.action.ScriptRuntime;
+import pers.neige.engine.common.nbt.ItemNodeQuery;
 import org.jetbrains.annotations.Nullable;
 
 /** Shared runtime contract for screen, HUD and world-bound GUI sessions. */
@@ -20,6 +21,12 @@ public interface ClientGuiSession {
     @NonNull Map<String, Object> evaluatorSections();
 
     @NonNull Map<String, Object> evaluatorSectionCache();
+
+    /** No inventory fallback. Only the active tooltip can supply display text. */
+    default @Nullable String tooltipValue(@NonNull ItemNodeQuery query) { return null; }
+
+    /** True when the renderer supplied the built-in tooltip variables. */
+    default boolean hasTooltipVariables() { return false; }
 
     @Nullable Object componentValue(@NonNull String componentId, @NonNull String key);
 

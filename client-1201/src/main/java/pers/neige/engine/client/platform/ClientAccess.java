@@ -17,6 +17,8 @@ import net.minecraftforge.client.event.RenderTooltipEvent;
 import pers.neige.engine.client.gui.GuiScreen;
 import pers.neige.engine.client.gui.interfaceview.InterfaceManager;
 import pers.neige.engine.client.gui.overlay.OverlayManager;
+import pers.neige.engine.client.gui.tooltip.ClientItemCondition;
+import pers.neige.engine.item.ItemComponentView;
 
 public final class ClientAccess {
     private ClientAccess() {}
@@ -29,13 +31,18 @@ public final class ClientAccess {
     }
 
     public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui) {
+        tooltip(event, gui, ClientItemCondition.view(event.getItemStack()));
+    }
+
+    public static void tooltip(RenderTooltipEvent.@NonNull Pre event, @NonNull GuiScreen gui,
+                               @NonNull ItemComponentView view) {
         // Forge fires Pre before vanilla moves the tooltip above inventory items and their counts.
         val graphics = event.getGraphics();
         val pose = graphics.pose();
         pose.pushPose();
         try {
             pose.translate(0, 0, 400);
-            gui.renderTooltip(new GuiGraphicsExtractor(graphics), event.getItemStack(), event.getX(), event.getY(),
+            gui.renderTooltip(new GuiGraphicsExtractor(graphics), view, event.getX(), event.getY(),
                 event.getScreenWidth(), event.getScreenHeight());
         } finally {
             pose.popPose();
