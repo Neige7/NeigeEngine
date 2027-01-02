@@ -3,6 +3,7 @@ package pers.neige.engine.client.effect.navigation;
 import static org.junit.jupiter.api.Assertions.*;
 import static pers.neige.engine.client.effect.navigation.NavigationRoute.Block.*;
 
+import java.util.HashSet;
 import lombok.NonNull;
 import lombok.val;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,28 @@ class NavigationSearchTest {
             y <= (x == 1 ? 1 : 0) ? FLOOR : OPEN);
         checkReads(65, 65, 585, FLAT);
         checkReads(160, 160, 1440, FLAT);
+    }
+
+    @Test
+    void openCornersOnlyReadTheColumnsOnTheRoute() {
+        for (int x : new int[]{-96, 96}) {
+            for (int z : new int[]{-64, 64}) {
+                val route = new NavigationRoute();
+                val goal = new Cell(x, 1, z);
+                val reads = new HashSet<Cell>();
+                route.update(START, goal, Math.hypot(x, z), 1, (a, y, b) -> {
+                    assertTrue(reads.add(new Cell(a, y, b)), "duplicate terrain read");
+                    return FLAT.at(a, y, b);
+                });
+                assertEquals(161, route.visits);
+                assertEquals(161, route.points.size());
+                assertEquals(goal, route.points.getLast());
+                assertEquals(3 * route.points.size(), reads.size());
+                for (val point : route.points) {
+                    for (int y = 0; y <= 2; y++) assertTrue(reads.contains(new Cell(point.x(), y, point.z())));
+                }
+            }
+        }
     }
 
     @Test

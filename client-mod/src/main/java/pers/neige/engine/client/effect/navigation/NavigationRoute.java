@@ -1,15 +1,21 @@
 package pers.neige.engine.client.effect.navigation;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
+import lombok.NoArgsConstructor;
 import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
 import lombok.val;
 import org.jetbrains.annotations.Nullable;
 
 /** Bounded, four-way walking routes. All world queries run on the client tick. */
+@NoArgsConstructor(force = true)
+@RequiredArgsConstructor
 final class NavigationRoute {
-    private static final int MAX_VISITS = 384;
+    static final int MAX_VISITS = 384;
     private static final int CHECK_STEPS = 4;
     private static final int SWEEP_ROUNDS = 15;
     private static final int NO_LANDING = Integer.MIN_VALUE;
@@ -28,26 +34,45 @@ final class NavigationRoute {
         }
     }
 
+    @RequiredArgsConstructor
     private static final class Node {
-        final @NonNull Cell cell;
-        final int remaining;
+        @NonNull Cell cell;
+        int remaining;
         @Nullable Node parent;
         int steps;
         @Nullable Node nextInBucket;
-
-        Node(@NonNull Cell cell, @Nullable Node parent, int remaining) {
-            this.cell = cell;
-            this.remaining = remaining;
-            this.parent = parent;
-            this.steps = parent == null ? 0 : parent.steps + 1;
-        }
     }
 
-    // One search only. Look up neighbours without allocating a Cell for each failed or repeated probe.
-    private static final class Search {
+    // Only immutable coordinates escape into the rendered route. Never cache terrain or world references.
+    private static final class Search implements AutoCloseable {
+        private static final @NonNull ThreadLocal<Search> LOCAL = ThreadLocal.withInitial(Search::new);
         private static final int BUCKETS = 256;
         private final @NonNull Node[] nodes = new Node[BUCKETS];
         private final @NonNull PriorityQueue<Node> open = new PriorityQueue<>(ORDER);
+        private final @NonNull List<Node> pool = new ArrayList<>();
+        private int used;
+
+        static @NonNull Search acquire() {
+            val search = LOCAL.get();
+            return search.used == 0 ? search : new Search();
+        }
+
+        @NonNull Node node(@NonNull Cell cell, @Nullable Node parent, int remaining) {
+            if (used == pool.size()) pool.add(new Node(cell));
+            val node = pool.get(used++);
+            node.cell = cell;
+            node.parent = parent;
+            node.steps = parent == null ? 0 : parent.steps + 1;
+            node.remaining = remaining;
+            return node;
+        }
+
+        @Override
+        public void close() {
+            open.clear();
+            Arrays.fill(nodes, null);
+            used = 0;
+        }
 
         private static int index(int x, int y, int z) {
             return ((x * 31 + y) * 31 + z) & (BUCKETS - 1);
@@ -72,6 +97,10 @@ final class NavigationRoute {
         return order != 0 ? order : Integer.compare(a.remaining, b.remaining);
     };
 
+    private final boolean allowCorridor;
+    private boolean longRange;
+    @Nullable Cell frontier;
+    private int retryChecks;
     private @Nullable Cell lastGoal;
     private int wait;
     private int farStep;
@@ -80,13 +109,21 @@ final class NavigationRoute {
     @NonNull String status = "idle";
     @NonNull Reason reason = Reason.NONE;
     int visits;
+    int regions;
     int replans;
+
+    @Nullable Cell endpoint(@NonNull Cell goal) {
+        if (!goal.equals(lastGoal) || points.isEmpty()) return null;
+        return points.get(points.size() - 1);
+    }
 
     void invalidate() {
         points = List.of();
         status = "unreachable";
         reason = Reason.UNKNOWN;
         visits = 0;
+        regions = 0;
+        frontier = null;
         wait = 0;
     }
 
@@ -105,16 +142,36 @@ final class NavigationRoute {
                 points = points.subList(index, points.size());
                 farStep = Math.max(CHECK_STEPS + 1, farStep - index);
             }
-            if (index >= 0 && standable(start, terrain, points.size() > 1) && clearAhead(terrain)) return;
+            if (index >= 0 && !needsExtension(index, terrain)
+                && standable(start, terrain, points.size() > 1) && clearAhead(terrain)) return;
         }
         if (lastGoal != null) replans++;
         lastGoal = goal;
         farStep = CHECK_STEPS + 1;
-        points = find(start, goal, terrain);
+        regions = 0;
+        frontier = null;
+        int estimate = start.estimate(goal);
+        if (allowCorridor && estimate > MAX_STEPS) longRange = true;
+        // Keep guiding through the last unloaded stretch after crossing back inside the local radius.
+        if (longRange && (estimate > MAX_STEPS || terrain.at(goal.x, goal.y, goal.z) == Block.UNKNOWN)) {
+            points = new NavigationCorridor().plan(this, start, goal, terrain);
+        } else {
+            points = find(start, goal, terrain, MAX_VISITS);
+        }
         // Keep the width even after trimming. Reducing it while walking can postpone checks of the last steps.
         farWidth = Math.max(CHECK_STEPS, -Math.floorDiv(CHECK_STEPS + 1 - points.size(), SWEEP_ROUNDS));
         if (points.isEmpty()) wait = 20;
-        status = points.isEmpty() ? "unreachable" : "active";
+        status = points.isEmpty() ? "unreachable" : goal.equals(points.get(points.size() - 1)) ? "active" : "partial";
+        // Retry a blocked crossing after 20 ticks. A complete window needs no stationary replans.
+        retryChecks = points.size() <= NavigationCorridor.HORIZON ? 4 : 0;
+    }
+
+    private boolean needsExtension(int index, @NonNull Terrain terrain) {
+        if (!status.equals("partial")) return false;
+        if (points.size() == 1) return true;
+        if (frontier != null) return terrain.at(frontier.x, frontier.y, frontier.z) != Block.UNKNOWN;
+        if (index > 0 && points.size() <= NavigationCorridor.STRIDE + 1) return true;
+        return retryChecks > 0 && --retryChecks == 0;
     }
 
     private boolean clearAhead(@NonNull Terrain terrain) {
@@ -135,7 +192,7 @@ final class NavigationRoute {
         return true;
     }
 
-    private @NonNull List<Cell> find(@NonNull Cell start, @NonNull Cell goal, @NonNull Terrain terrain) {
+    @NonNull List<Cell> find(@NonNull Cell start, @NonNull Cell goal, @NonNull Terrain terrain, int limit) {
         visits = 0;
         int estimate = start.estimate(goal);
         if (estimate > MAX_STEPS) {
@@ -144,46 +201,57 @@ final class NavigationRoute {
         }
         reason = Reason.NO_PATH;
         if (!standable(start, terrain, true) || !standable(goal, terrain, false)) return List.of();
-        var node = new Node(start, null, estimate);
-        int axis = axisDirection(start, goal, estimate);
+        // Follow the horizontal lower bound, X then Z. A complete prefix is already a shortest route.
+        int corner = Math.abs(goal.x - start.x);
+        int span = corner + Math.abs(goal.z - start.z);
+        val prefix = new Cell[span == estimate ? span + 1 : 1];
+        prefix[0] = start;
         int forward = NO_LANDING;
-        // At most MAX_STEPS + 1 visits on the axis. Charge each step, but defer the queue until blocked.
         visits = 1;
-        while (axis >= 0) {
-            val cell = node.cell;
-            if (cell.equals(goal)) return path(node, null);
-            if (node.remaining == 1 && cell.y == goal.y) {
-                visits++;
-                return path(new Node(goal, node, 0), null);
+        while (visits < prefix.length) {
+            val cell = prefix[visits - 1];
+            int remaining = prefix.length - visits;
+            if (remaining == 1 && cell.y == goal.y) {
+                prefix[visits++] = goal;
+                break;
             }
-            int x = cell.x + Integer.compare(goal.x, cell.x);
-            int z = cell.z + Integer.compare(goal.z, cell.z);
+            int x = visits <= corner ? cell.x + Integer.compare(goal.x, cell.x) : cell.x;
+            int z = visits <= corner ? cell.z : cell.z + Integer.compare(goal.z, cell.z);
             forward = landing(cell, x, z, terrain);
-            if (forward == NO_LANDING || Math.abs(forward - goal.y) >= node.remaining) break;
-            node = new Node(new Cell(x, forward, z), node, node.remaining - 1);
-            visits++;
+            if (forward == NO_LANDING || Math.abs(forward - goal.y) >= remaining) break;
+            prefix[visits++] = new Cell(x, forward, z);
         }
-        val search = new Search();
-        // Retain all exits along the prefix, including a forward landing outside the lower bound.
-        for (var prefix = node; prefix != null; prefix = prefix.parent) {
-            search.remember(prefix);
-            expand(prefix, goal, terrain, search, axis, prefix == node ? forward : NO_LANDING);
+        if (visits == estimate + 1) {
+            reason = Reason.NONE;
+            return List.of(prefix);
         }
-        while (visits < MAX_VISITS && !search.open.isEmpty()) {
-            visits++;
-            node = search.open.remove();
-            if (node.cell.equals(goal)) return path(node, search);
-            if (node.remaining == 1 && node.cell.y == goal.y) {
-                search.open.add(new Node(goal, node, 0));
-                continue;
+
+        try (val search = Search.acquire()) {
+            var node = search.node(start, null, estimate);
+            for (int i = 1; i < visits; i++) node = search.node(prefix[i], node, estimate - i);
+            // Retain all exits on both legs, including a forward landing outside the lower bound.
+            for (var step = node; step != null; step = step.parent) {
+                search.remember(step);
+                int direction = span != estimate ? -1 : step.steps < corner
+                    ? (goal.x > start.x ? 0 : 1) : (goal.z > start.z ? 2 : 3);
+                expand(step, goal, terrain, search, direction, step == node ? forward : NO_LANDING);
             }
-            expand(node, goal, terrain, search, -1, NO_LANDING);
+            while (visits < limit && !search.open.isEmpty()) {
+                visits++;
+                node = search.open.remove();
+                if (node.cell.equals(goal)) return path(node, search);
+                if (node.remaining == 1 && node.cell.y == goal.y) {
+                    search.open.add(search.node(goal, node, 0));
+                    continue;
+                }
+                expand(node, goal, terrain, search, -1, NO_LANDING);
+            }
+            if (!search.open.isEmpty() && reason != Reason.UNKNOWN) reason = Reason.BUDGET;
+            return List.of();
         }
-        if (!search.open.isEmpty() && reason != Reason.UNKNOWN) reason = Reason.BUDGET;
-        return List.of();
     }
 
-    private @NonNull List<Cell> path(@NonNull Node end, @Nullable Search search) {
+    private @NonNull List<Cell> path(@NonNull Node end, @NonNull Search search) {
         reason = Reason.NONE;
         val result = new Cell[end.steps + 1];
         boolean changed = false;
@@ -193,7 +261,7 @@ final class NavigationRoute {
             result[i] = cell;
             var parent = n.parent;
             // Continue backwards in a straight line only through verified, level, equally short alternatives.
-            if (search != null && parent != null && i < end.steps) {
+            if (parent != null && i < end.steps) {
                 val next = result[i + 1];
                 if (cell.y == next.y && turns(parent.cell, next)) {
                     val straight = search.get(2 * cell.x - next.x, cell.y, 2 * cell.z - next.z);
@@ -230,12 +298,6 @@ final class NavigationRoute {
         return bends < 0 && climbs <= 0;
     }
 
-    private static int axisDirection(@NonNull Cell start, @NonNull Cell goal, int estimate) {
-        if (Math.abs(goal.x - start.x) == estimate) return goal.x > start.x ? 0 : 1;
-        if (Math.abs(goal.z - start.z) == estimate) return goal.z > start.z ? 2 : 3;
-        return -1;
-    }
-
     private void expand(@NonNull Node node, @NonNull Cell goal, @NonNull Terrain terrain,
                         @NonNull Search search, int knownDirection, int knownY) {
         val cell = node.cell;
@@ -268,7 +330,7 @@ final class NavigationRoute {
                 if (reason != Reason.UNKNOWN) reason = Reason.BUDGET;
                 continue;
             }
-            val discovered = new Node(next, node, remaining);
+            val discovered = search.node(next, node, remaining);
             search.remember(discovered);
             search.open.add(discovered);
         }

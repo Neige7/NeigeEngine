@@ -1,4 +1,4 @@
-# NeigeEngine 1.11.0
+# NeigeEngine 1.12.0
 
 **简体中文** · [English](README.en.md)
 
@@ -15,6 +15,8 @@
 两版客户端都能直接加载 [Blockbench 自由模型](docs/effects.md#blockbench)和基岩模型。内置的 `prism.bbmodel` 演示了网格、旋转 UV、多贴图和骨骼动画。
 
 用 [aurora.bbmodel](docs/effects.md#model-animation) 查看四元数与全局旋转、加权蒙皮、动态贴图和独立发光层。两种模型共用 [MoLang 动画表达式](docs/effects.md#model-molang)。自由模型可选用 [Iris 和 Oculus 的 LabPBR 光影](docs/effects.md#pbr-study)。
+
+1.12.0 为两版客户端加入[远距离步行导航](docs/navigation.md#远距离导航)。目标超过 160 步时，客户端会分段规划，随前方区块加载延长路线。更新对应版本的 Mod 后即可沿用原有指令和预设，[无需手动迁移](server-plugin/src/main/resources/migrations/1.12.0.md)。
 
 1.11.0 为两个版本加入[常驻本地底包](docs/resources.md)、[物品提示节点](docs/tooltips.md)、[物品预览、适宽文字和鼠标交互](docs/gui-schema.md)，以及[输入样式和条件回车提交](docs/gui-inputs.md)。[无需手动迁移](server-plugin/src/main/resources/migrations/1.11.0.md)，启用前请更新对应版本的客户端和服务端。
 
@@ -88,3 +90,5 @@
 ## 许可
 
 NeigeEngine 采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。随附的第三方组件保留各自的许可和版权声明。
+
+远距离导航的设计参考了 [EntityStudio 的分层寻路思路](https://github.com/Low-Drag-MC/EntityStudio/tree/028be6176d35d467569585c69fa7b7e1a6609662/src/main/java/com/lowdragmc/entitystudio/core/navigation)（[Copyright (c) 2026 KilaBash](https://github.com/Low-Drag-MC/EntityStudio/blob/028be6176d35d467569585c69fa7b7e1a6609662/NOTICE)，[LGPL-3.0-only](https://github.com/Low-Drag-MC/EntityStudio/blob/028be6176d35d467569585c69fa7b7e1a6609662/LICENSE)）。NeigeEngine 基于自身的步行寻路代码独立实现此功能，未链接或随包分发 EntityStudio 的代码或资源。

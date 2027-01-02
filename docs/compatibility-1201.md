@@ -4,14 +4,18 @@
 
 | 运行环境 | 发布文件名 | 安装目录 |
 | --- | --- | --- |
-| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.11.0.jar` | 后端 `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.11.0.jar` | 客户端 `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.11.0.jar` | 后端 `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.11.0.jar` | 客户端 `mods/` |
-| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.11.0.jar` | 代理 `plugins/` |
+| 26.3 · Paper 或 Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.12.0.jar` | 后端 `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.12.0.jar` | 客户端 `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.12.0.jar` | 后端 `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.12.0.jar` | 客户端 `mods/` |
+| 两个版本共用 · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.12.0.jar` | 代理 `plugins/` |
 | 两个版本共用 · 后端前置 | `MySQLSaferModified-1.2.7.jar` | 每个后端的 `plugins/`，只放一份 |
 
 26.3 的后端和客户端使用 Java 25，1.20.1 使用 Java 17。Velocity 统一使用 Java 25。两个版本共用引擎配置和消息定义，各自使用对应的原版网络协议和存储格式。这里没有协议转换功能。请为两个游戏版本分别准备世界和数据库，禁止用 1.20.1 打开 26.3 世界。跨版本移植配置时检查材质名、组件路径和使用的客户端功能。
+
+## 1.12.0 双版本远距离导航 {#long-distance-navigation}
+
+Forge 1.20.1 和 NeoForge 26.3 共用[分段步行寻路](navigation.md#远距离导航)。用 `navigate-style: guide ~1024 ~ ~ 1` 验证亮线随区块加载延长，方向条始终显示到真实目标的距离。只更新服务端时，旧客户端仍沿用原来的 160 步规划上限。
 
 ## 1.11.0 双版本界面和资源 {#gui-previews}
 

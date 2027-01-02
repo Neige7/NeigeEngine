@@ -134,6 +134,21 @@ class NavigationRouteOracleTest {
         }
     }
 
+    @Test
+    void aBlockedSecondLegKeepsExitsOnBothSidesOfTheCorner() {
+        val goal = new Cell(4, 1, 4);
+        val before = new Grid(".....", ".###.", ".###.", ".####", ".....");
+        val after = new Grid(".....", "####.", "###..", "###.#", "###..");
+        val route = new NavigationRoute();
+        route.update(START, goal, 5.66, 1, before);
+        assertEquals(8, check(route, before, START, goal));
+        val original = route.points;
+        for (int tick = 0; tick < 5; tick++) route.update(START, goal, 5.66, 1, after);
+        assertEquals(10, check(route, after, START, goal));
+        assertEquals(new Cell(0, 1, 1), original.get(1));
+        assertEquals(1, route.replans);
+    }
+
     private static void straight(@NonNull Grid grid, @NonNull Cell end, int length) {
         for (val from : new Cell[]{START, end}) {
             val to = from.equals(START) ? end : START;

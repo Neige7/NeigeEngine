@@ -8,14 +8,18 @@ Choose one backend plugin and one mod for the same Minecraft version from [GitHu
 
 | Platform | Release asset | Directory |
 | --- | --- | --- |
-| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.11.0.jar` | Backend `plugins/` |
-| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.11.0.jar` | Client `mods/` |
-| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.11.0.jar` | Backend `plugins/` |
-| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.11.0.jar` | Client `mods/` |
-| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.11.0.jar` | Proxy `plugins/` |
+| 26.3 · Paper or Folia | `NeigeEngine-MC26.3-ServerPlugin-Paper-Folia-v1.12.0.jar` | Backend `plugins/` |
+| 26.3 · NeoForge 26.3.0.117 | `NeigeEngine-MC26.3-ClientMod-NeoForge-v1.12.0.jar` | Client `mods/` |
+| 1.20.1 · Paper build 117 | `NeigeEngine-MC1.20.1-ServerPlugin-Paper-v1.12.0.jar` | Backend `plugins/` |
+| 1.20.1 · Forge 47.4.1 | `NeigeEngine-MC1.20.1-ClientMod-Forge-v1.12.0.jar` | Client `mods/` |
+| Both versions · Velocity | `NeigeEngine-Velocity-ProxyPlugin-v1.12.0.jar` | Proxy `plugins/` |
 | Both versions · Backend dependency | `MySQLSaferModified-1.2.7.jar` | One copy in each backend's `plugins/` |
 
 Use Java 25 for 26.3 and Velocity, Java 17 for 1.20.1. Engine settings and message definitions are shared. Each game uses its native network and storage formats. No protocol translation is provided. Keep databases and worlds separate. Never open a 26.3 world on 1.20.1. Check materials, component paths and client features when porting configurations.
+
+## Long-distance navigation on both clients in 1.12.0 {#long-distance-navigation}
+
+Forge 1.20.1 and NeoForge 26.3 share the same [segmented walking routes](navigation.md#long-distance-navigation). Use `navigate-style: guide ~1024 ~ ~ 1` to check that the trail extends as chunks load while the bar shows the distance to the destination. Older clients retain the 160-step limit after a server-only update.
 
 ## GUI and resources on both clients in 1.11.0 {#gui-previews}
 

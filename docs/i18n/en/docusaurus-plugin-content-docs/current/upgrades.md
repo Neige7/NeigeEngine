@@ -1,5 +1,7 @@
 # Upgrades and migration
 
+**[1.12.0](../../../../../server-plugin/src/main/resources/migrations/1.12.0.md)** adds [long-distance walking routes](navigation.md#long-distance-navigation) on both clients. No manual migration is required. After updating the mod, `partial` indicates that only a segment has been verified.
+
 **[1.11.0](../../../../../server-plugin/src/main/resources/migrations/1.11.0.md)** adds a local base pack, tooltip queries, item previews, text fitting, mouse actions and Enter submission on [both game versions](compatibility-1201.md#gui-previews). No manual migration is required. Keep a visible submit button for older clients and update clients before enabling new gestures.
 
 **[1.10.1](../../../../../server-plugin/src/main/resources/migrations/1.10.1.md)** updates the [client script engine](actions-and-scripting.md) to Nashorn 15.11.10 on both game versions. No manual migration is required. Update the mod, restart the client and check button actions and post callbacks.

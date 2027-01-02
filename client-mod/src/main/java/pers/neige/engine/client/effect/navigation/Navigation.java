@@ -108,10 +108,12 @@ public final class Navigation {
         if (player == null || mc.level == null) return false;
         val next = NavigationCommand.parse(text, player.getX(), player.getY(), player.getZ());
         if (next == null || appearance != null && next.stop()) return false;
-        clear();
         if (next.stop()) {
+            clear();
             route.status = "stopped";
         } else {
+            deactivate();
+            route = new NavigationRoute(appearance == null || appearance.groundLine() || appearance.turn());
             styleId = id;
             style = appearance;
             destination = next;
@@ -189,8 +191,9 @@ public final class Navigation {
             return;
         }
         if (previous != route.points) rememberChunks(world);
+        val end = route.endpoint(goal);
         if (previous != route.points || visiblePath.isEmpty()
-            || !visiblePath.get(0).equals(start) || !visiblePath.get(visiblePath.size() - 1).equals(goal)) updatePath(start, goal);
+            || !visiblePath.get(0).equals(start) || !visiblePath.get(visiblePath.size() - 1).equals(end)) updatePath(start, end);
     }
 
     // Rebuild only on a new or trimmed immutable path, so walked chunks no longer invalidate the route.
@@ -210,13 +213,14 @@ public final class Navigation {
         }
     }
 
-    private void updatePath(@NonNull Cell start, @NonNull Cell goal) {
+    private void updatePath(@NonNull Cell start, @Nullable Cell end) {
         // The player or destination can change cells between two scheduled searches.
-        val current = NavigationArrow.remaining(route.points, start, goal);
+        val current = end == null ? List.<Cell>of() : NavigationArrow.remaining(route.points, start, end);
         if (current == visiblePath) return;
         visiblePath = current;
         if (style == null) return;
-        val corner = style.turn() ? NavigationArrow.turn(current) : null;
+        var corner = style.turn() ? NavigationArrow.turn(current) : null;
+        if (corner == null && style.turn() && current.size() > 1 && route.status.equals("partial")) corner = end;
         turn = corner == null ? null : new Vec3(corner.x() + .5, corner.y(), corner.z() + .5);
         line = style.groundLine() && current.size() > 1 ? NavigationLine.of(current, line) : null;
     }
@@ -260,7 +264,7 @@ public final class Navigation {
         int marker = center + (int) Math.clamp(relative * 0.5, -48, 48);
         graphics.fill(center - 50, 6, center + 51, 9, 0x900F202C);
         graphics.fill(center, 5, center + 1, 11, 0xDDFFFFFF);
-        int color = visiblePath.isEmpty() ? GOLD : TURQUOISE;
+        int color = visiblePath.isEmpty() || route.status.equals("partial") ? GOLD : TURQUOISE;
         for (int i = 0; i < 4; i++) graphics.fill(marker - i, 8 - i, marker + i + 1, 9 - i, color);
         graphics.centeredText(mc.font, Math.ceil(distance * 10) / 10 + " m", center, 12, color);
         metrics.hudFrames++;
@@ -373,6 +377,7 @@ public final class Navigation {
         result.addProperty("status", route.status);
         result.addProperty("reason", route.reason.name().toLowerCase(Locale.ROOT).replace('_', '-'));
         result.addProperty("visits", route.visits);
+        result.addProperty("regions", route.regions);
         result.addProperty("distance", distance);
         result.addProperty("target-x", target.x);
         result.addProperty("target-y", target.y);

@@ -8,6 +8,8 @@
 
 寻路回归查 `client-mod:client.effect.navigation.NavigationRoute#expand`、`client-mod:client.effect.navigation.NavigationRoute#path`、`client-mod:client.effect.navigation.NavigationRoute#simpler` 与 `client-mod:client.effect.navigation.Navigation#inspect`。在相同地形上对照最短步数、节点数、地形读取和转弯，确认重复落脚点不挤占 384 个节点的预算。回溯只可复用已核实的同高相邻格，不能为了少转弯而增加爬升。最近区块只在一次更新内复用，另测区块撤回与恢复。对照两种客户端的实际亮线与箭头，等长路线允许经过不同格子。
 
+远距离导航查 `client-mod:client.effect.navigation.NavigationCorridor#corridor`、`client-mod:client.effect.navigation.NavigationCorridor#plan` 与 `client-mod:client.effect.navigation.NavigationRoute#endpoint`。用 `navigate-style: guide ~1024 ~ ~ 1` 核对 16 格采样的区域搜索与逐格细查。两版均限制每轮 48 个区域、384 个细查节点。对照 `regions`、`visits`、`path` 和 `drawn-path`。撤回和恢复前方区块时，`partial` 只绘制已核实路段，指令次数和真实目标保持不变。另验宽墙改道、未加载边界续接、走过 160 格分界和真正到达。纯终点箭头不启用分段。
+
 ## 多人规则
 
 - [区域和定时器](../../../../docs/regions.md)。`regions/`、`schedulers/` 分开。看 `server-plugin:region.RegionShape#parse`、`server-plugin:region.RegionIndex`、`server-plugin:region.RegionManager#current`。对照五类形状、边界点、重叠优先级和同一玩家的进入离开顺序。时间计算看 `server-plugin:schedule.Schedule#next`，调度和订阅看 `server-plugin:schedule.ScheduleManager#subscribe` 和 `server-plugin:schedule.ScheduleManager#tick`。进出事件的原因与世界名由 `server-plugin:event.RegionEvent` 定义。事件从 `server-plugin:event.RegionEnterEvent`、`server-plugin:event.RegionLeaveEvent`、`server-plugin:event.RegionTaskEvent`、`server-plugin:event.ScheduleRefreshEvent` 追到触发点。

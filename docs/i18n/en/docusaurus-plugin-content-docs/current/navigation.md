@@ -61,19 +61,29 @@ Add-ons can call `plugin.getEffects().navigate(viewer, "~8 ~ ~ 1")` on the playe
 
 Arrival changes the client display only. Verify distance and quest state on the player's owning thread before rewards, completion or server commands. The client supplies no trusted quest result.
 
+## Long-distance navigation
+
+Use `navigate-style: guide ~1024 ~ ~ 1` for a destination 1,024 blocks east. On NeoForge 26.3 and Forge 1.20.1, ordinary navigation, ground lines and turn arrows automatically plan in segments when the minimum distance exceeds 160 steps. The destination-only `compass` skips long-distance planning. No preset or server view-distance change is required.
+
+The bearing bar and distance always refer to the real destination. A gold bar with a trail means the client has verified only the current segment. The turn arrow points to the next corner or the end of the segment on a straight stretch. Planning continues as chunks arrive or you approach the planning horizon. Reaching an intermediate point does not end navigation. A gold bar without a trail means there is no verified route to show.
+
+Starting at the player, the client samples potential footholds at 16-block intervals. A* selects a corridor through those regions. A second pass checks every step and can exclude a failed crossing and try a different corridor. When joining legs, the client removes loops between repeated visits to the same foothold.
+
+Each plan looks ahead up to 16 legs, processing at most 48 regions including retries. Each leg can use up to 64 of the 384 fine-search nodes shared across the plan. Unloaded ground is never assumed walkable. Narrow passages, complex elevation changes and distant dead ends may interrupt guidance. The full route may be longer than the shortest possible walk.
+
 ## Pathfinding limits
 
-- The client uses four-way A* for up to 160 steps including detours. Each search processes at most 384 nodes, counting the start, the straight stretch and the destination. When a straight route is blocked, exits along that stretch remain available. A shorter approach to a queued foothold updates its entry, leaving more room to explore other branches. Complex terrain can still exhaust the budget.
+- Local four-way A* allows up to 160 steps including detours. Each search processes at most 384 nodes, counting the start, straight stretches and the destination. The client first checks a shortest route along X and then Z. If blocked, exits on both sides of the corner remain available. A shorter approach to a queued foothold updates its entry. Complex terrain can still exhaust the budget.
 - Once it finds a shortest path, the client tries to reduce turns by joining adjacent footholds at the same height that it verified during this search. It accepts an alternative only if the step count stays the same, turns decrease and climbs do not increase. For instance, the line may lead sideways from the start to go around a wall. Routes never cut diagonally across corners. The fewest possible turns are not guaranteed.
 - Only loaded terrain is used. No chunk requests are sent. Distance, moving targets and route chunks are checked each tick. Withdrawal or replacement triggers replanning next tick. Failed routes retry every 20 ticks and can recover as players approach or chunks load.
-- Every 5 ticks check the current foothold and next 4 steps, rotating through 4–11 distant steps based on initial length. At the start a change near the end may take up to 75 ticks to detect. Deviation, lost support, target cell changes and obstructions trigger replanning.
+- Every 5 ticks the client checks the current foothold and next 4 steps, rotating through distant sections based on initial length. At the start a change near the end may take up to 75 ticks to detect. Deviation, lost support, target cell changes and obstructions trigger replanning.
 - One full-block step up or down is allowed after checking support, body, headroom and stride clearance. Dry vanilla upper slabs work at the level of adjacent full block tops only. No height changes on upper slabs. Waterlogged slabs, lower slabs and stairs are excluded. Overhead blockage hides the line until recalculation.
 - Avoid fluid, powder snow, fire, soul fire, sweet berry bushes with `age > 0` and magma block support. Players may leave a newly hazardous starting point. Immunity and other damage are unmodeled. Swimming, climbing, flight and gap crossing are excluded.
 - Beyond 128 blocks from the camera, only the ordinary destination beam hides. Known routes remain. The nearby arrow uses player position independently. Passed segments clear after turns. Deviation or target movement withdraws stale lines until replanning. Drawing consumes extracted snapshots without querying blocks on the render thread.
 
 ## Tests
 
-On both backends test 65 loaded blocks, withdrawal and recovery, unloaded destination chunks at 160, excessive distance at 161, hazards and actual arrival after walking around a corner. Verify a full 160-step route offline with fixed terrain.
+On both backends test 65 loaded blocks, an unloaded target at 160, a compass target at 161, hazards and actual arrival after walking around a corner. For a target 1,024 blocks away, withdraw and restore chunks ahead. Check that the trail shortens and extends without changing the command count or destination.
 
 Run `buildAll` with the project Wrapper. Compare small-map shortest distances with independent breadth-first search. Check the node budget, a two-wall detour, turns and climbs, target movement, deviation and chunk recovery. Both backend courses send temporary terrain to one player without changing server blocks.
 
@@ -81,12 +91,12 @@ Inspect `neige-effects.navigation` and start and stop from both sides. Set a tar
 
 | Field | Expected |
 | --- | --- |
-| `status` | `idle` on start or server switch, `active` with route, `unreachable` on fallback, `arrived` on arrival, `stopped` after stop, `target-missing` on target loss |
+| `status` | `idle` on start or server switch, `active` for a complete route, `partial` for a verified segment, `unreachable` without a route, `arrived` on arrival, `stopped` after stop, `target-missing` on target loss |
 | `reason` | `too-far` for excessive minimum distance, `budget` for step or node cap, `unknown` for unloaded terrain, `no-path` for known terrain without a route, otherwise `none` |
-| `visits` | Nodes processed in the last search, including straight stretches. Reuse adds none. Zero for excessive distance or invalid endpoints |
+| `visits`, `regions` | Total fine-search nodes and coarse regions processed in the last plan. Reuse adds none. Local search uses zero regions |
 | `target-x`, `target-y`, `target-z`, `distance` | Current target and distance from player |
 | `path-points`, `replans` | Node count and replans excluding the initial search |
-| `path`, `drawn-path` | Planned and last submitted cells including both endpoints. May differ briefly after replanning |
+| `path`, `drawn-path` | Planned and last submitted cells. With `partial` the last point marks the end of the verified segment. May differ briefly after replanning |
 | `frames`, `vertices`, `hud-frames` | World callbacks, latest submitted vertices and direction-bar draws. Each segment arrow and beam uses 8 vertices. Counts reset on stop |
 | `frames-total`, `hud-frames-total` | Cumulative world and bar draws. World changes keep totals while clearing targets, paths and current counts. Check later totals for ongoing playback |
 | `style` | Style ID, empty for ordinary or inactive navigation |

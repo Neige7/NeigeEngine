@@ -1,5 +1,7 @@
 # 版本升级与迁移指导
 
+**[1.12.0](../server-plugin/src/main/resources/migrations/1.12.0.md)** 在两个客户端增加[远距离步行导航](navigation.md#远距离导航)。无需手动迁移。更新 Mod 后，`partial` 表示目前只确认了部分路线。
+
 **[1.11.0](../server-plugin/src/main/resources/migrations/1.11.0.md)** 在[两个游戏版本](compatibility-1201.md#gui-previews)加入本地底包、物品提示与预览、标签适宽、鼠标交互及回车提交。无需手动迁移。旧客户端应保留可见的提交按钮，启用新交互前先升级客户端。
 
 **[1.10.1](../server-plugin/src/main/resources/migrations/1.10.1.md)** 将两个版本的[客户端脚本引擎](actions-and-scripting.md)更新到 Nashorn 15.11.10。无需手动迁移。更新对应的客户端 Mod 后重启游戏，复查按钮和 post 回调。
